@@ -87,7 +87,7 @@ class DeviceIndicator extends PanelMenu.Button {
 
     _tooltipText() {
         return formatBadgeTooltip([
-            {count: this._cache.length, label: 'devices', alwaysShow: true},
+            {count: this._cache.length, label: _('devices'), alwaysShow: true},
         ]);
     }
 

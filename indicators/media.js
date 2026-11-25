@@ -80,9 +80,9 @@ class MediaIndicator extends PanelMenu.Button {
         const audio = films.filter(
             f => normaliseKind(f.kind) === 'audio').length;
         return formatBadgeTooltip([
-            {count: videos, label: 'videos'},
-            {count: audio,  label: 'audio'},
-        ]) || '0 media';
+            {count: videos, label: _('videos')},
+            {count: audio,  label: _('audio')},
+        ]) || _('0 media');
     }
 
     _refreshBadge() {
@@ -463,7 +463,7 @@ class MediaIndicator extends PanelMenu.Button {
 
     _openAddDialog() {
         const dlg = new MediaDialog({
-            title: 'Add media',
+            title: _('Add media'),
             onConfirm: data => {
                 const list = parseList(this._settings.get_string('media'));
                 list.push(defaultMediaEntry(data));
@@ -475,7 +475,7 @@ class MediaIndicator extends PanelMenu.Button {
 
     _editEntry(entry) {
         const dlg = new MediaDialog({
-            title: 'Edit media',
+            title: _('Edit media'),
             entry,
             onConfirm: data => {
                 const list = parseList(this._settings.get_string('media'));

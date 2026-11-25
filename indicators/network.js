@@ -81,9 +81,9 @@ class NetworkIndicator extends PanelMenu.Button {
         const cfg = this._countConfiguredHosts();
         const scanned = this._scanResult.hosts?.length || 0;
         return formatBadgeTooltip([
-            {count: cfg,     label: 'ssh hosts'},
-            {count: scanned, label: 'scanned'},
-        ]) || '0 hosts';
+            {count: cfg,     label: _('ssh hosts')},
+            {count: scanned, label: _('scanned')},
+        ]) || _('0 hosts');
     }
 
     _countConfiguredHosts() {

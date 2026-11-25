@@ -153,8 +153,6 @@ msgstr "Focus failed: "
 msgid "Action failed: "
 msgstr "Action failed: "
 
-msgid "No terminal found. Install gnome-terminal, kgx or xterm."
-msgstr "No terminal found. Install gnome-terminal, kgx or xterm."
 
 msgid "(no Stream Deck found)"
 msgstr "(no Stream Deck found)"
@@ -237,8 +235,6 @@ msgstr "— Scanned ({n}) —"
 msgid "Copy IP"
 msgstr "Copy IP"
 
-msgid "No network detected"
-msgstr "No network detected"
 
 msgid "(no media — use + Add media)"
 msgstr "(no media — use + Add media)"
@@ -721,8 +717,6 @@ msgstr "Use nmap if available"
 msgid "CIDR ranges"
 msgstr "CIDR ranges"
 
-msgid "Empty list = auto-detect. Edit via dconf-editor."
-msgstr "Empty list = auto-detect. Edit via dconf-editor."
 
 msgid "Local detection"
 msgstr "Local detection"
@@ -863,8 +857,6 @@ msgstr "YubiKey serial (optional)"
 msgid "KeePassXC entry title"
 msgstr "KeePassXC entry title"
 
-msgid "auto_login_method: selenium | xdotool | none"
-msgstr "auto_login_method: selenium | xdotool | none"
 
 msgid "Delete"
 msgstr "Delete"
@@ -1198,3 +1190,150 @@ msgstr "Odoo asks: keep your settings or use Odoo's? ({keys})"
 
 msgid "Stream Deck configuration, revision {n}: {keys}"
 msgstr "Stream Deck configuration, revision {n}: {keys}"
+
+msgid "(no network detected)"
+msgstr "(no network detected)"
+
+msgid "(the extension does not answer: is it enabled?)"
+msgstr "(the extension does not answer: is it enabled?)"
+
+msgid "0 hosts"
+msgstr "0 hosts"
+
+msgid "0 media"
+msgstr "0 media"
+
+msgid "Add a range (a.b.c.d/n)"
+msgstr "Add a range (a.b.c.d/n)"
+
+msgid "Add remote instance"
+msgstr "Add remote instance"
+
+msgid "Browse…"
+msgstr "Browse…"
+
+msgid "Bus"
+msgstr "Bus"
+
+msgid "Bus {bus} · Device {device}"
+msgstr "Bus {bus} · Device {device}"
+
+msgid "Choose an SVG icon"
+msgstr "Choose an SVG icon"
+
+msgid "Command to run in {path}"
+msgstr "Command to run in {path}"
+
+msgid "Edit local instance"
+msgstr "Edit local instance"
+
+msgid "Empty list = auto-detect from the default route."
+msgstr "Empty list = auto-detect from the default route."
+
+msgid "Hostname"
+msgstr "Hostname"
+
+msgid "IP"
+msgstr "IP"
+
+msgid "Invalid range {cidr}: skipped"
+msgstr "Invalid range {cidr}: skipped"
+
+msgid "Latency"
+msgstr "Latency"
+
+msgid "No terminal found. Install gnome-terminal, xterm or kgx."
+msgstr "No terminal found. Install gnome-terminal, xterm or kgx."
+
+msgid "Paths, media, instances and every option go back to their defaults. This cannot be undone."
+msgstr "Paths, media, instances and every option go back to their defaults. This cannot be undone."
+
+msgid "Ports"
+msgstr "Ports"
+
+msgid "Product"
+msgstr "Product"
+
+msgid "Pull, import, then commit and push the settings."
+msgstr "Pull, import, then commit and push the settings."
+
+msgid "Reset every setting?"
+msgstr "Reset every setting?"
+
+msgid "SVG images"
+msgstr "SVG images"
+
+msgid "Scan of {cidr} stopped after {s} s; the hosts found are kept"
+msgstr "Scan of {cidr} stopped after {s} s; the hosts found are kept"
+
+msgid "Serial"
+msgstr "Serial"
+
+msgid "Set the sync repo path first."
+msgstr "Set the sync repo path first."
+
+msgid "Settings sync: git pull failed in {repo}. Manual merge required."
+msgstr "Settings sync: git pull failed in {repo}. Manual merge required."
+
+msgid "Stream Decks"
+msgstr "Stream Decks"
+
+msgid "Sync failed: {err}"
+msgstr "Sync failed: {err}"
+
+msgid "Sync now"
+msgstr "Sync now"
+
+msgid "Synced."
+msgstr "Synced."
+
+msgid "Vendor"
+msgstr "Vendor"
+
+msgid "Version"
+msgstr "Version"
+
+msgid "audio"
+msgstr "audio"
+
+msgid "auto_login_method: selenium | xdotool (experimental) | none"
+msgstr "auto_login_method: selenium | xdotool (experimental) | none"
+
+msgid "command"
+msgstr "command"
+
+msgid "devices"
+msgstr "devices"
+
+msgid "down"
+msgstr "down"
+
+msgid "git commit or push failed."
+msgstr "git commit or push failed."
+
+msgid "git pull failed. Manual merge required."
+msgstr "git pull failed. Manual merge required."
+
+msgid "instances"
+msgstr "instances"
+
+msgid "lsusb gave no details for this device."
+msgstr "lsusb gave no details for this device."
+
+msgid "lsusb is missing: install usbutils"
+msgstr "lsusb is missing: install usbutils"
+
+msgid "scanned"
+msgstr "scanned"
+
+msgid "ssh hosts"
+msgstr "ssh hosts"
+
+msgid "up"
+msgstr "up"
+
+msgid "videos"
+msgstr "videos"
+
+msgid "xdotool is experimental: it types into whichever window has the focus."
+msgstr "xdotool is experimental: it types into whichever window has the focus."

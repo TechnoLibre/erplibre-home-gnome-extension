@@ -95,9 +95,9 @@ class ErpLibreIndicator extends PanelMenu.Button {
         const up = probed.filter(s => s === 'up').length;
         const down = probed.filter(s => s === 'down').length;
         return formatBadgeTooltip([
-            {count: total, label: 'instances', alwaysShow: true},
-            {count: up,    label: 'up'},
-            {count: down,  label: 'down'},
+            {count: total, label: _('instances'), alwaysShow: true},
+            {count: up,    label: _('up')},
+            {count: down,  label: _('down')},
         ]);
     }
 
