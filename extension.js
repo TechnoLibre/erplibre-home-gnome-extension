@@ -19,8 +19,8 @@ import {IndicatorRegistry} from './lib/registry.js';
 import {runMigrationGjs} from './lib/settings.js';
 import {parseObject} from './lib/settings.js';
 import {exportSettingsAsObj, SCHEMA_KEYS} from './lib/settings.js';
-import {Debouncer, gitPull, gitAbortRebase, gitCommitPush, SYNC_FILE,
-    syncImportPath} from './lib/git-sync.js';
+import {Debouncer, gitPull, gitAbortRebase, gitCommitPush, readSyncFile,
+    writeSyncFile} from './lib/git-sync.js';
 import {setGettext, _} from './lib/i18n.js';
 import {resolveLinks, makeGioReadLink} from './lib/project-root.js';
 import {ClaudeStateWatcher} from './lib/claude-state.js';
@@ -468,11 +468,8 @@ export default class ERPLibreHomeExtension extends Extension {
         if (!repo) return;
         this._syncDebounce.bump(async () => {
             const obj = exportSettingsAsObj(this.#settings);
-            const file = Gio.File.new_for_path(`${repo}/${SYNC_FILE}`);
             try {
-                file.replace_contents(
-                    new TextEncoder().encode(JSON.stringify(obj, null, 2)),
-                    null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+                await writeSyncFile(repo, obj);
                 await gitCommitPush(repo, GLib.get_host_name());
             } catch (e) {
                 console.log(`[ERPLibreHome] sync failed: ${e.message}`);
@@ -497,13 +494,9 @@ export default class ERPLibreHomeExtension extends Extension {
     }
 
     async _syncImport(repo) {
-        const path = syncImportPath(repo,
-            p => Gio.File.new_for_path(p).query_exists(null));
-        if (!path) return;
-        const file = Gio.File.new_for_path(path);
         try {
-            const [, contents] = file.load_contents(null);
-            const obj = JSON.parse(new TextDecoder().decode(contents));
+            const obj = await readSyncFile(repo);
+            if (!obj) return;
             const {importSettingsFromObj} =
                 await import('./lib/settings.js');
             // What the import sets came from the repository: writing it

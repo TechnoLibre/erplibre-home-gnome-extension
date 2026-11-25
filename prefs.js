@@ -11,9 +11,12 @@ import {exportSettingsAsObj, importSettingsFromObj, resetAllSettings,
     parseList, serializeList}
     from './lib/settings.js';
 import {readLogTail, clearLog} from './lib/log.js';
+import {gitPull, gitAbortRebase, gitCommitPush, readSyncFile, writeSyncFile}
+    from './lib/git-sync.js';
 import {defaultMediaEntry as defaultFilmEntry, normaliseMediaUrl}
     from './lib/media-helpers.js';
 import {POLL_S, ENROLL_METHODS} from './lib/inventory.js';
+import {isValidCidrV4} from './lib/network.js';
 import {InventoryPrefs, messageFor, statusText}
     from './lib/inventory-prefs.js';
 
@@ -87,6 +90,13 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         const page = new Adw.PreferencesPage({
             title: _('About'), icon_name: 'dialog-information-symbolic',
         });
+
+        const home = new Adw.PreferencesGroup({title: 'ERPLibre Home'});
+        page.add(home);
+        // The version metadata.json declares, as extensions.gnome.org
+        // numbers the releases.
+        home.add(new Adw.ActionRow({title: _('Version'),
+            subtitle: String(this.metadata?.version ?? '?')}));
 
         const erp = new Adw.PreferencesGroup({
             title: _('ERPLibre'),
@@ -272,7 +282,47 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         });
         grp.add(warn);
 
+        const nowRow = new Adw.ActionRow({title: _('Sync now'),
+            subtitle: _('Pull, import, then commit and push the settings.')});
+        const nowBtn = new Gtk.Button({label: _('Sync now'),
+            valign: Gtk.Align.CENTER});
+        nowBtn.connect('clicked', () => this._syncNow(settings, nowBtn, nowRow));
+        nowRow.add_suffix(nowBtn);
+        grp.add(nowRow);
+
         return page;
+    }
+
+    /**
+     * Runs the git sync at once: pull (a failure aborts the rebase and
+     * stops there), import the repository's file, write the settings back
+     * to it, commit and push. `row` shows how it went.
+     */
+    async _syncNow(settings, button, row) {
+        const repo = settings.get_string('git-sync-path').trim();
+        if (!repo) {
+            row.set_subtitle(_('Set the sync repo path first.'));
+            return;
+        }
+        button.set_sensitive(false);
+        try {
+            if (!await gitPull(repo)) {
+                await gitAbortRebase(repo);
+                row.set_subtitle(
+                    _('git pull failed. Manual merge required.'));
+                return;
+            }
+            const obj = await readSyncFile(repo);
+            if (obj) await importSettingsFromObj(settings, obj);
+            await writeSyncFile(repo, exportSettingsAsObj(settings));
+            row.set_subtitle(await gitCommitPush(repo, GLib.get_host_name())
+                ? _('Synced.') : _('git commit or push failed.'));
+        } catch (e) {
+            row.set_subtitle(_('Sync failed: {err}')
+                .replace('{err}', e.message || e));
+        } finally {
+            button.set_sensitive(true);
+        }
     }
 
     _buildAdvancedPage(settings) {
@@ -302,7 +352,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         const rst = new Adw.ActionRow({title: _('Reset to defaults')});
         const rstBtn = new Gtk.Button({label: _('Reset'),
             valign: Gtk.Align.CENTER, css_classes: ['destructive-action']});
-        rstBtn.connect('clicked', () => this._resetAll(settings));
+        rstBtn.connect('clicked', () => this._confirmReset(settings, page));
         rst.add_suffix(rstBtn);
         grp.add(rst);
 
@@ -350,8 +400,32 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         dlg.show();
     }
 
-    _resetAll(settings) {
-        resetAllSettings(settings);
+    /**
+     * Asks before resetting every synced key to its default; only the
+     * « Reset » answer resets. Adw.AlertDialog from libadwaita 1.5,
+     * Adw.MessageDialog before it.
+     */
+    _confirmReset(settings, parent) {
+        const props = {
+            heading: _('Reset every setting?'),
+            body: _('Paths, media, instances and every option go back to '
+                + 'their defaults. This cannot be undone.'),
+        };
+        const dialog = Adw.AlertDialog
+            ? new Adw.AlertDialog(props)
+            : new Adw.MessageDialog({...props, modal: true,
+                transient_for: parent.get_root?.()});
+        dialog.add_response('cancel', _('Cancel'));
+        dialog.add_response('reset', _('Reset'));
+        dialog.set_response_appearance('reset',
+            Adw.ResponseAppearance.DESTRUCTIVE);
+        dialog.set_default_response('cancel');
+        dialog.set_close_response('cancel');
+        dialog.connect('response', (_d, response) => {
+            if (response === 'reset') resetAllSettings(settings);
+        });
+        if (Adw.AlertDialog) dialog.present(parent);
+        else dialog.present();
     }
 
     _widenAdwClamp(widget) {
@@ -486,9 +560,36 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             });
             row.connect('changed', () => this._setOverride(settings, id,
                 row.get_text()));
+            const browse = new Gtk.Button({label: _('Browse…'),
+                valign: Gtk.Align.CENTER});
+            browse.connect('clicked', () => this._browseSvg(page, path => {
+                row.set_text(path);
+                this._setOverride(settings, id, path);
+            }));
+            row.add_suffix(browse);
             group.add(row);
         }
         return page;
+    }
+
+    // A file chooser limited to SVG files; `done(path)` gets the choice.
+    _browseSvg(parent, done) {
+        const dlg = new Gtk.FileChooserNative({
+            title: _('Choose an SVG icon'), action: Gtk.FileChooserAction.OPEN,
+            accept_label: _('Open'), cancel_label: _('Cancel'),
+            modal: true, transient_for: parent.get_root?.(),
+        });
+        const filter = new Gtk.FileFilter({name: _('SVG images')});
+        filter.add_mime_type('image/svg+xml');
+        filter.add_pattern('*.svg');
+        dlg.add_filter(filter);
+        dlg.connect('response', (_d, response) => {
+            const path = response === Gtk.ResponseType.ACCEPT
+                ? dlg.get_file()?.get_path() : null;
+            dlg.destroy();
+            if (path) done(path);
+        });
+        dlg.show();
     }
 
     _currentOverride(settings, id) {
@@ -523,7 +624,97 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             Gio.SettingsBindFlags.DEFAULT);
         opts.add(refreshRow);
         page.add(opts);
+
+        const decks = new Adw.PreferencesGroup({title: _('Stream Decks')});
+        const refresh = new Gtk.Button({label: _('Refresh'),
+            valign: Gtk.Align.CENTER});
+        decks.set_header_suffix(refresh);
+        page.add(decks);
+        let rows = [];
+        const fillDecks = async () => {
+            const list = await this._listDecks();
+            for (const r of rows) decks.remove(r);
+            rows = [];
+            const add = (title, subtitle = '') => {
+                const r = new Adw.ActionRow({title, subtitle,
+                    use_markup: false});
+                decks.add(r);
+                rows.push(r);
+            };
+            if (list === null)
+                add(_('(the extension does not answer: is it enabled?)'));
+            else if (list.length === 0)
+                add(_('(no Stream Deck found)'));
+            for (const d of list ?? []) {
+                add(`${d.product || 'Stream Deck'} (${d.serial || '?'})`,
+                    _('Bus {bus} · Device {device}')
+                        .replace('{bus}', d.bus ?? '?')
+                        .replace('{device}', d.device ?? '?'));
+            }
+        };
+        refresh.connect('clicked', () => fillDecks());
+        fillDecks();
         return page;
+    }
+
+    /**
+     * The decks the running extension lists (its ListDevices method on
+     * the session bus): the device menu's own list. null when the
+     * extension does not answer.
+     */
+    _listDecks() {
+        return new Promise(resolve => {
+            try {
+                Gio.DBus.session.call('org.gnome.Shell',
+                    '/org/gnome/Shell/Extensions/ERPLibreHome',
+                    'org.gnome.Shell.Extensions.ERPLibreHome', 'ListDevices',
+                    null, null, Gio.DBusCallFlags.NONE, -1, null,
+                    (bus, res) => {
+                        try {
+                            const [json] = bus.call_finish(res).deep_unpack();
+                            const list = JSON.parse(json);
+                            resolve(Array.isArray(list) ? list : []);
+                        } catch (_e) {
+                            resolve(null);
+                        }
+                    });
+            } catch (_e) {
+                resolve(null);
+            }
+        });
+    }
+
+    /**
+     * Adds to `group` one row per entry of the JSON list `key` that
+     * `keep(entry)` accepts, titled and subtitled by `describe(entry)`
+     * ([title, subtitle]), each with a delete button; the rows follow the
+     * setting. Editing stays in the indicator's dialog.
+     */
+    _catalogueRows(settings, group, key, describe, keep = () => true) {
+        let rows = [];
+        const build = () => {
+            for (const r of rows) group.remove(r);
+            rows = [];
+            parseList(settings.get_string(key)).forEach((entry, index) => {
+                if (!keep(entry)) return;
+                const [title, subtitle] = describe(entry);
+                const row = new Adw.ActionRow({title, subtitle,
+                    use_markup: false});
+                const del = new Gtk.Button({icon_name: 'user-trash-symbolic',
+                    valign: Gtk.Align.CENTER, tooltip_text: _('Delete'),
+                    css_classes: ['flat']});
+                del.connect('clicked', () => {
+                    const list = parseList(settings.get_string(key));
+                    list.splice(index, 1);
+                    settings.set_string(key, serializeList(list));
+                });
+                row.add_suffix(del);
+                group.add(row);
+                rows.push(row);
+            });
+        };
+        settings.connect(`changed::${key}`, build);
+        build();
     }
 
     /**
@@ -958,9 +1149,40 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
 
         const cidrsGroup = new Adw.PreferencesGroup({
             title: _('CIDR ranges'),
-            description: _('Empty list = auto-detect. Edit via dconf-editor.'),
+            description: _('Empty list = auto-detect from the default route.'),
         });
         page.add(cidrsGroup);
+        const addRow = new Adw.EntryRow({title: _('Add a range (a.b.c.d/n)'),
+            show_apply_button: true});
+        addRow.connect('apply', () => {
+            const cidr = addRow.get_text().trim();
+            // An invalid range stays in the field, to be corrected.
+            if (!isValidCidrV4(cidr)) return;
+            const list = settings.get_strv('network-cidrs');
+            if (!list.includes(cidr))
+                settings.set_strv('network-cidrs', [...list, cidr]);
+            addRow.set_text('');
+        });
+        cidrsGroup.add(addRow);
+        let rows = [];
+        const build = () => {
+            for (const r of rows) cidrsGroup.remove(r);
+            rows = settings.get_strv('network-cidrs').map(cidr => {
+                const row = new Adw.ActionRow({title: cidr,
+                    use_markup: false});
+                const del = new Gtk.Button({icon_name: 'user-trash-symbolic',
+                    valign: Gtk.Align.CENTER, tooltip_text: _('Delete'),
+                    css_classes: ['flat']});
+                del.connect('clicked', () => settings.set_strv(
+                    'network-cidrs', settings.get_strv('network-cidrs')
+                        .filter(c => c !== cidr)));
+                row.add_suffix(del);
+                cidrsGroup.add(row);
+                return row;
+            });
+        };
+        settings.connect('changed::network-cidrs', build);
+        build();
         return page;
     }
 
@@ -986,6 +1208,9 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             description: _('Edit via the Add instance dialog from the panel button.'),
         });
         page.add(remotes);
+        this._catalogueRows(settings, remotes, 'instances',
+            e => [e.name || e.url || '?', e.url || ''],
+            e => e.type !== 'local');
         return page;
     }
 
@@ -999,6 +1224,8 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
                 + 'button.'),
         });
         page.add(group);
+        this._catalogueRows(settings, group, 'media',
+            e => [e.name || e.url || '?', e.url || '']);
 
         const importGroup = new Adw.PreferencesGroup({
             title: _('Import from Firefox'),
@@ -1234,6 +1461,8 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
                 _('Edit via the Add path dialog from the panel button.'),
         });
         page.add(pathsGroup);
+        this._catalogueRows(settings, pathsGroup, 'paths',
+            e => [e.label || e.path || '?', e.path || '']);
         return page;
     }
 }
