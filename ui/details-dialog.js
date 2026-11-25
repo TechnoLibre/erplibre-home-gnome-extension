@@ -19,6 +19,7 @@ class DetailsDialog extends ModalDialog {
     _init({title, rows = [], text = ''} = {}) {
         super._init({styleClass: 'erplibre-home-dialog'});
         this._rows = rows.map(([k, v]) => [String(k), String(v)]);
+        this._text = text;
 
         const box = new St.BoxLayout({...verticalBoxProps(St, Clutter),
             style: 'spacing: 6px; min-width: 360px;'});

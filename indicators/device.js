@@ -8,7 +8,9 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {inventorySummary} from '../lib/inventory-service.js';
-import {spawnDetached, runProcess} from '../lib/spawn.js';
+import {spawnDetached, runProcess, captureOutput} from '../lib/spawn.js';
+import {requireLsusb} from '../lib/usb.js';
+import {DetailsDialog} from '../ui/details-dialog.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip} from '../lib/badges.js';
 import {projectRootFrom, makeGioReadLink, streamDeckPython}
@@ -23,7 +25,9 @@ function _notify(title, body) {
     try { Main.notify(title, body); } catch (_e) {}
 }
 
-const PIDFILE = `${GLib.get_user_cache_dir()}/erplibre-home/controller.pid`;
+// The controller's pidfile, under the cache directory of the moment.
+const pidfile = () =>
+    `${GLib.get_user_cache_dir()}/erplibre-home/controller.pid`;
 
 // See indicators/controller.js for the rationale of the random suffix.
 const _GTYPE_SUFFIX = Math.floor(Math.random() * 1e9).toString(36);
@@ -216,10 +220,16 @@ class DeviceIndicator extends PanelMenu.Button {
             `${dev.product || 'Stream Deck'} (${dev.serial || '?'})`);
 
         const status = new PopupMenu.PopupMenuItem(_('Status'));
-        status.connect('activate', () => _notify(dev.product || 'Stream Deck',
-            `Bus ${dev.bus} Device ${dev.device}\n` +
-            `Vendor: ${dev.vendor_name}\n` +
-            `Serial: ${dev.serial || '?'}`));
+        status.connect('activate', () => new DetailsDialog({
+            title: dev.product || 'Stream Deck',
+            rows: [
+                [_('Product'), dev.product || '?'],
+                [_('Bus'), dev.bus],
+                [_('Device'), dev.device],
+                [_('Vendor'), dev.vendor_name],
+                [_('Serial'), dev.serial || '?'],
+            ],
+        }).open());
         sub.menu.addMenuItem(status);
 
         const open = new PopupMenu.PopupMenuItem(_('Start deck program'));
@@ -231,16 +241,20 @@ class DeviceIndicator extends PanelMenu.Button {
         sub.menu.addMenuItem(restart);
 
         const det = new PopupMenu.PopupMenuItem(_('Show details'));
-        det.connect('activate', async () => {
-            const {default: GLib2} = await import('gi://GLib');
-            const [, stdout] = GLib2.spawn_command_line_sync(
-                `lsusb -s ${dev.bus}:${dev.device} -v`);
-            _notify(dev.product || 'Stream Deck',
-                new TextDecoder().decode(stdout || new Uint8Array())
-                    .slice(0, 800));
-        });
+        det.connect('activate', () => this._showDetails(dev));
         sub.menu.addMenuItem(det);
         return sub;
+    }
+
+    // The whole `lsusb -v` of the deck in a dialog, read without blocking
+    // the shell.
+    async _showDetails(dev) {
+        if (!await requireLsusb(_notify)) return;
+        const out = await captureOutput(['lsusb', '-s',
+            `${dev.bus}:${dev.device}`, '-v']);
+        if (this._destroyed) return;
+        new DetailsDialog({title: dev.product || 'Stream Deck',
+            text: out || _('lsusb gave no details for this device.')}).open();
     }
 
     _projectRoot() {
@@ -353,9 +367,10 @@ class DeviceIndicator extends PanelMenu.Button {
             this._driveUnit(viaUnit, this._projectRoot());
             return;
         }
-        if (GLib.file_test(PIDFILE, GLib.FileTest.EXISTS)) {
+        const pidPath = pidfile();
+        if (GLib.file_test(pidPath, GLib.FileTest.EXISTS)) {
             try {
-                const [ok, contents] = GLib.file_get_contents(PIDFILE);
+                const [ok, contents] = GLib.file_get_contents(pidPath);
                 if (ok) {
                     const pid = parseInt(
                         new TextDecoder().decode(contents).trim(), 10);

@@ -227,9 +227,9 @@ test('the deck directory is looked up as the contract states', () => {
 
 test('the device indicator reads the pid file the contract states', () => {
     const found = [...text('indicators/device.js').matchAll(
-        /^const PIDFILE = `\$\{GLib\.get_user_cache_dir\(\)\}\/([^`]+)`;$/gm)]
+        /^const pidfile = \(\) =>\s*`\$\{GLib\.get_user_cache_dir\(\)\}\/([^`]+)`;$/gm)]
         .map((m) => m[1]);
-    assert.equal(found.length, 1, 'one PIDFILE under the cache directory');
+    assert.equal(found.length, 1, 'one pidfile under the cache directory');
     assert.ok(CONTRACT.includes(`\`$XDG_CACHE_HOME/${found[0]}\``),
         found[0]);
 });
