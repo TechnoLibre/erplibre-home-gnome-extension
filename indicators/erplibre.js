@@ -17,6 +17,7 @@ import {detectLocalInstancesGjs, mergeLocalOverrides}
 import {projectRootFrom, makeGioReadLink} from '../lib/project-root.js';
 import {callKeepassCli, masterPasswordCache, cacheKey}
     from '../lib/keepass.js';
+import {requireProgram} from '../lib/programs.js';
 import {InstanceDialog} from '../ui/instance-dialog.js';
 import {MasterPwDialog} from '../ui/master-pw-dialog.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
@@ -281,6 +282,13 @@ class ErpLibreIndicator extends PanelMenu.Button {
         return sub;
     }
 
+    /** True when `program` is on PATH; else notified once per session. */
+    _require(program) {
+        return requireProgram(program, {notify: _notify, title: 'ERPLibre',
+            hint: _('{program} is missing: install it to use this action.')
+                .replace('{program}', program)});
+    }
+
     _launchBrowser(inst) {
         spawnDetached(buildBrowserArgv(inst.url),
             {notify: _notify, title: 'ERPLibre'});
@@ -434,6 +442,7 @@ class ErpLibreIndicator extends PanelMenu.Button {
      * user cancels leaves the promise pending.
      */
     async _fetchAttr(inst, attribute, retry = true) {
+        if (!await this._require('keepassxc-cli')) return null;
         const result = await new Promise(resolve => {
             this._withMasterPw(inst, async (pw, key) => {
                 const value = await callKeepassCli({
@@ -468,7 +477,8 @@ class ErpLibreIndicator extends PanelMenu.Button {
         } catch (_e) {}
     }
 
-    _openInKeepassXC(inst) {
+    async _openInKeepassXC(inst) {
+        if (!await this._require('keepassxc')) return;
         const argv = ['keepassxc', inst.keepass_db];
         if (inst.keepass_keyfile) argv.push('--keyfile', inst.keepass_keyfile);
         spawnDetached(argv, {notify: _notify, title: 'ERPLibre'});
@@ -506,6 +516,7 @@ class ErpLibreIndicator extends PanelMenu.Button {
     }
 
     async _autoLoginXdotool(inst, user, pass) {
+        if (!await this._require('xdotool')) return;
         spawnDetached(buildBrowserArgv(inst.url),
             {notify: _notify, title: 'ERPLibre'});
         // The first step waits for the browser to take the focus.

@@ -19,6 +19,7 @@ import {MediaLibraryDialog} from '../ui/media-library-dialog.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip} from '../lib/badges.js';
 import {_} from '../lib/i18n.js';
+import {requireProgram} from '../lib/programs.js';
 import {logInfo, logWarn} from '../lib/log.js';
 import {writeMpvEntry, deleteMpvEntry, listMpvEntriesSync}
     from '../lib/mpv-state.js';
@@ -353,6 +354,11 @@ class MediaIndicator extends PanelMenu.Button {
     }
 
     async _launchMpvTracked(film) {
+        if (!await requireProgram('mpv', {notify: _notify,
+            title: 'Stream Deck',
+            hint: _('{program} is missing: install it to use this action.')
+                .replace('{program}', 'mpv')}))
+            return;
         const runtimeDir = GLib.get_user_runtime_dir()
             || GLib.get_tmp_dir();
         // 12 hex chars from urandom-ish via GLib UUID is overkill;

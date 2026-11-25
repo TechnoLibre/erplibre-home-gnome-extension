@@ -1295,3 +1295,9 @@ msgstr ""
 
 msgid "xdotool is experimental: it types into whichever window has the focus."
 msgstr ""
+
+msgid "{program} is missing: install it to use this action."
+msgstr ""
+
+msgid "Neither nmap nor nc is installed: the network scan needs one of them."
+msgstr ""

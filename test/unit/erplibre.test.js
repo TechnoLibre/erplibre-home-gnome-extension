@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {fake, makeSettings, schemaDefaults, settle} from './gjs-fake.js';
 import {masterPasswordCache, cacheKey} from '../../lib/keepass.js';
 import {parseList} from '../../lib/settings.js';
+import {resetProgramNotices} from '../../lib/programs.js';
 
 // After gjs-fake.js: the indicator imports gi:// modules statically.
 const {indicatorDescriptor} = await import('../../indicators/erplibre.js');
@@ -18,6 +19,8 @@ const INSTANCE = {
 
 beforeEach(() => {
     fake.reset();
+    resetProgramNotices();
+    fake.programs = ['keepassxc-cli', 'keepassxc', 'xdotool'];
     masterPasswordCache.clear();
     // keepassxc-cli answers the attribute it is asked for.
     fake.onSpawn = argv => (argv[0] === 'keepassxc-cli'
@@ -258,7 +261,7 @@ test('local instances come from the pattern only with auto-detect on',
 async function localIndicator(overrides = {}) {
     const [dir] = checkouts('erplibre01');
     answerScan([dir]);
-    fake.programs = ['gnome-terminal'];
+    fake.programs = ['gnome-terminal', 'keepassxc-cli'];
     const ind = erplibre(null, {'erplibre-auto-detect': true,
         'erplibre-local-pattern': `${fake.root}/erplibre*`, ...overrides});
     await settle();
@@ -466,3 +469,18 @@ test('Edit on a local instance keeps it local, KeePassXC across scans',
             1);
         assert.ok(find(ind.menu, '⚪ Mine'));
     });
+
+test('without keepassxc-cli the KeePassXC actions notify once', async () => {
+    fake.programs = [];
+    const ind = erplibre();
+    await activate(ind, 'Copy username');
+    await activate(ind, 'Copy password');
+    await activate(ind, 'Auto-login (selenium)');
+    assert.deepEqual(unlockDialogs(), [], 'no master password asked');
+    assert.deepEqual(fake.spawned, []);
+    assert.deepEqual(fake.notified.map(n => n[1]),
+        ['keepassxc-cli is missing: install it to use this action.']);
+    await activate(ind, 'Open in KeePassXC');
+    assert.equal(fake.notified.length, 2, 'keepassxc has its own notice');
+    assert.deepEqual(fake.spawned, []);
+});

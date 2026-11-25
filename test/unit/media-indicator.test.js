@@ -2,6 +2,7 @@ import {test, beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {fake, makeSettings, settle} from './gjs-fake.js';
 import {parseList} from '../../lib/settings.js';
+import {resetProgramNotices} from '../../lib/programs.js';
 
 // After gjs-fake.js: the indicator imports gi:// modules statically.
 const {indicatorDescriptor} = await import('../../indicators/media.js');
@@ -54,6 +55,7 @@ test('the media dialog refuses an empty URL, nothing saved', () => {
 
 async function mpvStart(position) {
     fake.reset();
+    fake.programs = ['mpv'];
     const ind = media([{...FILM, position}]);
     ind.menu.items.find(i => i.text.startsWith('Film')).menu.items
         .find(i => i.text === '▶ mpv').activate();
@@ -70,3 +72,17 @@ test('mpv starts at the position written as HH:MM:SS', async () => {
     assert.deepEqual(await mpvStart(''), []);
     assert.deepEqual(await mpvStart('xx'), []);
 });
+
+test('without mpv, the mpv item notifies once and runs nothing',
+    async () => {
+        resetProgramNotices();
+        const ind = media();
+        for (let i = 0; i < 2; i++) {
+            row(ind, 'Film').menu.items.find(i => i.text === '▶ mpv')
+                .activate();
+            await settle();
+        }
+        assert.deepEqual(fake.spawned, []);
+        assert.deepEqual(fake.notified.map(n => n[1]),
+            ['mpv is missing: install it to use this action.']);
+    });

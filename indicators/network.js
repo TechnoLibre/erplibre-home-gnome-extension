@@ -16,6 +16,7 @@ import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip} from '../lib/badges.js';
 import {_} from '../lib/i18n.js';
 import {DetailsDialog} from '../ui/details-dialog.js';
+import {requireProgram} from '../lib/programs.js';
 
 function _notify(title, body) {
     try { Main.notify(title, body); } catch (_e) {}
@@ -300,6 +301,12 @@ class NetworkIndicator extends PanelMenu.Button {
             }
             const useNmap = this._settings.get_boolean('network-use-nmap')
                 && GLib.find_program_in_path('nmap');
+            // Without nmap the scan needs nc: none of the two, no scan.
+            if (!useNmap && !await requireProgram('nc', {notify: _notify,
+                title: 'Stream Deck',
+                hint: _('Neither nmap nor nc is installed: the network '
+                    + 'scan needs one of them.')}))
+                return;
             const scanner = useNmap ? scanNmapGjs : scanNcGjs;
             const byIp = new Map();
             const scanned = [];

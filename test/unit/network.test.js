@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fake, makeSettings, settle} from './gjs-fake.js';
+import {resetProgramNotices} from '../../lib/programs.js';
 import {parseNmapOG, deriveCidrFromIpRoute, expandCidrV4Slash24,
     scanNmapGjs, scanNcGjs, isValidCidrV4} from '../../lib/network.js';
 
@@ -87,8 +88,8 @@ function scanners() {
 test('the scan uses nmap when enabled and on PATH, else nc', async () => {
     const cases = [
         [true, ['nmap'], ['nmap']],
-        [true, [], ['nc']],
-        [false, ['nmap'], ['nc']],
+        [true, ['nc'], ['nc']],
+        [false, ['nmap', 'nc'], ['nc']],
     ];
     for (const [useNmap, programs, expected] of cases) {
         fake.reset();
@@ -236,6 +237,7 @@ test('Show details opens a dialog: hostname, latency, ports', async () => {
             return {stdout: '10.4.4.7       box.lan\n'};
         return {};
     };
+    fake.programs = ['nc'];
     const ind = networkIndicator({'network-use-nmap': false});
     await ind._startScan();
     item(item(ind.menu, 'box.lan (10.4.4.7)').menu, 'Show details')
@@ -397,7 +399,7 @@ test('isValidCidrV4 accepts a.b.c.d/n only', () => {
 test('an invalid range is skipped with a notification', async () => {
     for (const useNmap of [true, false]) {
         fake.reset();
-        fake.programs = ['nmap'];
+        fake.programs = ['nmap', 'nc'];
         fake.onSpawn = argv => (argv[0] === 'nc' ? {exit: 1} : {});
         const ind = networkIndicator({'network-use-nmap': useNmap,
             'network-cidrs': ['10.4.4.0/33', '10.5.5.0/24']});
@@ -426,3 +428,15 @@ test('without a terminal SSH terminal notifies', async () => {
     assert.equal(fake.notified.length, 1);
     assert.match(fake.notified[0][1], /No terminal found/);
 });
+
+test('without nmap nor nc the scan notifies once and runs nothing',
+    async () => {
+        fake.reset();
+        resetProgramNotices();
+        const ind = networkIndicator();
+        await ind._startScan();
+        await ind._startScan();
+        assert.deepEqual(scanners(), []);
+        assert.equal(fake.notified.length, 1);
+        assert.match(fake.notified[0][1], /Neither nmap nor nc/);
+    });

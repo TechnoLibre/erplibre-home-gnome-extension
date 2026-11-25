@@ -1341,3 +1341,9 @@ msgstr "vidéos"
 
 msgid "xdotool is experimental: it types into whichever window has the focus."
 msgstr "xdotool est expérimental : il tape dans la fenêtre qui a le focus."
+
+msgid "{program} is missing: install it to use this action."
+msgstr "{program} est absent : installez-le pour cette action."
+
+msgid "Neither nmap nor nc is installed: the network scan needs one of them."
+msgstr "Ni nmap ni nc n'est installé : le balayage réseau a besoin de l'un d'eux."
