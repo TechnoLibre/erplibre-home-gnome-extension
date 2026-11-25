@@ -6,7 +6,9 @@ import {fake, makeSettings, schemaDefaults} from './gjs-fake.js';
 import {parseList, serializeList, pushRecent, MAX_RECENT}
     from '../../lib/settings.js';
 import {migrateLegacyJson, parseObject, runMigrationGjs,
-    exportSettingsAsObj, SCHEMA_KEYS} from '../../lib/settings.js';
+    exportSettingsAsObj, importSettingsFromObj, SCHEMA_KEYS}
+    from '../../lib/settings.js';
+import {CURRENT_VERSION} from '../../lib/migrations.js';
 
 test('parseList returns [] on bad JSON', () => {
     assert.deepEqual(parseList('not json'), []);
@@ -182,4 +184,63 @@ test('the export is {schema_version, settings: {key: value}}', () => {
     assert.equal(out.settings['enable-pencil'], false);
     assert.equal(out.settings['schema-version'], 2);
     assert.deepEqual(JSON.parse(JSON.stringify(out)), out);
+});
+
+test('the legacy migration never lowers schema-version', async () => {
+    // runSchemaMigrations has already moved it to the current version at
+    // enable: setting it back to 1 would rerun the v1 → v2 step.
+    fake.reset();
+    const settings = makeSettings({'schema-version': 2});
+    await runMigrationGjs(settings, () => {});
+    assert.equal(settings.get_int('schema-version'), 2);
+    assert.equal(settings.get_boolean('migration-done'), true);
+    const old = makeSettings({'schema-version': 0});
+    await runMigrationGjs(old, () => {});
+    assert.equal(old.get_int('schema-version'), 1);
+});
+
+// Kept on this machine: the inventory enrolment is per workstation.
+const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
+    'inventory-apply-request'];
+
+test('SCHEMA_KEYS is every gschema key but the local ones', () => {
+    const expected = [...schemaDefaults().keys()]
+        .filter(k => !LOCAL_ONLY.includes(k)).sort();
+    assert.deepEqual([...SCHEMA_KEYS].sort(), expected);
+});
+
+test('an import of the current version sets its keys', async () => {
+    const settings = makeSettings({'schema-version': CURRENT_VERSION});
+    const ok = await importSettingsFromObj(settings, {
+        schema_version: CURRENT_VERSION,
+        settings: {'schema-version': CURRENT_VERSION,
+            'media-sort-mode': 'alpha', 'paths': '[{"path": "/a"}]'}});
+    assert.equal(ok, true);
+    assert.equal(settings.get_string('media-sort-mode'), 'alpha');
+    assert.equal(settings.get_string('paths'), '[{"path": "/a"}]');
+    assert.equal(settings.get_int('schema-version'), CURRENT_VERSION);
+});
+
+test('an older import is migrated to the current version', async () => {
+    const settings = makeSettings({'schema-version': CURRENT_VERSION});
+    const ok = await importSettingsFromObj(settings, {
+        schema_version: 1,
+        settings: {'schema-version': 1, 'films': '[{"id": "f1"}]',
+            'media': '[]', 'enable-film': false}});
+    assert.equal(ok, true);
+    assert.equal(settings.get_int('schema-version'), CURRENT_VERSION);
+    assert.deepEqual(JSON.parse(settings.get_string('media')),
+        [{kind: 'video', id: 'f1'}]);
+    assert.equal(settings.get_boolean('enable-media'), false);
+});
+
+test('a newer or unversioned import is refused, nothing set', async () => {
+    for (const version of [CURRENT_VERSION + 1, undefined, '2', 0]) {
+        const settings = makeSettings({'schema-version': CURRENT_VERSION});
+        const ok = await importSettingsFromObj(settings, {
+            schema_version: version,
+            settings: {'paths': '[{"path": "/new"}]'}});
+        assert.equal(ok, false, String(version));
+        assert.equal(settings.get_string('paths'), '[]', String(version));
+    }
 });

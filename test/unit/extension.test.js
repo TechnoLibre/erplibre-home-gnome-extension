@@ -421,3 +421,22 @@ test('the strings of the deck menu and the notification are translated',
                     `${other}: ${id}`);
         }
     });
+
+test('a second enable does not rerun the v1 to v2 migration', async () => {
+    await enabled({'migration-done': false, 'schema-version': 1,
+        'films': '[{"id": "f1"}]'});
+    assert.equal(fake.settings.get_int('schema-version'), 2);
+    assert.equal(fake.settings.get_boolean('migration-done'), true);
+    assert.deepEqual(JSON.parse(fake.settings.get_string('media')),
+        [{kind: 'video', id: 'f1'}]);
+    // The user empties the media list; the films list stays as it was.
+    fake.settings.set_string('media', '[]');
+    const settings = fake.settings;
+    ext.disable();
+    ext = new ERPLibreHomeExtension({
+        uuid: 'erplibre-home@technolibre.ca', path: fake.root});
+    ext.enable();
+    await settle();
+    assert.equal(settings.get_int('schema-version'), 2);
+    assert.equal(settings.get_string('media'), '[]');
+});
