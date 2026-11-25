@@ -492,6 +492,13 @@ ERPLibre's tests fail when the MAJOR it records differs from this one.
 They read from this repository only what this file states, and the
 values it gives; the tests of this repository hold the code to them.
 ERPLibre follows `main`: a MAJOR change is pushed on both sides together.
+
+Planned removal: `tools/migrate_legacy.py` serves only a workstation that
+still carries the extension's former identity. It goes in the first MAJOR
+(2.0) made once every ERPLibre release still supported installs the
+extension under its current identity. That change removes, together, the
+tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
+`script/install/install_erplibre_home.sh` and its entry in item 2.
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
