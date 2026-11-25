@@ -9,7 +9,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {parseList, serializeList} from '../lib/settings.js';
 import {buildBrowserArgv, buildMpvArgv, buildVlcArgv, buildSpotifyArgv,
-    formatPosition, spawnDetached} from '../lib/spawn.js';
+    formatPosition, normalisePosition, spawnDetached} from '../lib/spawn.js';
 import {buildMediaLabel, defaultMediaEntry, isSpotifyUrl, normaliseKind,
     nextEpisodeUrl, nextEpisodeLabel, formatLastPlayed,
     sortEntries, filterEntries, formatProgress}
@@ -362,7 +362,8 @@ class MediaIndicator extends PanelMenu.Button {
             + Math.floor(Math.random() * 1e6).toString(36);
         const socketPath = `${runtimeDir}/sdt-mpv-${tag}.sock`;
 
-        const argv = buildMpvArgv(film.url, film.position || '');
+        const argv = buildMpvArgv(film.url, normalisePosition(
+            film.position || '', m => logWarn('film', m)));
         argv.push(`--input-ipc-server=${socketPath}`);
         if (film.name) argv.push(`--title=${film.name}`);
 

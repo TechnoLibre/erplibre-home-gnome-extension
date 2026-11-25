@@ -13,6 +13,7 @@ import {
     buildVlcArgv,
     buildSpotifyArgv,
     parsePosition,
+    normalisePosition,
     formatPosition,
     LOGIN_PASSWORD_ENV,
     buildSeleniumLoginStep,
@@ -276,4 +277,28 @@ test('findTerminal tries gnome-terminal, then xterm, then kgx', async () => {
         fake.programs = programs;
         assert.equal(await findTerminal(), expected, programs.join(' '));
     }
+});
+
+test('parsePosition warns on text it cannot read, never on empty', () => {
+    const warned = [];
+    const warn = m => warned.push(m);
+    assert.equal(parsePosition('1:2:3:4', warn), 0);
+    assert.equal(parsePosition('', warn), 0);
+    assert.equal(parsePosition('  ', warn), 0);
+    assert.equal(parsePosition('12:30', warn), 750);
+    assert.equal(warned.length, 1);
+    assert.match(warned[0], /position.*1:2:3:4/);
+});
+
+test('normalisePosition writes a position as HH:MM:SS, or empty', () => {
+    const warned = [];
+    const warn = m => warned.push(m);
+    assert.equal(normalisePosition('65', warn), '00:01:05');
+    assert.equal(normalisePosition('1:05', warn), '00:01:05');
+    assert.equal(normalisePosition('1:02:03', warn), '01:02:03');
+    assert.equal(normalisePosition('0', warn), '');
+    assert.equal(normalisePosition('', warn), '');
+    assert.equal(normalisePosition(undefined, warn), '');
+    assert.equal(normalisePosition('xx', warn), '');
+    assert.equal(warned.length, 1);
 });
