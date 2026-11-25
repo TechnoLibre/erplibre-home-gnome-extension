@@ -18,8 +18,9 @@ import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import {IndicatorRegistry} from './lib/registry.js';
 import {runMigrationGjs} from './lib/settings.js';
 import {parseObject} from './lib/settings.js';
-import {exportSettingsAsObj} from './lib/settings.js';
-import {Debouncer, gitPull, gitCommitPush, SYNC_FILE, syncImportPath} from './lib/git-sync.js';
+import {exportSettingsAsObj, SCHEMA_KEYS} from './lib/settings.js';
+import {Debouncer, gitPull, gitAbortRebase, gitCommitPush, SYNC_FILE,
+    syncImportPath} from './lib/git-sync.js';
 import {setGettext, _} from './lib/i18n.js';
 import {resolveLinks, makeGioReadLink} from './lib/project-root.js';
 import {ClaudeStateWatcher} from './lib/claude-state.js';
@@ -47,6 +48,11 @@ const TRACKER_UUID = 'tracker@aliakseiz.github.com';
 const MAIN_UUID = 'erplibre-home@technolibre.ca';
 const RELOAD_UUID_PREFIX = 'erplibre-home-reload-';
 const EXTENSION_TYPE_PER_USER = 2;
+
+// The keys whose change is written to the sync repository: every key the
+// export carries but the migration bookkeeping, which each machine runs.
+const SYNCED_KEYS = new Set(SCHEMA_KEYS.filter(k =>
+    k !== 'schema-version' && k !== 'migration-done'));
 
 const IFACE_XML = `
 <node>
@@ -207,17 +213,13 @@ export default class ERPLibreHomeExtension extends Extension {
 
         if (this.#settings.get_boolean('enable-git-sync')) {
             const repo = this.#settings.get_string('git-sync-path');
-            if (repo) gitPull(repo).then(() => this._syncImport(repo));
+            if (repo) this._syncPull(repo);
         }
 
-        const watchKeys = ['paths','media','instances','icon-overrides',
-            'enable-controller','enable-pencil','enable-media','enable-erplibre',
-            'enable-network','enable-device','enable-summary','button-order'];
-        for (const k of watchKeys) {
-            const sig = this.#settings.connect(`changed::${k}`,
-                () => this._syncDebounceWrite());
-            this.#signalIds.push(sig);
-        }
+        this.#signalIds.push(this.#settings.connect('changed', (_s, key) => {
+            if (SYNCED_KEYS.has(key) && !this._importing)
+                this._syncDebounceWrite();
+        }));
 
         if (this.#settings.get_boolean('enable-claude-state-watch')) {
             this.#claudeState = new ClaudeStateWatcher();
@@ -478,6 +480,22 @@ export default class ERPLibreHomeExtension extends Extension {
         });
     }
 
+    /**
+     * Pulls the sync repository, then imports its file. A failed pull
+     * (a conflict the rebase could not settle, or no network) aborts the
+     * rebase, imports nothing and asks for a manual merge.
+     */
+    async _syncPull(repo) {
+        if (await gitPull(repo)) {
+            await this._syncImport(repo);
+            return;
+        }
+        await gitAbortRebase(repo);
+        Main.notify('ERPLibre Home',
+            _('Settings sync: git pull failed in {repo}. Manual merge required.')
+                .replace('{repo}', repo));
+    }
+
     async _syncImport(repo) {
         const path = syncImportPath(repo,
             p => Gio.File.new_for_path(p).query_exists(null));
@@ -488,7 +506,14 @@ export default class ERPLibreHomeExtension extends Extension {
             const obj = JSON.parse(new TextDecoder().decode(contents));
             const {importSettingsFromObj} =
                 await import('./lib/settings.js');
-            await importSettingsFromObj(this.#settings, obj);
+            // What the import sets came from the repository: writing it
+            // back would only commit it again.
+            this._importing = true;
+            try {
+                await importSettingsFromObj(this.#settings, obj);
+            } finally {
+                this._importing = false;
+            }
         } catch (e) {
             console.log(`[ERPLibreHome] sync import failed: ${e.message}`);
         }

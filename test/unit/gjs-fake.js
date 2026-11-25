@@ -70,6 +70,7 @@
  *   throw, as a missing typelib does.
  * - GLib.compute_hmac_for_string computes the HMAC with node's crypto;
  *   Gio.Credentials gives `fake.uid` as the process's Unix user.
+ * - Extension.openPreferences counts its calls in `fake.prefsOpened`.
  * - Anything else is loose: any property, call or `new` of it gives another
  *   loose value, so widget-building code runs without being asserted on.
  *
@@ -175,6 +176,8 @@ export const fake = {
                 h.cb(c, action, device);
     },
     settings: null,
+    // Calls of Extension.openPreferences, the base class's.
+    prefsOpened: 0,
     uid: 1000,
     root: '',
     env: {},
@@ -199,6 +202,7 @@ export const fake = {
         this.udevMissing = false;
         this.moveFails = false;
         this.settings = null;
+        this.prefsOpened = 0;
         this.uid = 1000;
         const {root, env} = freshEnv();
         this.root = root;
@@ -928,7 +932,7 @@ class Extension {
         this.path = metadata.path ?? fake.root;
     }
     getSettings() { return fake.settings; }
-    openPreferences() {}
+    openPreferences() { fake.prefsOpened++; }
     gettext(s) { return s; }
 }
 
