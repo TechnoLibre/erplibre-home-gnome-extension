@@ -13,8 +13,10 @@ const _GTYPE_SUFFIX = Math.floor(Math.random() * 1e9).toString(36);
 export const PathDialog = GObject.registerClass(
 {GTypeName: `SDT_PathDialog_${_GTYPE_SUFFIX}`},
 class PathDialog extends ModalDialog {
+    // `onDelete`, given when editing an entry, adds a Delete button that
+    // calls it, then closes the dialog.
     _init({title = _('Add path'), entry = null, recentPaths = [],
-        onConfirm}) {
+        onConfirm, onDelete = null}) {
         super._init({styleClass: 'erplibre-home-dialog'});
         this._onConfirm = onConfirm;
 
@@ -55,12 +57,19 @@ class PathDialog extends ModalDialog {
             }
         }
 
-        this.setButtons([
+        const buttons = [
             {label: _('Cancel'), action: () => this.close(),
                 key: Clutter.KEY_Escape},
-            {label: _('Save'), action: () => this._confirm(),
-                default: true},
-        ]);
+        ];
+        if (onDelete) {
+            buttons.push({label: _('Delete'), action: () => {
+                onDelete();
+                this.close();
+            }});
+        }
+        buttons.push({label: _('Save'), action: () => this._confirm(),
+            default: true});
+        this.setButtons(buttons);
     }
 
     _launchChooser() {

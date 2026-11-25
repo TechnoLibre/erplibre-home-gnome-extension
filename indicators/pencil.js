@@ -402,16 +402,12 @@ try {
                 }));
                 box.add_child(labelBox);
 
-                const defaultCmd = this._settings
-                    ? this._settings.get_string('terminal-claude-cmd')
-                    : 'claude --resume';
-
                 const resumeBtn = this._mkBtn(_('Resume'),
                     () => this._launch(entry, 'claude --resume'));
                 const freshBtn = this._mkBtn(_('Fresh'),
                     () => this._launch(entry, 'claude'));
                 const customBtn = this._mkBtn(_('Custom…'),
-                    () => this._launch(entry, defaultCmd));
+                    () => this._askCommand(entry));
                 const editBtn = this._mkBtn('✎',
                     () => this._editEntry(entry));
 
@@ -631,6 +627,26 @@ try {
                 }
             }
 
+            /**
+             * Asks the command to run at `entry`'s path, prefilled with
+             * terminal-claude-cmd; an empty answer runs nothing.
+             */
+            _askCommand(entry) {
+                const value = this._settings
+                    ? this._settings.get_string('terminal-claude-cmd')
+                    : 'claude --resume';
+                const dlg = new RenameDialog({
+                    title: _('Command to run in {path}')
+                        .replace('{path}', resolveLabel(entry)),
+                    value,
+                    hint: _('command'),
+                    onConfirm: text => {
+                        if (text) this._launch(entry, text);
+                    },
+                });
+                dlg.open();
+            }
+
             _openAddDialog() {
                 if (!this._settings) return;
                 const recent = parseList(
@@ -663,6 +679,12 @@ try {
                             this._settings.set_string('paths',
                                 serializeList(list));
                         }
+                    },
+                    onDelete: () => {
+                        const list = parseList(
+                            this._settings.get_string('paths'));
+                        this._settings.set_string('paths', serializeList(
+                            list.filter(e => e.id !== entry.id)));
                     },
                 });
                 dlg.open();

@@ -32,12 +32,12 @@ Run after each `gnome-extensions enable` cycle.
 
 - [ ] Pencil indicator in panel with `document-edit-symbolic` icon
 - [ ] Empty state shows "(no paths configured — use Add path…)"
-- [ ] "+ Add path…" opens a dialog with label, path, file picker, recent suggestions
+- [ ] "+ Add path…" opens a dialog with label, path, a 📁 folder picker (zenity) that fills the path, recent suggestions
 - [ ] Dialog confirm adds the entry; the menu rebuilds live
 - [ ] Per-entry `Resume` opens gnome-terminal in path running `claude --resume`
 - [ ] Per-entry `Fresh` runs `claude` (no flag)
-- [ ] Per-entry `Custom…` runs the value of `terminal-claude-cmd` GSettings key
-- [ ] `✎` opens the dialog pre-filled with the entry; saving updates the entry
+- [ ] Per-entry `Custom…` opens a dialog prefilled with the `terminal-claude-cmd` GSettings key; Save runs the typed command at the path, Cancel runs nothing
+- [ ] `✎` opens the dialog pre-filled with the entry; saving updates the entry, Delete removes it
 - [ ] After a launch, `gsettings get … recent-paths` includes that path (capped at 10)
 - [ ] Toggle `enable-pencil` off → button disappears; on → button reappears
 
