@@ -10,10 +10,11 @@
 # runtime directory all live in a throwaway sandbox.
 #
 # Exit codes:
-#   0  - ACTIVE, D-Bus answered, every indicator mounted
+#   0  - ACTIVE, D-Bus answered, enable() logged its end, every indicator
+#        mounted
 #   1  - precondition missing (gnome-shell / dbus-launch / gdbus)
-#   2  - the shell exited, the extension never reached ACTIVE, or an
-#        indicator failed to mount
+#   2  - the shell exited, the extension never reached ACTIVE, the log
+#        lacks « [ERPLibreHome] enabled », or an indicator failed to mount
 #
 # This is opt-in. Tests that must run on every host (unit + lint)
 # stay in test/unit/ and Makefile targets that don't depend on a
@@ -112,6 +113,11 @@ for ((i = 0; i < TIMEOUT_SEC; i++)); do
 done
 
 [[ -n "$info" ]] || fail "extension never reached ACTIVE with D-Bus up"
+# enable() logs this line as its last step. The mount check below reads
+# $LOG too: without the line, the extension's console output never
+# reached $LOG, and that check would pass on nothing.
+grep -qF '[ERPLibreHome] enabled' "$LOG" \
+    || fail "the log lacks [ERPLibreHome] enabled"
 # extension.js logs "mount <name> failed" for an indicator whose
 # constructor threw, and keeps the others running: ACTIVE alone does
 # not prove the panel is whole.

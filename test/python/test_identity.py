@@ -173,6 +173,18 @@ class TestDbusClients(unittest.TestCase):
         self.assertIn(f"--method {self.iface}.DebugClaudeIndex", src)
         self.assertIn("DebugClaudeIndex", self.methods)
 
+    def test_the_nested_smoke_test_needs_the_enabled_line(self):
+        """enable() logs « [ERPLibreHome] enabled » as its last step: the
+        smoke test fails when the shell's log lacks it."""
+        src = _text(EXT / "test" / "e2e_nested.sh")
+        ext = _text(EXT / "extension.js")
+        self.assertIn("console.log('[ERPLibreHome] enabled');", ext)
+        self.assertRegex(
+            src,
+            r"grep -qF '\[ERPLibreHome\] enabled' \"\$LOG\" \\\n"
+            r"\s+\|\| fail ",
+        )
+
 
 class TestDataDirectories(unittest.TestCase):
     """The extension and the Claude hook read and write the same
