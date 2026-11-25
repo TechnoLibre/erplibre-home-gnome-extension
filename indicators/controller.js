@@ -117,7 +117,6 @@ class ControllerIndicator extends PanelMenu.Button {
         this._gallerySection = new PopupMenu.PopupSubMenuMenuItem(
             _('Start gallery server…'));
         this.menu.addMenuItem(this._gallerySection);
-        this._populateGallerySubmenu();
 
         this._erplibreSection = new PopupMenu.PopupSubMenuMenuItem(
             'ERPLibre');
@@ -128,6 +127,8 @@ class ControllerIndicator extends PanelMenu.Button {
         this._gamesSection = new PopupMenu.PopupSubMenuMenuItem(_('Games'));
         this.menu.addMenuItem(this._gamesSection);
         this._populateSectionPlaceholder(this._gamesSection, _('Loading…'));
+        // After the Games submenu, whose visibility it sets.
+        this._populateGallerySubmenu();
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
@@ -188,6 +189,11 @@ class ControllerIndicator extends PanelMenu.Button {
             (p) => galleryReady(p,
                 (f) => GLib.file_test(f, GLib.FileTest.IS_EXECUTABLE),
                 (f) => GLib.file_test(f, GLib.FileTest.IS_REGULAR)));
+        // The games are absent when the gallery neither answers nor
+        // starts and no folder of this submenu can start it: the Games
+        // submenu then hides instead of offering a placeholder.
+        this._gamesSection.visible = online || starting ||
+            targets.some(t => t.ready);
         if (!targets.length) {
             this._gallerySection.menu.addMenuItem(
                 new PopupMenu.PopupMenuItem(

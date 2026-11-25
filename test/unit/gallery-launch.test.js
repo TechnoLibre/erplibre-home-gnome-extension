@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readdirSync, readFileSync} from 'node:fs';
+import {chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync}
+    from 'node:fs';
 import {join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {answer, fake, makeSettings, settle} from './gjs-fake.js';
@@ -188,4 +189,38 @@ test('the extension calls no gallery route but /api/games and /launch/<id>',
                 routes.add(m[1].replace(/\$\{[^}]*\}/g, '<id>'));
         }
         assert.deepEqual([...routes].sort(), ['/api/games', '/launch/<id>']);
+    });
+
+// Lays the Stream Deck venv's python and the games' gallery server in the
+// fake checkout, so that its folder can start the gallery.
+function installGallery() {
+    const python = join(fake.root, '.venv.streamdeck/bin/python');
+    mkdirSync(join(fake.root, '.venv.streamdeck/bin'), {recursive: true});
+    writeFileSync(python, '#!/bin/sh\n');
+    chmodSync(python, 0o755);
+    const games = join(fake.root, 'script/stream_deck/games');
+    mkdirSync(games, {recursive: true});
+    writeFileSync(join(games, 'gallery_server.py'), '');
+}
+
+test('the Games submenu hides while the games are absent', async () => {
+    fake.reset();
+    const {ind, list} = openedController();
+    assert.equal(ind._gamesSection.visible, false);
+    answer(list, {error: 'Connection refused'});
+    await settle();
+    assert.equal(ind._gamesSection.visible, false);
+    // A gallery started from another folder answers: its games show.
+    ind.menu.emit('open-state-changed', true);
+    answer(fake.http.at(-1), {body: '[]'});
+    await settle();
+    assert.equal(ind._gamesSection.visible, true);
+});
+
+test('the Games submenu shows when the checkout can start the gallery',
+    () => {
+        fake.reset();
+        installGallery();
+        const {ind} = openedController();
+        assert.equal(ind._gamesSection.visible, true);
     });
