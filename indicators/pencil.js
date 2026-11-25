@@ -609,7 +609,7 @@ try {
                 if (!terminal) {
                     _notify(_('Stream Deck'),
                         _('No terminal found. Install gnome-terminal, '
-                          + 'kgx or xterm.'));
+                          + 'xterm or kgx.'));
                     return;
                 }
                 const argv = buildTerminalArgv({

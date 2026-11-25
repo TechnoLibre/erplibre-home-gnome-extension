@@ -6,6 +6,7 @@ import {fake, settle} from './gjs-fake.js';
 import {
     runProcess,
     spawnDetached,
+    findTerminal,
     buildTerminalArgv,
     buildBrowserArgv,
     buildMpvArgv,
@@ -262,4 +263,17 @@ test('a login that cannot spawn logs no secret either', async () => {
     await runProcess(step.argv, {env: step.env, notify: () => {}});
     const entries = await entriesWithError();
     assert.ok(!JSON.stringify(entries).includes(secret));
+});
+
+test('findTerminal tries gnome-terminal, then xterm, then kgx', async () => {
+    const cases = [
+        [['kgx', 'xterm', 'gnome-terminal'], 'gnome-terminal'],
+        [['kgx', 'xterm'], 'xterm'],
+        [['kgx'], 'kgx'],
+        [[], null],
+    ];
+    for (const [programs, expected] of cases) {
+        fake.programs = programs;
+        assert.equal(await findTerminal(), expected, programs.join(' '));
+    }
 });
