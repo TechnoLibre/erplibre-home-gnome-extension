@@ -440,3 +440,39 @@ test('a second enable does not rerun the v1 to v2 migration', async () => {
     assert.equal(settings.get_int('schema-version'), 2);
     assert.equal(settings.get_string('media'), '[]');
 });
+
+/** One ERPLibre checkout under fake.root, answered by the glob scan. */
+async function enabledWithCheckout(overrides = {}) {
+    const dir = join(fake.root, 'erplibre01');
+    mkdirSync(join(dir, '.git'), {recursive: true});
+    writeFileSync(join(dir, 'env_var.sh'), 'export ERPLIBRE_PORT_HTTP=8071\n');
+    fake.programs = ['gnome-terminal'];
+    fake.onSpawn = argv => (argv[0] === '__sync__'
+        ? {stdout: `${dir}\n`} : {});
+    await enabled({'erplibre-auto-detect': true,
+        'erplibre-local-pattern': `${fake.root}/erplibre*`, ...overrides});
+    return dir;
+}
+
+test('ListInstances lists the remote and the local instances', async () => {
+    const dir = await enabledWithCheckout(
+        {instances: JSON.stringify([REMOTE])});
+    const listed = JSON.parse(ext.ListInstances());
+    assert.deepEqual(listed.map(i => [i.id, i.type]),
+        [['r1', 'remote'], [`local:${dir}`, 'local']]);
+    // The id is the same after a rescan.
+    await mounted('erplibre')._rescanThenRebuild();
+    assert.deepEqual(JSON.parse(ext.ListInstances()).map(i => i.id),
+        ['r1', `local:${dir}`]);
+});
+
+test('OpenInstance start_server on a local id runs make run there',
+    async () => {
+        const dir = await enabledWithCheckout();
+        assert.equal(ext.OpenInstance(`local:${dir}`, 'start_server'), true);
+        await settle();
+        assert.deepEqual(fake.spawned.map(s => s.argv)
+            .filter(a => a[0] === 'gnome-terminal'),
+        [['gnome-terminal', `--working-directory=${dir}`, '--', 'bash',
+            '-lc', 'make run; exec bash']]);
+    });

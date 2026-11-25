@@ -605,7 +605,19 @@ export default class ERPLibreHomeExtension extends Extension {
     ListPaths()    { return this.#settings.get_string('paths'); }
     ListFilms()    { return this.#settings.get_string('media'); }
     ListMedia()    { return this.#settings.get_string('media'); }
-    ListInstances(){ return this.#settings.get_string('instances'); }
+    /**
+     * The remote instances of the `instances` setting, then the local
+     * ones the ERPLibre indicator detected (none while it is off), each
+     * with the id OpenInstance takes; a local id stays the same across
+     * scans.
+     */
+    ListInstances() {
+        const remotes = JSON.parse(
+            this.#settings.get_string('instances') || '[]')
+            .filter(e => e.type !== 'local');
+        const local = this.#indicators.get('erplibre')?._localCache || [];
+        return JSON.stringify([...remotes, ...local]);
+    }
 
     OpenPath(path) {
         const ind = this.#indicators.get('pencil');
@@ -631,9 +643,12 @@ export default class ERPLibreHomeExtension extends Extension {
     OpenInstance(id, action) {
         const ind = this.#indicators.get('erplibre');
         if (!ind) return false;
-        const remotes = JSON.parse(this.#settings.get_string('instances') || '[]');
+        // A saved local entry is only an override: the detected instance,
+        // merged with it, comes first.
+        const remotes = JSON.parse(this.#settings.get_string('instances') || '[]')
+            .filter(e => e.type !== 'local');
         const local = ind._localCache || [];
-        const inst = remotes.find(e => e.id === id) || local.find(e => e.id === id);
+        const inst = local.find(e => e.id === id) || remotes.find(e => e.id === id);
         if (!inst) return false;
         switch (action) {
             case 'url':           ind._launchBrowser(inst); return true;
