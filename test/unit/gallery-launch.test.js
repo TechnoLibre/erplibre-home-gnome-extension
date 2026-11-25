@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fake, makeSettings, settle} from './gjs-fake.js';
+import {readdirSync, readFileSync} from 'node:fs';
+import {join, relative} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {answer, fake, makeSettings, settle} from './gjs-fake.js';
 import {
     GALLERY_ACTION_HEADER, launchRefusal, galleryTargets,
 } from '../../lib/gallery-launch.js';
@@ -34,6 +37,13 @@ test('launchRefusal: 403 gives the gallery error line', () => {
 test('launchRefusal: 404 gives the gallery error line', () => {
     const body = JSON.stringify({error: 'Game not found: nope'});
     assert.equal(launchRefusal(404, body), 'Game not found: nope');
+});
+
+test('launchRefusal: 503 gives the gallery error line', () => {
+    const body = JSON.stringify(
+        {error: 'No terminal found (tried gnome-terminal, xterm)'});
+    assert.equal(launchRefusal(503, body),
+        'No terminal found (tried gnome-terminal, xterm)');
 });
 
 test('launchRefusal: a body without error falls back on the status', () => {
@@ -113,3 +123,69 @@ test('the controller lists the :8042 games and launches one', async () => {
     assert.equal(launch.uri, 'http://localhost:8042/launch/snake');
     assert.equal(launch.headers[GALLERY_ACTION_HEADER], '1');
 });
+
+// A controller on the fake checkout, its menu opened: the /api/games
+// message the open menu sent, not yet answered.
+function openedController() {
+    const settings = makeSettings();
+    const ind = controllerDescriptor.ctor({
+        extension: {getSettings: () => settings, path: fake.root},
+        openPrefs() {}});
+    fake.http = [];
+    ind.menu.emit('open-state-changed', true);
+    const list = fake.http.find(m => m.uri.endsWith('/api/games'));
+    return {ind, list};
+}
+
+test('the controller shows the line of a gallery no terminal can serve',
+    async () => {
+        fake.reset();
+        const {ind, list} = openedController();
+        answer(list, {body: JSON.stringify([{id: 'snake', name: 'Snake'}])});
+        await settle();
+        fake.notified = [];
+        find(ind.menu, 'Snake').activate();
+        const launch = fake.http.at(-1);
+        assert.equal(launch.uri, 'http://localhost:8042/launch/snake');
+        answer(launch, {status: 503, body: JSON.stringify(
+            {error: 'No terminal found (tried gnome-terminal, xterm)'})});
+        assert.deepEqual(fake.notified.map(([, body]) => body), [
+            'Could not launch snake: No terminal found ' +
+                '(tried gnome-terminal, xterm)',
+        ]);
+    });
+
+// The extension's own sources: every .js file of the repository but its
+// tests.
+const REPO = fileURLToPath(new URL('../../', import.meta.url));
+function extensionSources(dir = REPO) {
+    const files = [];
+    for (const entry of readdirSync(dir, {withFileTypes: true})) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+            if (entry.name.startsWith('.') ||
+                ['node_modules', 'test'].includes(entry.name))
+                continue;
+            files.push(...extensionSources(full));
+        } else if (entry.name.endsWith('.js')) {
+            files.push(full);
+        }
+    }
+    return files;
+}
+
+test('the extension calls no gallery route but /api/games and /launch/<id>',
+    () => {
+        const routes = new Set();
+        for (const file of extensionSources()) {
+            const src = readFileSync(file, 'utf8');
+            const name = relative(REPO, file);
+            assert.doesNotMatch(src,
+                /\/(?:stop|api\/restart|api\/saves)(?![\w-])/, name);
+            if (/\b8042\b|GALLERY_URL|GALLERY_PORT/.test(src))
+                assert.equal(name, 'indicators/controller.js');
+            for (const m of src.matchAll(/\$\{GALLERY_URL\}(\/[^`'"\s)]*)/g))
+                routes.add(m[1].replace(/\$\{[^}]*\}/g, '<id>'));
+        }
+        assert.deepEqual([...routes].sort(), ['/api/games', '/launch/<id>']);
+    });
