@@ -12,6 +12,13 @@ sessions from the deck's keys.
 - GNOME Shell 45 to 51 (`shell-version` in `metadata.json`)
 - License: AGPL-3.0-or-later (`LICENSE`)
 
+ERPLibre Home is the desktop side of ERPLibre's personal environment;
+[ERPLibre Home Mobile](https://github.com/TechnoLibre/technolibre_home_mobile)
+is its mobile counterpart. The Stream Deck is one input device among
+others: its program drives the extension through the public D-Bus
+interface below, open to any other client, and the indicator menus work
+without any deck.
+
 The extension runs on its own. Inside an ERPLibre checkout it gains the
 Stream Deck features: see [Inside ERPLibre](#inside-erplibre).
 
@@ -66,6 +73,12 @@ To update, `git pull`, run the two compile steps again and log out and
 back in. To remove, `gnome-extensions disable erplibre-home@technolibre.ca`
 and delete the link.
 
+A change to `schemas/*.gschema.xml` takes effect only once
+`glib-compile-schemas schemas/` has rebuilt `gschemas.compiled` and GNOME
+Shell has loaded the extension again: log out and back in under Wayland,
+or `Alt+F2`, `r` under X11. Until then the running extension reads the
+former schema, and a new key is missing from it.
+
 The pencil's Claude session badges need the hook described in
 [hooks/README.md](hooks/README.md).
 
@@ -113,19 +126,24 @@ Pages: Buttons, Pencil, Media, ERPLibre, Network, Device, Odoo inventory, Themin
 
 ## GSettings keys
 
-Schema id `org.gnome.shell.extensions.erplibre-home`. Selected keys:
+Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 
-- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device` (booleans)
+- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary` (booleans; `enable-summary` defaults to `false`)
+- `enable-film` (`b`), `films` (`s`) — deprecated, read once by the v1→v2 migration into `enable-media` and `media`
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
 - `paths`, `media`, `instances` (`s`, JSON arrays)
+- `recent-paths` (`s`, JSON array) — the paths the pencil launched last, at most 10
+- `media-active-tab` (`s`: `all`, `video`, `audio`), `media-sort-mode` (`s`: `last_played`, `alpha`, `play_count`, `rating`, `added`), `media-group-by` (`s`: `none`, `artist`, `album`, `genre`, `year`) — the media menu and library views
 - `terminal-claude-cmd` (`s`, default `claude --resume`)
+- `erplibre-auto-detect` (`b`, default `true`), `erplibre-local-pattern` (`s`, default `~/erplibre*`) — the local instances
 - `network-cidrs` (`as`), `network-ssh-user` (`s`), `network-use-nmap` (`b`), `network-read-ssh-config` (`b`), `network-auto-refresh-sec` (`i`)
 - `device-auto-refresh-sec` (`i`)
 - `icon-overrides` (`s`, JSON object keyed by indicator id)
 - `enable-git-sync` (`b`), `git-sync-path` (`s`)
-- `enable-icon-badges` (`b`, default `true`) — show count circles on top-bar icons
-- `enable-claude-state-watch` (`b`, default `true`) — watch Claude session state files for the pencil badge
+- `enable-icon-badges` (`b`, default `true`) — show count circles on top-bar icons; `badge-orientation` (`s`: `vertical`, `horizontal`)
+- `enable-claude-state-watch` (`b`, default `true`) — watch Claude session state files for the pencil badge; `enable-claude-desktop-notify` (`b`, default `true`) — notify when a session needs attention
+- `schema-version` (`i`), `migration-done` (`b`) — the migrations already run
 - `inventory-destinations` (`s`, JSON array) — the Odoo instances that receive the Stream Deck inventory; no token there, the tokens live in the GNOME keyring
 - `inventory-pilot` (`s`) — the id of the destination whose Odoo configures the Stream Deck, empty for none; `inventory-apply-request` (`s`) — written by the preferences to apply a revision or keep the local values, emptied by the extension
 
@@ -233,6 +251,16 @@ hot reload). The menus also use:
 - `OpenInstance(s, s) -> b` (action = `url` | `login` | `copy_user` | `copy_pass` | `open_keepass` | `start_server`)
 - `ScanNetwork() -> s`
 - `ListPaths() -> s`, `ListMedia() -> s  (alias ListFilms kept)`, `ListInstances() -> s`, `ListDevices() -> s`
+
+`ListInstances` gives the remote instances, then the local ones detected,
+each with the id `OpenInstance` takes (`local:<path>` for a local one).
+For example, the paths of the pencil:
+
+```bash
+gdbus call --session --dest org.gnome.Shell \
+  --object-path /org/gnome/Shell/Extensions/ERPLibreHome \
+  --method org.gnome.Shell.Extensions.ERPLibreHome.ListPaths
+```
 
 ## KeepassXC
 

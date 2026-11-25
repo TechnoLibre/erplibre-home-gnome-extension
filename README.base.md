@@ -17,6 +17,13 @@ sessions from the deck's keys.
 - GNOME Shell 45 to 51 (`shell-version` in `metadata.json`)
 - License: AGPL-3.0-or-later (`LICENSE`)
 
+ERPLibre Home is the desktop side of ERPLibre's personal environment;
+[ERPLibre Home Mobile](https://github.com/TechnoLibre/technolibre_home_mobile)
+is its mobile counterpart. The Stream Deck is one input device among
+others: its program drives the extension through the public D-Bus
+interface below, open to any other client, and the indicator menus work
+without any deck.
+
 The extension runs on its own. Inside an ERPLibre checkout it gains the
 Stream Deck features: see [Inside ERPLibre](#inside-erplibre).
 
@@ -35,6 +42,14 @@ suit les sessions depuis les touches du deck.
 - UUID : `erplibre-home@technolibre.ca`
 - GNOME Shell 45 à 51 (`shell-version` dans `metadata.json`)
 - Licence : AGPL-3.0 ou ultérieure (`LICENSE`)
+
+ERPLibre Home est le côté poste de travail de l'environnement personnel
+d'ERPLibre ;
+[ERPLibre Home Mobile](https://github.com/TechnoLibre/technolibre_home_mobile)
+en est le pendant mobile. Le Stream Deck est un périphérique d'entrée
+parmi d'autres : son programme pilote l'extension par l'interface D-Bus
+publique décrite plus bas, ouverte à tout autre client, et les menus des
+indicateurs fonctionnent sans aucun deck.
 
 L'extension fonctionne seule. Dans un checkout d'ERPLibre, elle gagne les
 fonctions Stream Deck : voir [Dans ERPLibre](#dans-erplibre).
@@ -127,6 +142,12 @@ To update, `git pull`, run the two compile steps again and log out and
 back in. To remove, `gnome-extensions disable erplibre-home@technolibre.ca`
 and delete the link.
 
+A change to `schemas/*.gschema.xml` takes effect only once
+`glib-compile-schemas schemas/` has rebuilt `gschemas.compiled` and GNOME
+Shell has loaded the extension again: log out and back in under Wayland,
+or `Alt+F2`, `r` under X11. Until then the running extension reads the
+former schema, and a new key is missing from it.
+
 The pencil's Claude session badges need the hook described in
 [hooks/README.md](hooks/README.md).
 
@@ -140,6 +161,12 @@ Pour mettre à jour : `git pull`, relancer les deux compilations, fermer
 la session et la rouvrir. Pour retirer :
 `gnome-extensions disable erplibre-home@technolibre.ca` et supprimer le
 lien.
+
+Une modification de `schemas/*.gschema.xml` ne prend effet qu'une fois
+que `glib-compile-schemas schemas/` a refait `gschemas.compiled` et que
+GNOME Shell a rechargé l'extension : fermer la session et la rouvrir sous
+Wayland, ou `Alt+F2`, `r` sous X11. D'ici là, l'extension en marche lit
+l'ancien schéma, et une nouvelle clé y manque.
 
 Les pastilles de sessions Claude du crayon demandent le hook décrit dans
 [hooks/README.fr.md](hooks/README.fr.md).
@@ -236,19 +263,24 @@ Pages: Buttons, Pencil, Media, ERPLibre, Network, Device, Odoo inventory, Themin
 
 ## GSettings keys
 
-Schema id `org.gnome.shell.extensions.erplibre-home`. Selected keys:
+Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 
-- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device` (booleans)
+- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary` (booleans; `enable-summary` defaults to `false`)
+- `enable-film` (`b`), `films` (`s`) — deprecated, read once by the v1→v2 migration into `enable-media` and `media`
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
 - `paths`, `media`, `instances` (`s`, JSON arrays)
+- `recent-paths` (`s`, JSON array) — the paths the pencil launched last, at most 10
+- `media-active-tab` (`s`: `all`, `video`, `audio`), `media-sort-mode` (`s`: `last_played`, `alpha`, `play_count`, `rating`, `added`), `media-group-by` (`s`: `none`, `artist`, `album`, `genre`, `year`) — the media menu and library views
 - `terminal-claude-cmd` (`s`, default `claude --resume`)
+- `erplibre-auto-detect` (`b`, default `true`), `erplibre-local-pattern` (`s`, default `~/erplibre*`) — the local instances
 - `network-cidrs` (`as`), `network-ssh-user` (`s`), `network-use-nmap` (`b`), `network-read-ssh-config` (`b`), `network-auto-refresh-sec` (`i`)
 - `device-auto-refresh-sec` (`i`)
 - `icon-overrides` (`s`, JSON object keyed by indicator id)
 - `enable-git-sync` (`b`), `git-sync-path` (`s`)
-- `enable-icon-badges` (`b`, default `true`) — show count circles on top-bar icons
-- `enable-claude-state-watch` (`b`, default `true`) — watch Claude session state files for the pencil badge
+- `enable-icon-badges` (`b`, default `true`) — show count circles on top-bar icons; `badge-orientation` (`s`: `vertical`, `horizontal`)
+- `enable-claude-state-watch` (`b`, default `true`) — watch Claude session state files for the pencil badge; `enable-claude-desktop-notify` (`b`, default `true`) — notify when a session needs attention
+- `schema-version` (`i`), `migration-done` (`b`) — the migrations already run
 - `inventory-destinations` (`s`, JSON array) — the Odoo instances that receive the Stream Deck inventory; no token there, the tokens live in the GNOME keyring
 - `inventory-pilot` (`s`) — the id of the destination whose Odoo configures the Stream Deck, empty for none; `inventory-apply-request` (`s`) — written by the preferences to apply a revision or keep the local values, emptied by the extension
 
@@ -357,6 +389,16 @@ hot reload). The menus also use:
 - `ScanNetwork() -> s`
 - `ListPaths() -> s`, `ListMedia() -> s  (alias ListFilms kept)`, `ListInstances() -> s`, `ListDevices() -> s`
 
+`ListInstances` gives the remote instances, then the local ones detected,
+each with the id `OpenInstance` takes (`local:<path>` for a local one).
+For example, the paths of the pencil:
+
+```bash
+gdbus call --session --dest org.gnome.Shell \
+  --object-path /org/gnome/Shell/Extensions/ERPLibreHome \
+  --method org.gnome.Shell.Extensions.ERPLibreHome.ListPaths
+```
+
 ## KeepassXC
 
 Per ERPLibre instance: `keepass_db`, `keepass_keyfile` (optional), `keepass_yubikey_slot` / `keepass_yubikey_serial` (optional), `keepass_entry`. Master password is held in memory for 5 minutes after a successful unlock.
@@ -389,19 +431,24 @@ Pages : Buttons, Pencil, Media, ERPLibre, Network, Device, Inventaire Odoo, Them
 
 ## Clés GSettings
 
-Schéma `org.gnome.shell.extensions.erplibre-home`. Clés notables :
+Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 
-- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device` (booléens)
+- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary` (booléens ; `enable-summary` vaut `false` par défaut)
+- `enable-film` (`b`), `films` (`s`) — dépréciées, lues une fois par la migration v1→v2 vers `enable-media` et `media`
 - `button-order` (`as`) — ordre gauche → droite
 - `panel-box` (`s`, défaut `left`) — `left` (côté droit de la zone gauche, juste avant l'horloge centrale), `center` ou `right`
 - `paths`, `media`, `instances` (`s`, JSON)
+- `recent-paths` (`s`, JSON) — les derniers chemins lancés par le crayon, 10 au plus
+- `media-active-tab` (`s` : `all`, `video`, `audio`), `media-sort-mode` (`s` : `last_played`, `alpha`, `play_count`, `rating`, `added`), `media-group-by` (`s` : `none`, `artist`, `album`, `genre`, `year`) — les vues du menu et de la bibliothèque média
 - `terminal-claude-cmd` (`s`, défaut `claude --resume`)
+- `erplibre-auto-detect` (`b`, défaut `true`), `erplibre-local-pattern` (`s`, défaut `~/erplibre*`) — les instances locales
 - `network-cidrs` (`as`), `network-ssh-user` (`s`), `network-use-nmap` (`b`), `network-read-ssh-config` (`b`), `network-auto-refresh-sec` (`i`)
 - `device-auto-refresh-sec` (`i`)
 - `icon-overrides` (`s`, JSON)
 - `enable-git-sync` (`b`), `git-sync-path` (`s`)
-- `enable-icon-badges` (`b`, défaut `true`) — affiche les pastilles de comptage sur les icônes
-- `enable-claude-state-watch` (`b`, défaut `true`) — surveille les fichiers d'état Claude pour le badge du crayon
+- `enable-icon-badges` (`b`, défaut `true`) — affiche les pastilles de comptage sur les icônes ; `badge-orientation` (`s` : `vertical`, `horizontal`)
+- `enable-claude-state-watch` (`b`, défaut `true`) — surveille les fichiers d'état Claude pour le badge du crayon ; `enable-claude-desktop-notify` (`b`, défaut `true`) — notifie quand une session demande attention
+- `schema-version` (`i`), `migration-done` (`b`) — les migrations déjà faites
 - `inventory-destinations` (`s`, JSON) — les instances Odoo qui reçoivent l'inventaire des Stream Deck ; aucun jeton là, les jetons vivent dans le trousseau GNOME
 - `inventory-pilot` (`s`) — l'id de la destination dont l'Odoo configure le Stream Deck, vide pour aucune ; `inventory-apply-request` (`s`) — écrite par les préférences pour appliquer une révision ou garder les valeurs locales, vidée par l'extension
 
@@ -514,6 +561,16 @@ sessions Claude et mpv, rechargement à chaud). Les menus utilisent aussi :
 - `OpenInstance(s, s) -> b` (action = `url` | `login` | `copy_user` | `copy_pass` | `open_keepass` | `start_server`)
 - `ScanNetwork() -> s`
 - `ListPaths() -> s`, `ListMedia() -> s  (alias ListFilms kept)`, `ListInstances() -> s`, `ListDevices() -> s`
+
+`ListInstances` donne les instances distantes, puis les locales détectées,
+chacune avec l'id que prend `OpenInstance` (`local:<chemin>` pour une
+locale). Par exemple, les chemins du crayon :
+
+```bash
+gdbus call --session --dest org.gnome.Shell \
+  --object-path /org/gnome/Shell/Extensions/ERPLibreHome \
+  --method org.gnome.Shell.Extensions.ERPLibreHome.ListPaths
+```
 
 ## KeepassXC
 
