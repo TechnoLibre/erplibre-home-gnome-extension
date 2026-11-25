@@ -76,7 +76,8 @@
  *
  * `makeSettings(overrides)` gives a Gio.Settings stand-in holding the
  * gschema defaults; a set_* call fires the `changed::<key>` handlers and
- * the plain `changed` ones, in the order they were connected.
+ * the plain `changed` ones, in the order they were connected; `bind`
+ * records {key, object, property, flags} in `settings.bindings`.
  */
 
 import {registerHooks} from 'node:module';
@@ -1057,6 +1058,7 @@ export function makeSettings(overrides = {}) {
     const values = new Map([...keys].map(([k, v]) => [k, v.value]));
     for (const [k, v] of Object.entries(overrides)) values.set(k, v);
     const handlers = [];
+    const bindings = [];
     let nextId = 0;
     const check = k => {
         if (!keys.has(k)) throw new Error(`gjs-fake: no key ${k}`);
@@ -1085,6 +1087,10 @@ export function makeSettings(overrides = {}) {
                 get_type_string: () => keys.get(k).type};
         },
         set_value: (k, variant) => set(k, variant.value),
+        bind: (k, object, property, flags) => {
+            check(k);
+            bindings.push({key: k, object, property, flags});
+        },
         reset: k => set(k, keys.get(k).value),
         connect: (signal, cb) => {
             handlers.push({id: ++nextId, signal, cb});
@@ -1095,6 +1101,7 @@ export function makeSettings(overrides = {}) {
             if (i >= 0) handlers.splice(i, 1);
         },
         handlers,
+        bindings,
     };
     return settings;
 }
