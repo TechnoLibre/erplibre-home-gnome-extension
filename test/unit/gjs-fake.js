@@ -16,7 +16,8 @@
  *   caller writes lands in `record.stdin`. With `{hang: true}` the process
  *   never ends: communicate_utf8_async answers only once its cancellable
  *   is cancelled, with a cancellation error; `force_exit` sets
- *   `record.killed`. Gio.SubprocessLauncher spawns the same way; the
+ *   `record.killed` and ends a pending communicate with the `stdout`
+ *   answered so far and a failed exit. Gio.SubprocessLauncher spawns the same way; the
  *   variables set on it land in `record.env`, which is null for a plain
  *   Gio.Subprocess.new.
  * - GLib file functions and Gio.File read and write the real file system;
@@ -330,6 +331,8 @@ function newSubprocess(argv, flags, env = null) {
         stderr: answer.stderr ?? ''};
     const enc = new TextEncoder();
     const later = (proc, cb) => setImmediate(() => cb?.(proc, null));
+    // The callback of a hanging communicate, until it is answered once.
+    let pending = null;
     const proc = {
         communicate_utf8_async(input, c, cb) {
             record.stdin = input;
@@ -337,8 +340,11 @@ function newSubprocess(argv, flags, env = null) {
                 later(proc, cb);
                 return;
             }
+            pending = cb;
             c?.connect(() => {
+                if (!pending) return;
                 res.cancelled = true;
+                pending = null;
                 later(proc, cb);
             });
         },
@@ -361,7 +367,16 @@ function newSubprocess(argv, flags, env = null) {
         get_exit_status: () => res.exit,
         get_if_exited: () => true,
         get_identifier: () => '4242',
-        force_exit() { record.killed = true; },
+        force_exit() {
+            record.killed = true;
+            // A killed process closes its pipes: the pending communicate
+            // ends with the output written so far, unsuccessfully.
+            if (!pending) return;
+            const cb = pending;
+            pending = null;
+            res.exit = 137;
+            later(proc, cb);
+        },
         send_signal() {},
     };
     return proc;

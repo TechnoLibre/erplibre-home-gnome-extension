@@ -7,14 +7,15 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {scanNmapGjs, scanNcGjs, autoDetectCidrGjs, reverseDnsGjs}
-    from '../lib/network.js';
+import {scanNmapGjs, scanNcGjs, autoDetectCidrGjs, reverseDnsGjs,
+    isValidCidrV4, SCAN_TIMEOUT_MS} from '../lib/network.js';
 import {parseSshConfig, isWildcardHost} from '../lib/ssh-config.js';
 import {buildBrowserArgv, buildTerminalArgv, findTerminal,
     spawnDetached} from '../lib/spawn.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip} from '../lib/badges.js';
 import {_} from '../lib/i18n.js';
+import {DetailsDialog} from '../ui/details-dialog.js';
 
 function _notify(title, body) {
     try { Main.notify(title, body); } catch (_e) {}
@@ -33,7 +34,10 @@ class NetworkIndicator extends PanelMenu.Button {
         this._settings = extension.getSettings();
         this._scanning = false;
         this._cancellable = null;
-        this._scanResult = {cidr: null, hosts: [], lastScan: null};
+        // `cidr`: the ranges scanned, joined; `noNetwork`: the last scan
+        // found no range to scan.
+        this._scanResult = {cidr: null, hosts: [], lastScan: null,
+            noNetwork: false};
         this._badged = makeBadgedIcon({St, Gio, Clutter, iconName});
         this.add_child(this._badged.actor);
         this._sigUser = this._settings.connect(
@@ -56,9 +60,13 @@ class NetworkIndicator extends PanelMenu.Button {
         this._sigTimer = this._settings.connect(
             'changed::network-auto-refresh-sec', () => this._resetTimer());
         this._resetTimer();
+        this.menu.connect('open-state-changed', (_menu, isOpen) => {
+            if (isOpen) this._startScan();
+        });
     }
 
     destroy() {
+        this._destroyed = true;
         if (this._cancellable) this._cancellable.cancel();
         if (this._timerId) GLib.source_remove(this._timerId);
         this._timerId = 0;
@@ -123,8 +131,9 @@ class NetworkIndicator extends PanelMenu.Button {
             : _('never');
         const cidr = this._scanResult.cidr || '?';
         this.menu.addMenuItem(new PopupMenu.PopupMenuItem(
-            _('Subnet: {cidr} · last scan {at}')
-                .replace('{cidr}', cidr).replace('{at}', lastTxt),
+            this._scanResult.noNetwork ? _('(no network detected)')
+                : _('Subnet: {cidr} · last scan {at}')
+                    .replace('{cidr}', cidr).replace('{at}', lastTxt),
             {reactive: false}));
         const refresh = new PopupMenu.PopupMenuItem(
             this._scanning ? _('🔄 Scanning…') : _('🔄 Refresh scan'));
@@ -183,9 +192,9 @@ class NetworkIndicator extends PanelMenu.Button {
         sub.menu.addMenuItem(sftp);
         const det = new PopupMenu.PopupMenuItem(_('Show details'));
         det.connect('activate', () => {
-            const lines = Object.entries(host.fields)
-                .map(([k, v]) => `${k}: ${v}`).join('\n');
-            _notify(host.alias, lines || _('(no fields)'));
+            const rows = Object.entries(host.fields);
+            new DetailsDialog({title: host.alias, rows,
+                text: rows.length ? '' : _('(no fields)')}).open();
         });
         sub.menu.addMenuItem(det);
         return sub;
@@ -207,20 +216,42 @@ class NetworkIndicator extends PanelMenu.Button {
             sub.menu.addMenuItem(cp);
             const sftp = new PopupMenu.PopupMenuItem(_('Open Files (sftp://)'));
             sftp.connect('activate', () => spawnDetached(
-                buildBrowserArgv(`sftp://${host.ip}`),
+                buildBrowserArgv(`sftp://${this._sshUser()}@${host.ip}`),
                 {notify: _notify, title: 'Stream Deck'}));
             sub.menu.addMenuItem(sftp);
             const det = new PopupMenu.PopupMenuItem(_('Show details'));
-            det.connect('activate',
-                () => _notify(host.ip,
-                    `hostname: ${host.hostname || '?'}, port22: open`));
+            det.connect('activate', () => new DetailsDialog({
+                title: host.hostname || host.ip,
+                rows: [
+                    [_('Hostname'), host.hostname || '?'],
+                    [_('IP'), host.ip],
+                    [_('Latency'), Number.isFinite(host.latencyMs)
+                        ? `${host.latencyMs} ms` : '?'],
+                    [_('Ports'), host.port22 ? '22/tcp open' : '—'],
+                ],
+            }).open());
             sub.menu.addMenuItem(det);
             this.menu.addMenuItem(sub);
         }
     }
 
-    async _sshAlias(alias) {
+    /** The SSH user: network-ssh-user, else the session's user. */
+    _sshUser() {
+        return this._settings.get_string('network-ssh-user').trim()
+            || GLib.get_user_name();
+    }
+
+    async _terminal() {
         const terminal = await findTerminal();
+        if (!terminal) {
+            _notify('Stream Deck',
+                _('No terminal found. Install gnome-terminal, xterm or kgx.'));
+        }
+        return terminal;
+    }
+
+    async _sshAlias(alias) {
+        const terminal = await this._terminal();
         if (!terminal) return;
         spawnDetached(
             buildTerminalArgv({cwd: GLib.get_home_dir(),
@@ -229,10 +260,9 @@ class NetworkIndicator extends PanelMenu.Button {
     }
 
     async _sshIp(ip) {
-        const terminal = await findTerminal();
+        const terminal = await this._terminal();
         if (!terminal) return;
-        const userPref = this._settings.get_string('network-ssh-user').trim();
-        const user = userPref || GLib.get_user_name();
+        const user = this._sshUser();
         spawnDetached(
             buildTerminalArgv({cwd: GLib.get_home_dir(),
                 command: `ssh ${user}@${ip}`, terminal}),
@@ -246,32 +276,69 @@ class NetworkIndicator extends PanelMenu.Button {
         } catch (_e) {}
     }
 
+    /**
+     * Scans every range of network-cidrs, else the one the default route
+     * gives, for hosts with port 22 open. One scan runs at a time; a
+     * second call meanwhile does nothing. An invalid range is skipped
+     * with a notification; a range stopped at SCAN_TIMEOUT_MS keeps the
+     * hosts found and is notified. destroy() cancels a running scan.
+     */
     async _startScan() {
         if (this._scanning) return;
         this._scanning = true;
-        this._cancellable = new Gio.Cancellable();
+        const cancellable = new Gio.Cancellable();
+        this._cancellable = cancellable;
         this._rebuildMenu();
         try {
-            const cidrs = this._settings.get_strv('network-cidrs');
-            const cidr = cidrs.length > 0 ? cidrs[0]
-                : (await autoDetectCidrGjs());
-            if (!cidr) {
-                _notify('Stream Deck', _('No network detected'));
+            const configured = this._settings.get_strv('network-cidrs');
+            const cidrs = configured.length > 0 ? configured
+                : [await autoDetectCidrGjs()].filter(Boolean);
+            if (cidrs.length === 0) {
+                this._scanResult = {cidr: null, hosts: [],
+                    lastScan: Date.now(), noNetwork: true};
                 return;
             }
             const useNmap = this._settings.get_boolean('network-use-nmap')
                 && GLib.find_program_in_path('nmap');
             const scanner = useNmap ? scanNmapGjs : scanNcGjs;
-            const {hosts, error} = await scanner(cidr, this._cancellable);
-            if (error) _notify('Stream Deck',
-                _('Scan failed: {err}').replace('{err}', error));
+            const byIp = new Map();
+            const scanned = [];
+            for (const cidr of cidrs) {
+                if (cancellable.is_cancelled()) break;
+                if (!isValidCidrV4(cidr)) {
+                    _notify('Stream Deck', _('Invalid range {cidr}: skipped')
+                        .replace('{cidr}', cidr));
+                    continue;
+                }
+                const {hosts, error, timedOut} =
+                    await scanner(cidr, cancellable);
+                if (error && !cancellable.is_cancelled()) {
+                    _notify('Stream Deck',
+                        _('Scan failed: {err}').replace('{err}', error));
+                    continue;
+                }
+                if (timedOut) {
+                    _notify('Stream Deck',
+                        _('Scan of {cidr} stopped after {s} s; the hosts '
+                            + 'found are kept')
+                            .replace('{cidr}', cidr)
+                            .replace('{s}', SCAN_TIMEOUT_MS / 1000));
+                }
+                scanned.push(cidr);
+                for (const h of hosts) byIp.set(h.ip, h);
+            }
+            if (cancellable.is_cancelled()) return;
+            const hosts = [...byIp.values()];
             for (const h of hosts) h.hostname = await reverseDnsGjs(h.ip);
-            this._scanResult = {cidr, hosts, lastScan: Date.now()};
+            this._scanResult = {cidr: scanned.join(', ') || null, hosts,
+                lastScan: Date.now(), noNetwork: false};
         } finally {
             this._scanning = false;
-            this._cancellable = null;
-            this._rebuildMenu();
-            this._refreshBadge();
+            if (this._cancellable === cancellable) this._cancellable = null;
+            if (!this._destroyed) {
+                this._rebuildMenu();
+                this._refreshBadge();
+            }
         }
     }
 });
