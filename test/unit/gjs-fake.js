@@ -42,8 +42,10 @@
  * - Main.notify records [title, body] in `fake.notified`; the panel records
  *   each addToStatusArea in `fake.panel`; St.Clipboard records in
  *   `fake.clipboard`; each St widget records {type, props} in
- *   `fake.widgets`, and each panel record carries the widget count at its
- *   mount, so the widgets of one indicator are the slice between two;
+ *   `fake.widgets`, keeps the callbacks of its `connect` in `handlers`
+ *   and runs them with `emit(signal)`; each panel record carries the
+ *   widget count at its mount, so the widgets of one indicator are the
+ *   slice between two;
  *   Gio.DBusExportedObject.wrapJSObject records {xml, object} in
  *   `fake.exported`; each Soup message records
  *   {method, uri, headers} in `fake.http`; each ModalDialog subclass
@@ -71,7 +73,8 @@
  *   loose value, so widget-building code runs without being asserted on.
  *
  * `makeSettings(overrides)` gives a Gio.Settings stand-in holding the
- * gschema defaults; a set_* call fires the `changed::<key>` handlers.
+ * gschema defaults; a set_* call fires the `changed::<key>` handlers and
+ * the plain `changed` ones, in the order they were connected.
  */
 
 import {registerHooks} from 'node:module';
@@ -582,6 +585,7 @@ function widgetClass(type) {
         constructor(props = {}) {
             this.props = props;
             this._text = props.text ?? '';
+            this.handlers = {};
             fake.widgets.push({type, props, widget: this});
             return new Proxy(this, {
                 get(t, k) {
@@ -593,6 +597,15 @@ function widgetClass(type) {
         }
         get_text() { return this._text; }
         set_text(text) { this._text = text; }
+        connect(signal, cb) {
+            (this.handlers[signal] ??= []).push(cb);
+            return this.handlers[signal].length;
+        }
+        disconnect() {}
+        /** Run the handlers of `signal`, as Clutter does. */
+        emit(signal, ...args) {
+            for (const cb of this.handlers[signal] ?? []) cb(this, ...args);
+        }
     };
 }
 
@@ -1032,7 +1045,8 @@ export function makeSettings(overrides = {}) {
     const set = (k, v) => {
         check(k);
         values.set(k, v);
-        for (const h of handlers.filter(x => x.signal === `changed::${k}`))
+        for (const h of handlers.filter(x =>
+            x.signal === `changed::${k}` || x.signal === 'changed'))
             h.cb(settings, k);
         return true;
     };
