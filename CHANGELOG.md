@@ -22,6 +22,9 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- Preferences, Pencil › Paths: **Add folders…** opens a folder chooser
+  that accepts several folders; each one not listed yet becomes a path
+  entry labelled by its folder name, as the panel's Add path makes one.
 - Odoo key layouts (contract 1.4, protocol 1.2): the report carries
   `state.deck_catalog`, the output of the deck program's `--catalog`
   (run with the checkout's Stream Deck venv at the start and when the

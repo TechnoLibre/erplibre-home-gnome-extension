@@ -221,6 +221,51 @@ test('Network: the CIDR ranges are added and removed in the page', () => {
     assert.deepEqual(settings.get_strv('network-cidrs'), ['10.5.5.0/24']);
 });
 
+/** A Gio.File of `path`, as a folder chooser returns it. */
+const gioFile = path => ({get_path: () => path});
+
+/**
+ * Clicks `button`, then answers the Gtk.FileDialog it opens: `method`
+ * must have been called on it, and its _finish returns `answer` (the
+ * paths, one or several), or throws as a dismissed dialog does when
+ * `answer` is null.
+ */
+function answerFileDialog(button, method, answer) {
+    const before = made.length;
+    button.emit('clicked');
+    const dialog = made.slice(before).find(w => w.kind === 'Gtk.FileDialog');
+    assert.ok(dialog, 'a file dialog opens');
+    const call = dialog.calls.find(c => c[0] === method);
+    assert.ok(call, `${method} is called`);
+    dialog[`${method}_finish`] = () => {
+        if (answer === null) throw new Error('Dismissed by user');
+        if (method === 'select_folder') return gioFile(answer);
+        return {get_n_items: () => answer.length,
+            get_item: i => gioFile(answer[i])};
+    };
+    call.at(-1)(dialog, {});
+}
+
+test('Paths: Add folders… adds one entry per chosen folder, none twice',
+    () => {
+        settings.set_string('paths', JSON.stringify([
+            {id: 'p1', label: 'Lab', path: '/srv/lab'}]));
+        const {Pencil} = fill();
+        const add = find(Pencil, 'Gtk.Button', 'Add folders…');
+        answerFileDialog(add, 'select_multiple_folders',
+            ['/srv/alpha', '/srv/lab', '/srv/beta']);
+        const paths = () => JSON.parse(settings.get_string('paths'));
+        assert.deepEqual(paths().map(e => [e.label, e.path]), [
+            ['Lab', '/srv/lab'], ['alpha', '/srv/alpha'],
+            ['beta', '/srv/beta']]);
+        assert.ok(find(Pencil, 'Adw.ActionRow', 'beta'), 'the list follows');
+
+        answerFileDialog(add, 'select_multiple_folders', null);
+        assert.equal(paths().length, 3, 'a dismissed chooser adds nothing');
+        answerFileDialog(add, 'select_multiple_folders', ['/srv/alpha/']);
+        assert.equal(paths().length, 3, 'a known folder is not added again');
+    });
+
 test('Paths, Media and Remote instances list their entries to delete',
     () => {
         settings.set_string('paths', JSON.stringify([

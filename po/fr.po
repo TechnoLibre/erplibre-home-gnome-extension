@@ -1347,3 +1347,9 @@ msgstr "{program} est absent : installez-le pour cette action."
 
 msgid "Neither nmap nor nc is installed: the network scan needs one of them."
 msgstr "Ni nmap ni nc n'est installé : le balayage réseau a besoin de l'un d'eux."
+
+msgid "Add folders…"
+msgstr "Ajouter des dossiers…"
+
+msgid "Choose folders"
+msgstr "Choisir des dossiers"

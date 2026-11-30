@@ -1301,3 +1301,9 @@ msgstr ""
 
 msgid "Neither nmap nor nc is installed: the network scan needs one of them."
 msgstr ""
+
+msgid "Add folders…"
+msgstr ""
+
+msgid "Choose folders"
+msgstr ""

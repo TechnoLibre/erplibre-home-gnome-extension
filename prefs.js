@@ -15,6 +15,7 @@ import {gitPull, gitAbortRebase, gitCommitPush, readSyncFile, writeSyncFile}
     from './lib/git-sync.js';
 import {defaultMediaEntry as defaultFilmEntry, normaliseMediaUrl}
     from './lib/media-helpers.js';
+import {addFolderEntries} from './lib/pencil-helpers.js';
 import {POLL_S, ENROLL_METHODS} from './lib/inventory.js';
 import {isValidCidrV4} from './lib/network.js';
 import {InventoryPrefs, messageFor, statusText}
@@ -1385,9 +1386,42 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             description:
                 _('Edit via the Add path dialog from the panel button.'),
         });
+        const addFolders = new Gtk.Button({label: _('Add folders…'),
+            valign: Gtk.Align.CENTER});
+        addFolders.connect('clicked', () => this._addFolders(page, settings));
+        pathsGroup.set_header_suffix(addFolders);
         page.add(pathsGroup);
         this._catalogueRows(settings, pathsGroup, 'paths',
             e => [e.label || e.path || '?', e.path || '']);
         return page;
+    }
+
+    /**
+     * Opens a folder chooser that accepts several folders; each one the
+     * `paths` setting does not hold yet becomes an entry labelled by its
+     * folder name (addFolderEntries). A dismissed chooser, or one that
+     * fails, changes nothing.
+     */
+    _addFolders(page, settings) {
+        const dialog = new Gtk.FileDialog({title: _('Choose folders'),
+            modal: true});
+        dialog.select_multiple_folders(page.get_root() ?? null, null,
+            (dlg, res) => {
+                let files;
+                try {
+                    files = dlg.select_multiple_folders_finish(res);
+                } catch (_e) {
+                    return;
+                }
+                const folders = [];
+                for (let i = 0; i < (files?.get_n_items() ?? 0); i++) {
+                    const path = files.get_item(i)?.get_path();
+                    if (path) folders.push(path);
+                }
+                const list = parseList(settings.get_string('paths'));
+                const next = addFolderEntries(list, folders);
+                if (next.length !== list.length)
+                    settings.set_string('paths', serializeList(next));
+            });
     }
 }

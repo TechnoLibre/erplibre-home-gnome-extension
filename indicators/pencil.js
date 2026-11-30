@@ -1,24 +1,7 @@
-import {uuid4} from '../lib/settings.js';
-
-export function resolveLabel(entry) {
-    if (entry?.label && entry.label.trim() !== '') return entry.label;
-    const path = entry?.path || '';
-    if (path === '/') return '/';
-    const trimmed = path.replace(/\/+$/, '');
-    const idx = trimmed.lastIndexOf('/');
-    return idx >= 0 ? trimmed.slice(idx + 1) : trimmed;
-}
-
-export function defaultPathEntry({label = '', path = '', default_cmd} = {}) {
-    return {
-        id: uuid4(),
-        label,
-        path,
-        default_cmd: default_cmd || 'claude --resume',
-    };
-}
-
-// Indicator class + descriptor are added in Task 2.
+// Pure helpers, in lib/pencil-helpers.js so that the preferences, which
+// cannot load this file's Shell modules, build their entries alike.
+import {resolveLabel, defaultPathEntry} from '../lib/pencil-helpers.js';
+export {resolveLabel, defaultPathEntry};
 
 import {parseList, serializeList, pushRecent} from '../lib/settings.js';
 import {findTerminal, buildTerminalArgv, spawnDetached} from '../lib/spawn.js';

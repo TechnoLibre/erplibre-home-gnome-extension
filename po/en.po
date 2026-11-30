@@ -1343,3 +1343,9 @@ msgstr "{program} is missing: install it to use this action."
 
 msgid "Neither nmap nor nc is installed: the network scan needs one of them."
 msgstr "Neither nmap nor nc is installed: the network scan needs one of them."
+
+msgid "Add folders…"
+msgstr "Add folders…"
+
+msgid "Choose folders"
+msgstr "Choose folders"
