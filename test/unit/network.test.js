@@ -312,14 +312,32 @@ test('an opening within the hour starts no scan and keeps the results',
         nmapAnswers(['10.4.4.9']);
         const ind = networkIndicator();
         await openMenu(ind);
-        const header = ind.menu.items[0].text;
         ageLastScan(ind, 3599);
         await openMenu(ind);
         assert.equal(nmapRuns(), 1);
         assert.ok(item(ind.menu, '10.4.4.9 (10.4.4.9)'));
-        assert.equal(ind.menu.items[0].text, header,
+        assert.match(ind.menu.items[0].text,
+            /^Subnet: 10\.4\.4\.0\/24 · last scan /,
             'the header keeps the subnet and the time of the last scan');
         assert.equal(ind.menu.items[1].text, '🔄 Refresh scan');
+    });
+
+test('an opening within the hour shows a Host added to ~/.ssh/config',
+    async () => {
+        fake.reset();
+        nmapAnswers(['10.4.4.9']);
+        withSshConfig('Host gw\n    HostName 10.4.4.1\n');
+        const ind = networkIndicator();
+        await openMenu(ind);
+        assert.ok(texts(ind.menu).includes('— Configured (1) —'));
+        withSshConfig('Host gw\n    HostName 10.4.4.1\n'
+            + 'Host db\n    HostName 10.4.4.2\n');
+        ageLastScan(ind, 60);
+        await openMenu(ind);
+        assert.equal(nmapRuns(), 1, 'no second scan within the hour');
+        assert.ok(texts(ind.menu).includes('— Configured (2) —'));
+        assert.ok(item(ind.menu, '10.4.4.9 (10.4.4.9)'),
+            'the kept scan results stay');
     });
 
 test('an opening an hour after the last scan starts one', async () => {

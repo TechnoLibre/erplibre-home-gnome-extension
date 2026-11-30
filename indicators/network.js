@@ -61,8 +61,13 @@ class NetworkIndicator extends PanelMenu.Button {
         this._sigTimer = this._settings.connect(
             'changed::network-auto-refresh-sec', () => this._resetTimer());
         this._resetTimer();
+        // An opening within the age bound starts no scan, but rebuilds the
+        // menu from the kept results: ~/.ssh/config is read again, so a
+        // Host added since shows without a scan.
         this.menu.connect('open-state-changed', (_menu, isOpen) => {
-            if (isOpen && this._lastScanIsStale()) this._startScan();
+            if (!isOpen) return;
+            if (this._lastScanIsStale()) this._startScan();
+            else if (!this._scanning) this._rebuildMenu();
         });
     }
 
