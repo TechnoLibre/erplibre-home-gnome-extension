@@ -88,6 +88,12 @@ migrations that are not auto-applied.
   the same two commands, unchanged without the variables.
 
 ### Changed
+- Network menu: opening it scans only when no scan has run since the
+  extension started, the last one found no network, or it ended at
+  least `network-open-scan-age-sec` ago (new key, default 3600, 0 scans
+  on every open; Network › Options). Otherwise the menu shows the kept
+  hosts under the subnet and time of that scan; « Refresh scan » and the
+  `network-auto-refresh-sec` timer always scan.
 - Pencil: Custom… asks the command in a dialog prefilled with
   `terminal-claude-cmd`; the ✎ dialog has a Delete button.
 - ERPLibre: a local instance's id is `local:<path>`, stable across scans,

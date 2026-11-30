@@ -1356,3 +1356,9 @@ msgstr "Choisir des dossiers"
 
 msgid "Choose the sync repository"
 msgstr "Choisir le repo de sync"
+
+msgid "Scan on menu open after (seconds, 0 = every open)"
+msgstr "Analyse à l'ouverture du menu après (secondes, 0 = à chaque ouverture)"
+
+msgid "Within this time the menu shows the last results; Refresh scan scans at once."
+msgstr "Dans ce délai, le menu montre les derniers résultats ; Relancer le scan analyse aussitôt."

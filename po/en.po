@@ -1352,3 +1352,9 @@ msgstr "Choose folders"
 
 msgid "Choose the sync repository"
 msgstr "Choose the sync repository"
+
+msgid "Scan on menu open after (seconds, 0 = every open)"
+msgstr "Scan on menu open after (seconds, 0 = every open)"
+
+msgid "Within this time the menu shows the last results; Refresh scan scans at once."
+msgstr "Within this time the menu shows the last results; Refresh scan scans at once."

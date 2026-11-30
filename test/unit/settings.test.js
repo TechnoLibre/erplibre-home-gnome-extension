@@ -112,6 +112,7 @@ test('the catalogue, indicator, sync and migration defaults', () => {
         'network-use-nmap': ['b', true],
         'network-read-ssh-config': ['b', true],
         'network-auto-refresh-sec': ['i', 0],
+        'network-open-scan-age-sec': ['i', 3600],
         'device-auto-refresh-sec': ['i', 0],
         'inventory-destinations': ['s', '[]'],
         'icon-overrides': ['s', '{}'],

@@ -1094,6 +1094,16 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         settings.bind('network-auto-refresh-sec', refreshRow, 'value',
             Gio.SettingsBindFlags.DEFAULT);
         opts.add(refreshRow);
+        const openScanRow = new Adw.SpinRow({
+            title: _('Scan on menu open after (seconds, 0 = every open)'),
+            subtitle: _('Within this time the menu shows the last results; '
+                + 'Refresh scan scans at once.'),
+            adjustment: new Gtk.Adjustment({lower: 0, upper: 86400,
+                step_increment: 600}),
+        });
+        settings.bind('network-open-scan-age-sec', openScanRow, 'value',
+            Gio.SettingsBindFlags.DEFAULT);
+        opts.add(openScanRow);
         page.add(opts);
 
         const cidrsGroup = new Adw.PreferencesGroup({

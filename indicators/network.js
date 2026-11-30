@@ -62,8 +62,24 @@ class NetworkIndicator extends PanelMenu.Button {
             'changed::network-auto-refresh-sec', () => this._resetTimer());
         this._resetTimer();
         this.menu.connect('open-state-changed', (_menu, isOpen) => {
-            if (isOpen) this._startScan();
+            if (isOpen && this._lastScanIsStale()) this._startScan();
         });
+    }
+
+    /**
+     * True when opening the menu should scan: no scan has ended yet, the
+     * last one found no range (a network may have come up since), or it
+     * ended at least network-open-scan-age-sec ago (0: on every open).
+     * The age lives on the indicator, like the results, so the first
+     * open after the extension starts always scans. Only the opening of
+     * the menu asks; Refresh scan and the timer always scan.
+     */
+    _lastScanIsStale() {
+        const last = this._scanResult.lastScan;
+        if (!last || this._scanResult.noNetwork) return true;
+        const maxAgeMs =
+            this._settings.get_int('network-open-scan-age-sec') * 1000;
+        return Date.now() - last >= maxAgeMs;
     }
 
     destroy() {

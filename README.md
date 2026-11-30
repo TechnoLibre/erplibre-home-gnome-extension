@@ -138,6 +138,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `terminal-claude-cmd` (`s`, default `claude --resume`)
 - `erplibre-auto-detect` (`b`, default `true`), `erplibre-local-pattern` (`s`, default `~/erplibre*`) — the local instances
 - `network-cidrs` (`as`), `network-ssh-user` (`s`), `network-use-nmap` (`b`), `network-read-ssh-config` (`b`), `network-auto-refresh-sec` (`i`)
+- `network-open-scan-age-sec` (`i`, default `3600`) — opening the network menu scans only when the last scan is at least this old, none has run since the extension started, or the last one found no network; otherwise it shows the kept results, and « Refresh scan » scans at once. `0` scans on every open
 - `device-auto-refresh-sec` (`i`) — unused: the device menu follows the USB watch and has no timer; the key stays so that an older settings file still imports
 - `icon-overrides` (`s`, JSON object keyed by indicator id)
 - `enable-git-sync` (`b`), `git-sync-path` (`s`)

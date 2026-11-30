@@ -279,16 +279,109 @@ test('every range of network-cidrs is scanned', async () => {
         /^Subnet: 10\.4\.4\.0\/24, 10\.5\.5\.0\/24 · last scan /);
 });
 
-test('opening the menu starts a scan', async () => {
+/** The nmap runs so far: one per range scanned. */
+function nmapRuns() {
+    return fake.spawned.filter(s => s.argv[0] === 'nmap').length;
+}
+
+/** Opens the menu of `ind` and lets the scan it may start finish. */
+async function openMenu(ind) {
+    ind.menu.emit('open-state-changed', true);
+    await settle();
+}
+
+/** Moves the end of the last scan of `ind` `sec` seconds back. */
+function ageLastScan(ind, sec) {
+    ind._scanResult.lastScan -= sec * 1000;
+}
+
+test('the first opening of the menu starts a scan', async () => {
     fake.reset();
     nmapAnswers(['10.4.4.9']);
     const ind = networkIndicator();
     ind.menu.emit('open-state-changed', false);
     assert.deepEqual(scanners(), []);
-    ind.menu.emit('open-state-changed', true);
-    await settle();
+    await openMenu(ind);
     assert.deepEqual(scanners(), ['nmap']);
     assert.ok(item(ind.menu, '10.4.4.9 (10.4.4.9)'));
+});
+
+test('an opening within the hour starts no scan and keeps the results',
+    async () => {
+        fake.reset();
+        nmapAnswers(['10.4.4.9']);
+        const ind = networkIndicator();
+        await openMenu(ind);
+        const header = ind.menu.items[0].text;
+        ageLastScan(ind, 3599);
+        await openMenu(ind);
+        assert.equal(nmapRuns(), 1);
+        assert.ok(item(ind.menu, '10.4.4.9 (10.4.4.9)'));
+        assert.equal(ind.menu.items[0].text, header,
+            'the header keeps the subnet and the time of the last scan');
+        assert.equal(ind.menu.items[1].text, '🔄 Refresh scan');
+    });
+
+test('an opening an hour after the last scan starts one', async () => {
+    fake.reset();
+    nmapAnswers(['10.4.4.9']);
+    const ind = networkIndicator();
+    await openMenu(ind);
+    ageLastScan(ind, 3600);
+    await openMenu(ind);
+    assert.equal(nmapRuns(), 2);
+});
+
+test('network-open-scan-age-sec bounds the age; 0 scans on every open',
+    async () => {
+        fake.reset();
+        nmapAnswers([]);
+        const ind = networkIndicator({'network-open-scan-age-sec': 60});
+        await openMenu(ind);
+        ageLastScan(ind, 60);
+        await openMenu(ind);
+        assert.equal(nmapRuns(), 2);
+        ind._settings.set_int('network-open-scan-age-sec', 0);
+        await openMenu(ind);
+        assert.equal(nmapRuns(), 3);
+    });
+
+test('Refresh scan scans even within the hour', async () => {
+    fake.reset();
+    nmapAnswers(['10.4.4.9']);
+    const ind = networkIndicator();
+    await openMenu(ind);
+    item(ind.menu, '🔄 Refresh scan').activate();
+    await settle();
+    assert.equal(nmapRuns(), 2);
+});
+
+test('after a scan that found no network, an opening tries again',
+    async () => {
+        fake.reset();
+        fake.programs = ['nmap'];
+        let route = '[]';
+        fake.onSpawn = argv => (argv[0] === '__sync__' &&
+            argv[1] === 'ip -4 -j route' ? {stdout: route} : {});
+        const ind = networkIndicator({'network-cidrs': []});
+        await openMenu(ind);
+        assert.equal(ind.menu.items[0].text, '(no network detected)');
+        route = routeFx;
+        await openMenu(ind);
+        assert.equal(nmapRuns(), 1);
+        assert.match(ind.menu.items[0].text, /^Subnet: 192\.168\.1\.0\/24/);
+    });
+
+test('an opening during a scan starts no second one', async () => {
+    fake.reset();
+    nmapAnswers(['10.4.4.9'], {hang: true});
+    const ind = networkIndicator();
+    await openMenu(ind);
+    await openMenu(ind);
+    item(ind.menu, '🔄 Scanning…').activate();
+    await settle();
+    assert.equal(nmapRuns(), 1);
+    ind.destroy();
 });
 
 test('the header shows the subnet, the last scan and the scanning state',

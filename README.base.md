@@ -275,6 +275,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `terminal-claude-cmd` (`s`, default `claude --resume`)
 - `erplibre-auto-detect` (`b`, default `true`), `erplibre-local-pattern` (`s`, default `~/erplibre*`) — the local instances
 - `network-cidrs` (`as`), `network-ssh-user` (`s`), `network-use-nmap` (`b`), `network-read-ssh-config` (`b`), `network-auto-refresh-sec` (`i`)
+- `network-open-scan-age-sec` (`i`, default `3600`) — opening the network menu scans only when the last scan is at least this old, none has run since the extension started, or the last one found no network; otherwise it shows the kept results, and « Refresh scan » scans at once. `0` scans on every open
 - `device-auto-refresh-sec` (`i`) — unused: the device menu follows the USB watch and has no timer; the key stays so that an older settings file still imports
 - `icon-overrides` (`s`, JSON object keyed by indicator id)
 - `enable-git-sync` (`b`), `git-sync-path` (`s`)
@@ -443,6 +444,7 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `terminal-claude-cmd` (`s`, défaut `claude --resume`)
 - `erplibre-auto-detect` (`b`, défaut `true`), `erplibre-local-pattern` (`s`, défaut `~/erplibre*`) — les instances locales
 - `network-cidrs` (`as`), `network-ssh-user` (`s`), `network-use-nmap` (`b`), `network-read-ssh-config` (`b`), `network-auto-refresh-sec` (`i`)
+- `network-open-scan-age-sec` (`i`, défaut `3600`) — ouvrir le menu réseau ne lance un scan que si le dernier a au moins cet âge, si aucun n'a tourné depuis le démarrage de l'extension ou si le dernier n'a trouvé aucun réseau ; sinon il montre les résultats gardés, et « Relancer le scan » scanne aussitôt. `0` scanne à chaque ouverture
 - `device-auto-refresh-sec` (`i`) — inutilisée : le menu device suit la surveillance USB et n'a pas de minuterie ; la clé reste pour qu'un ancien fichier de réglages s'importe encore
 - `icon-overrides` (`s`, JSON)
 - `enable-git-sync` (`b`), `git-sync-path` (`s`)

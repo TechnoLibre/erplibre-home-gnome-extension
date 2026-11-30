@@ -84,7 +84,10 @@ Run after each `gnome-extensions enable` cycle.
 ## Network (Plan E)
 
 - [ ] Network indicator with `network-wired-symbolic` icon
-- [ ] Opening the menu starts a scan: the refresh item reads "🔄 Scanning…", then the header shows "Subnet: <ranges> · last scan <time>"
+- [ ] The first opening of the menu starts a scan: the refresh item reads "🔄 Scanning…", then the header shows "Subnet: <ranges> · last scan <time>"
+- [ ] Closing and reopening the menu within the hour starts no scan: the hosts and the header "Subnet: <ranges> · last scan <time>" stay as they were
+- [ ] With `network-open-scan-age-sec` set to 60 (Network › Options › Scan on menu open after), reopening the menu after a minute scans again; at 0 every opening scans
+- [ ] Within the hour, "🔄 Refresh scan" scans at once and the time in the header advances
 - [ ] With two ranges in `network-cidrs`, both are scanned and their hosts listed
 - [ ] An invalid range in `network-cidrs` (e.g. `10.0.0.0/33`) is skipped with a notification
 - [ ] With no default route and no `network-cidrs`, the header reads "(no network detected)" and no notification shows

@@ -82,6 +82,7 @@ test('the Pencil, ERPLibre and Network keys are bound', () => {
         'network-read-ssh-config': bound['network-read-ssh-config'],
         'network-use-nmap': bound['network-use-nmap'],
         'network-auto-refresh-sec': bound['network-auto-refresh-sec'],
+        'network-open-scan-age-sec': bound['network-open-scan-age-sec'],
     }, {
         'terminal-claude-cmd': 'text',
         'erplibre-auto-detect': 'active',
@@ -90,6 +91,7 @@ test('the Pencil, ERPLibre and Network keys are bound', () => {
         'network-read-ssh-config': 'active',
         'network-use-nmap': 'active',
         'network-auto-refresh-sec': 'value',
+        'network-open-scan-age-sec': 'value',
     });
 });
 
