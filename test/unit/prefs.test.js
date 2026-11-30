@@ -290,6 +290,29 @@ test('Sync: Browse… writes the chosen folder to git-sync-path', () => {
         'a dismissed chooser changes nothing');
 });
 
+test('Sync: Browse… opens on the current git-sync-path, if a folder',
+    () => {
+        const {Sync} = fill();
+        const browse = find(Sync, 'Adw.EntryRow',
+            'Sync repo path (must contain a git repo)')
+            .children.find(c => c.kind === 'Gtk.Button');
+        const initial = () => {
+            const before = made.length;
+            browse.emit('clicked');
+            const call = made.slice(before)
+                .find(w => w.kind === 'Gtk.FileDialog')
+                .calls.find(c => c[0] === 'set_initial_folder');
+            return call ? call[1].get_path() : null;
+        };
+        assert.equal(initial(), null, 'empty: GTK chooses');
+        const repo = join(fake.root, 'sync-repo');
+        mkdirSync(repo, {recursive: true});
+        settings.set_string('git-sync-path', repo);
+        assert.equal(initial(), repo);
+        settings.set_string('git-sync-path', join(fake.root, 'missing'));
+        assert.equal(initial(), null, 'a missing folder: GTK chooses');
+    });
+
 test('Paths, Media and Remote instances list their entries to delete',
     () => {
         settings.set_string('paths', JSON.stringify([

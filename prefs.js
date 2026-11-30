@@ -299,12 +299,17 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
 
     /**
      * Opens a folder chooser and writes the chosen folder to
-     * `git-sync-path`, which the path row follows. A dismissed chooser,
-     * or one that fails, changes nothing.
+     * `git-sync-path`, which the path row follows. The chooser opens on
+     * the current `git-sync-path` when it names an existing folder, else
+     * where GTK chooses. A dismissed chooser, or one that fails, changes
+     * nothing.
      */
     _chooseSyncRepo(page, settings) {
         const dialog = new Gtk.FileDialog({
             title: _('Choose the sync repository'), modal: true});
+        const current = settings.get_string('git-sync-path').trim();
+        if (current && GLib.file_test(current, GLib.FileTest.IS_DIR))
+            dialog.set_initial_folder(Gio.File.new_for_path(current));
         dialog.select_folder(page.get_root() ?? null, null, (dlg, res) => {
             let path;
             try {
