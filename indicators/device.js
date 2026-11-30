@@ -36,7 +36,10 @@ export const DeviceIndicator = GObject.registerClass(
 {GTypeName: `SDT_DeviceIndicator_${_GTYPE_SUFFIX}`},
 class DeviceIndicator extends PanelMenu.Button {
     // `inventory` is the extension's InventoryService: the indicator shows
-    // its decks and its status, and never scans USB itself.
+    // its decks and its status, and never scans USB itself. It holds no
+    // timer: the service's USB watch (udev events, else its lsusb poll)
+    // keeps the decks current and signals 'changed', and « Re-scan USB »
+    // asks it for a scan at once. `device-auto-refresh-sec` is not read.
     _init({extension, openPrefs, inventory = null,
         iconName = 'input-tablet-symbolic'} = {}) {
         super._init(0.0, 'Stream Deck Device');
@@ -52,8 +55,6 @@ class DeviceIndicator extends PanelMenu.Button {
         this._sigInventory = inventory?.connect('changed',
             () => this._refresh()) ?? 0;
         this._refresh();
-        this._sigTimer = this._settings.connect(
-            'changed::device-auto-refresh-sec', () => this._resetTimer());
         this._sigBadges = this._settings.connect(
             'changed::enable-icon-badges',
             () => this._refreshBadge());
@@ -64,17 +65,12 @@ class DeviceIndicator extends PanelMenu.Button {
             target: this,
             getText: () => this._tooltipText(),
         });
-        this._resetTimer();
     }
 
     destroy() {
         this._destroyed = true;
-        if (this._timerId) GLib.source_remove(this._timerId);
-        this._timerId = 0;
         for (const id of this._settleIds) GLib.source_remove(id);
         this._settleIds.clear();
-        if (this._sigTimer) this._settings.disconnect(this._sigTimer);
-        this._sigTimer = 0;
         if (this._sigBadges) this._settings.disconnect(this._sigBadges);
         this._sigBadges = 0;
         if (this._sigOrient) this._settings.disconnect(this._sigOrient);
@@ -98,18 +94,6 @@ class DeviceIndicator extends PanelMenu.Button {
             return;
         }
         this._badged.setBadges([{count: this._cache.length}]);
-    }
-
-    _resetTimer() {
-        if (this._timerId) GLib.source_remove(this._timerId);
-        this._timerId = 0;
-        const sec = this._settings.get_int('device-auto-refresh-sec');
-        if (sec > 0) {
-            this._timerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, sec, () => {
-                this._rescanThenRebuild();
-                return GLib.SOURCE_CONTINUE;
-            });
-        }
     }
 
     // Asks the service for a scan; its 'changed' signal rebuilds the menu

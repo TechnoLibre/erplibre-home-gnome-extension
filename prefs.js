@@ -76,7 +76,6 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         window.add(this._buildFilmPage(settings));
         window.add(this._buildErpLibrePage(settings));
         window.add(this._buildNetworkPage(settings));
-        window.add(this._buildDevicePage(settings));
         window.add(this._buildInventoryPage(settings));
         window.add(this._buildThemingPage(settings));
         window.add(this._buildAdvancedPage(settings));
@@ -608,80 +607,6 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         if (value && value.trim() !== '') obj[id] = value.trim();
         else delete obj[id];
         settings.set_string('icon-overrides', JSON.stringify(obj));
-    }
-
-    _buildDevicePage(settings) {
-        const page = new Adw.PreferencesPage({
-            title: _('Device'), icon_name: 'input-tablet-symbolic',
-        });
-        const opts = new Adw.PreferencesGroup({title: _('Options')});
-        const refreshRow = new Adw.SpinRow({
-            title: _('Auto-refresh (seconds, 0 = off)'),
-            adjustment: new Gtk.Adjustment({lower: 0, upper: 86400,
-                step_increment: 60}),
-        });
-        settings.bind('device-auto-refresh-sec', refreshRow, 'value',
-            Gio.SettingsBindFlags.DEFAULT);
-        opts.add(refreshRow);
-        page.add(opts);
-
-        const decks = new Adw.PreferencesGroup({title: _('Stream Decks')});
-        const refresh = new Gtk.Button({label: _('Refresh'),
-            valign: Gtk.Align.CENTER});
-        decks.set_header_suffix(refresh);
-        page.add(decks);
-        let rows = [];
-        const fillDecks = async () => {
-            const list = await this._listDecks();
-            for (const r of rows) decks.remove(r);
-            rows = [];
-            const add = (title, subtitle = '') => {
-                const r = new Adw.ActionRow({title, subtitle,
-                    use_markup: false});
-                decks.add(r);
-                rows.push(r);
-            };
-            if (list === null)
-                add(_('(the extension does not answer: is it enabled?)'));
-            else if (list.length === 0)
-                add(_('(no Stream Deck found)'));
-            for (const d of list ?? []) {
-                add(`${d.product || 'Stream Deck'} (${d.serial || '?'})`,
-                    _('Bus {bus} · Device {device}')
-                        .replace('{bus}', d.bus ?? '?')
-                        .replace('{device}', d.device ?? '?'));
-            }
-        };
-        refresh.connect('clicked', () => fillDecks());
-        fillDecks();
-        return page;
-    }
-
-    /**
-     * The decks the running extension lists (its ListDevices method on
-     * the session bus): the device menu's own list. null when the
-     * extension does not answer.
-     */
-    _listDecks() {
-        return new Promise(resolve => {
-            try {
-                Gio.DBus.session.call('org.gnome.Shell',
-                    '/org/gnome/Shell/Extensions/ERPLibreHome',
-                    'org.gnome.Shell.Extensions.ERPLibreHome', 'ListDevices',
-                    null, null, Gio.DBusCallFlags.NONE, -1, null,
-                    (bus, res) => {
-                        try {
-                            const [json] = bus.call_finish(res).deep_unpack();
-                            const list = JSON.parse(json);
-                            resolve(Array.isArray(list) ? list : []);
-                        } catch (_e) {
-                            resolve(null);
-                        }
-                    });
-            } catch (_e) {
-                resolve(null);
-            }
-        });
     }
 
     /**

@@ -70,7 +70,7 @@ test('a drop on the order list rewrites button-order', () => {
         .find(c => c.kind === 'Gtk.DropTarget').emit('drop', 42), false);
 });
 
-test('the Pencil, ERPLibre, Network and Device keys are bound', () => {
+test('the Pencil, ERPLibre and Network keys are bound', () => {
     fill();
     const bound = Object.fromEntries(settings.bindings
         .map(b => [b.key, b.property]));
@@ -82,7 +82,6 @@ test('the Pencil, ERPLibre, Network and Device keys are bound', () => {
         'network-read-ssh-config': bound['network-read-ssh-config'],
         'network-use-nmap': bound['network-use-nmap'],
         'network-auto-refresh-sec': bound['network-auto-refresh-sec'],
-        'device-auto-refresh-sec': bound['device-auto-refresh-sec'],
     }, {
         'terminal-claude-cmd': 'text',
         'erplibre-auto-detect': 'active',
@@ -91,7 +90,6 @@ test('the Pencil, ERPLibre, Network and Device keys are bound', () => {
         'network-read-ssh-config': 'active',
         'network-use-nmap': 'active',
         'network-auto-refresh-sec': 'value',
-        'device-auto-refresh-sec': 'value',
     });
 });
 
@@ -174,53 +172,17 @@ test('a failed Sync now pull aborts the rebase and commits nothing',
             ['git', '-C', repo, 'rebase', '--abort']]);
     });
 
-/** A session bus answering ListDevices with `decks` (null: no answer). */
-function busAnswering(decks) {
+test('the window has no Device page and binds no device key', () => {
     const calls = [];
     globalThis.__gjsFake.gi.Gio.DBus.session = {
-        call(...args) {
-            calls.push(args.slice(0, 4));
-            const cb = args.at(-1);
-            setImmediate(() => cb(this, decks));
-        },
-        call_finish(res) {
-            if (res === null) throw new Error('no such object');
-            return {deep_unpack: () => [JSON.stringify(res)]};
-        },
-    };
-    return calls;
-}
-
-const DECK = {serial: 'SN-INVENTED-1', product: 'Stream Deck XL',
-    bus: '003', device: '010'};
-
-test('the Device page lists the decks and refreshes them', async () => {
-    const calls = busAnswering([DECK]);
-    const {Device} = fill();
-    await settle();
-    assert.deepEqual(calls, [['org.gnome.Shell',
-        '/org/gnome/Shell/Extensions/ERPLibreHome',
-        'org.gnome.Shell.Extensions.ERPLibreHome', 'ListDevices']]);
-    const row = find(Device, 'Adw.ActionRow', 'Stream Deck XL (SN-INVENTED-1)');
-    assert.equal(row.props.subtitle, 'Bus 003 · Device 010');
-
-    busAnswering([DECK, {...DECK, serial: 'SN-INVENTED-2'}]);
-    find(Device, 'Gtk.Button', 'Refresh').emit('clicked');
-    await settle();
-    assert.ok(find(Device, 'Adw.ActionRow', 'Stream Deck XL (SN-INVENTED-2)'));
-    assert.equal(tree(Device).filter(w => w.kind === 'Adw.ActionRow' &&
-        texts(w).some(t => t.startsWith('Stream Deck XL'))).length, 2);
-
-    busAnswering([]);
-    find(Device, 'Gtk.Button', 'Refresh').emit('clicked');
-    await settle();
-    assert.ok(find(Device, 'Adw.ActionRow', '(no Stream Deck found)'));
-
-    busAnswering(null);
-    find(Device, 'Gtk.Button', 'Refresh').emit('clicked');
-    await settle();
-    assert.ok(find(Device, 'Adw.ActionRow',
-        '(the extension does not answer: is it enabled?)'));
+        call: (...args) => calls.push(args.slice(0, 4))};
+    const pages = fill();
+    assert.equal(pages.Device, undefined);
+    assert.ok(!Object.values(pages).some(p =>
+        p.props.icon_name === 'input-tablet-symbolic'));
+    assert.equal(settings.bindings.find(b =>
+        b.key === 'device-auto-refresh-sec'), undefined);
+    assert.deepEqual(calls, [], 'the extension is not asked for its decks');
 });
 
 test('Theming: a Browse button sets an SVG as the icon', () => {

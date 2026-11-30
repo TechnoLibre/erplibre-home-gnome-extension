@@ -13,6 +13,14 @@ migrations that are not auto-applied.
   current identity; its test, its call in ERPLibre's installer and its
   CONTRACT.md entry go with it (CONTRACT.md, Versioning).
 
+### Removed
+- The Device page of the preferences, which only listed the decks the
+  device menu already lists, and the device menu's auto-refresh timer:
+  the USB watch of the inventory service (udev events, else its `lsusb`
+  poll) keeps the menu current, and « Re-scan USB » scans at once.
+  `device-auto-refresh-sec` stays in the schema, unused, so that an
+  older settings file still imports.
+
 ### Added
 - Odoo key layouts (contract 1.4, protocol 1.2): the report carries
   `state.deck_catalog`, the output of the deck program's `--catalog`

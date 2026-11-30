@@ -259,7 +259,7 @@ ERPLibre garde aussi les captures d'écran de l'extension et du deck, dans
 
 `gnome-extensions prefs erplibre-home@technolibre.ca`
 
-Pages: Buttons, Pencil, Media, ERPLibre, Network, Device, Odoo inventory, Theming, Advanced, Sync, Log, Help, About.
+Pages: Buttons, Pencil, Media, ERPLibre, Network, Odoo inventory, Theming, Advanced, Sync, Log, Help, About.
 
 ## GSettings keys
 
@@ -275,7 +275,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `terminal-claude-cmd` (`s`, default `claude --resume`)
 - `erplibre-auto-detect` (`b`, default `true`), `erplibre-local-pattern` (`s`, default `~/erplibre*`) — the local instances
 - `network-cidrs` (`as`), `network-ssh-user` (`s`), `network-use-nmap` (`b`), `network-read-ssh-config` (`b`), `network-auto-refresh-sec` (`i`)
-- `device-auto-refresh-sec` (`i`)
+- `device-auto-refresh-sec` (`i`) — unused: the device menu follows the USB watch and has no timer; the key stays so that an older settings file still imports
 - `icon-overrides` (`s`, JSON object keyed by indicator id)
 - `enable-git-sync` (`b`), `git-sync-path` (`s`)
 - `enable-icon-badges` (`b`, default `true`) — show count circles on top-bar icons; `badge-orientation` (`s`: `vertical`, `horizontal`)
@@ -427,7 +427,7 @@ extension reloads itself from a copy under a new UUID:
 
 `gnome-extensions prefs erplibre-home@technolibre.ca`
 
-Pages : Buttons, Pencil, Media, ERPLibre, Network, Device, Inventaire Odoo, Theming, Advanced, Sync, Log, Help, About.
+Pages : Buttons, Pencil, Media, ERPLibre, Network, Inventaire Odoo, Theming, Advanced, Sync, Log, Help, About.
 
 ## Clés GSettings
 
@@ -443,7 +443,7 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `terminal-claude-cmd` (`s`, défaut `claude --resume`)
 - `erplibre-auto-detect` (`b`, défaut `true`), `erplibre-local-pattern` (`s`, défaut `~/erplibre*`) — les instances locales
 - `network-cidrs` (`as`), `network-ssh-user` (`s`), `network-use-nmap` (`b`), `network-read-ssh-config` (`b`), `network-auto-refresh-sec` (`i`)
-- `device-auto-refresh-sec` (`i`)
+- `device-auto-refresh-sec` (`i`) — inutilisée : le menu device suit la surveillance USB et n'a pas de minuterie ; la clé reste pour qu'un ancien fichier de réglages s'importe encore
 - `icon-overrides` (`s`, JSON)
 - `enable-git-sync` (`b`), `git-sync-path` (`s`)
 - `enable-icon-badges` (`b`, défaut `true`) — affiche les pastilles de comptage sur les icônes ; `badge-orientation` (`s` : `vertical`, `horizontal`)

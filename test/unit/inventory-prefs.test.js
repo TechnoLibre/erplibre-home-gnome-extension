@@ -632,10 +632,10 @@ test('an empty list says how to add a destination', () => {
     assert.equal(showing(p, hint).length, 1);
 });
 
-test('prefs.js shows the inventory page after the device page', () => {
+test('prefs.js shows the inventory page after the network page', () => {
     const src = fs.readFileSync(new URL('../../prefs.js', import.meta.url),
         'utf8');
-    assert.match(src, /window\.add\(this\._buildDevicePage\(settings\)\);\n\s*window\.add\(this\._buildInventoryPage\(settings\)\);/);
+    assert.match(src, /window\.add\(this\._buildNetworkPage\(settings\)\);\n\s*window\.add\(this\._buildInventoryPage\(settings\)\);/);
 });
 
 test('adding by URL from the page explains a refusal', () => {

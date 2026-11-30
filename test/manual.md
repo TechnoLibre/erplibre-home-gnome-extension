@@ -23,7 +23,7 @@ Run after each `gnome-extensions enable` cycle.
 - [ ] Open prefs item opens the preferences window
 - [ ] In prefs, "Buttons" page lists 7 indicators with toggles (summary included)
 - [ ] Prefs › About shows the version of `metadata.json`
-- [ ] Prefs › Device lists the plugged decks; Refresh reads them again; with the extension disabled it says the extension does not answer
+- [ ] The prefs window has no Device page; the device menu shows a deck plugged or unplugged without « Re-scan USB »
 - [ ] Prefs › Network edits the CIDR ranges: a valid range is added, an invalid one stays in the field; the trash button removes one
 - [ ] Prefs › Pencil, Media and ERPLibre list the paths, media and remote instances, each with a trash button that removes it
 - [ ] Toggling `enable-controller` off removes the icon; toggling on re-adds it
@@ -152,7 +152,7 @@ and this workstation's Stream Deck.
 ### Auto-refresh
 - [ ] `network-auto-refresh-sec=60` → scan re-runs every minute (timestamp advances)
 - [ ] Set back to 0 → timer stops (no further scans)
-- [ ] Same for `device-auto-refresh-sec`
+- [ ] `device-auto-refresh-sec=10` changes nothing: the device menu runs no timer of its own
 
 ### D-Bus
 - [ ] `gdbus call … ListPaths` returns the paths JSON

@@ -77,24 +77,28 @@ test('two identical decks are told apart by their serial', () => {
         'Stream Deck XL (AL01K1A12345)', 'Stream Deck XL (SN-INVENTED-2)']);
 });
 
-test('Re-scan USB and the auto-refresh timer rescan the decks', () => {
-    const inv = inventory();
-    const ind = device(inv);
-    item(ind.menu, '🔄 Re-scan USB').activate();
-    assert.equal(inv.rescans, 1);
-    inv.list = fixtureDecks();
-    inv.emit();
-    assert.ok(item(ind.menu, 'Stream Deck Mini (AL02K9B98765)'));
+test('Re-scan USB rescans the decks; a changed inventory rebuilds the menu',
+    () => {
+        const inv = inventory();
+        const ind = device(inv);
+        item(ind.menu, '🔄 Re-scan USB').activate();
+        assert.equal(inv.rescans, 1);
+        inv.list = fixtureDecks();
+        inv.emit();
+        assert.ok(item(ind.menu, 'Stream Deck Mini (AL02K9B98765)'));
+    });
 
-    assert.equal(fake.timeouts.filter(t => t.ms === 30000).length, 0);
-    fake.settings.set_int('device-auto-refresh-sec', 30);
-    const timer = fake.timeouts.find(t => t.ms === 30000 && !t.removed);
-    assert.ok(timer, 'a 30 s timer');
-    assert.equal(timer.fn(), true, 'it repeats');
-    assert.equal(inv.rescans, 2);
-    fake.settings.set_int('device-auto-refresh-sec', 0);
-    assert.equal(timer.removed, true);
-});
+test('the indicator holds no timer, whatever device-auto-refresh-sec says',
+    () => {
+        const inv = inventory();
+        const ind = device(inv, {'device-auto-refresh-sec': 30});
+        fake.settings.set_int('device-auto-refresh-sec', 10);
+        assert.deepEqual(fake.timeouts.filter(t => !t.removed), [],
+            'no timer at start nor on a change of the key');
+        assert.equal(inv.rescans, 0, 'no scan of its own');
+        item(ind.menu, '🔄 Re-scan USB').activate();
+        assert.equal(inv.rescans, 1, 'Re-scan USB still asks for one');
+    });
 
 test('without the unit, Restart kills the pidfile PID, relaunches in 500 ms',
     async () => {
