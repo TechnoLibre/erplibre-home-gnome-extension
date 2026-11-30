@@ -11,6 +11,7 @@ Run after each `gnome-extensions enable` cycle.
 - [ ] Click → menu: About, Start gallery server… ▶, ERPLibre ▶, Games ▶, "Open prefs…"
 - [ ] ERPLibre submenu is hidden (the deck program is not in the gallery list); "Window Tiler" starts from the `device` indicator's "Start deck program"
 - [ ] Games submenu lists every other game and excludes Window Tiler
+- [ ] Games submenu is hidden while the gallery neither runs nor starts and no folder of "Start gallery server…" can start it; it shows again once the gallery answers
 - [ ] "Start gallery server…" submenu lists "This checkout (<checkout of the extension>)" first, then every other entry from the `paths` GSetting (label + path); a path equal to the checkout appears once
 - [ ] A folder without `.venv.streamdeck/bin/python` or `script/stream_deck/games/gallery_server.py` shows "— Stream Deck not installed" and is insensitive
 - [ ] Picking a folder opens a terminal there running `<folder>/.venv.streamdeck/bin/python <folder>/script/stream_deck/games/gallery_server.py`

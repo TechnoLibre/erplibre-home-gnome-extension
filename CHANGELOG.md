@@ -68,6 +68,11 @@ migrations that are not auto-applied.
   the same two commands, unchanged without the variables.
 
 ### Changed
+- The controller's Games submenu hides while the games are absent: the
+  gallery neither answers nor starts, and no folder of "Start gallery
+  server…" holds the Stream Deck venv and the games' gallery server. It
+  shows again as soon as the gallery answers, whichever folder started
+  it.
 - `CONTRACT.md` 1.5: the deck program is a repository of its own, which
   ERPLibre clones at `script/stream_deck/deck/`. The device indicator's
   controller, the inventory's `--catalog` and its list of deck plugins
