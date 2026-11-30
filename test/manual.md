@@ -26,6 +26,7 @@ Run after each `gnome-extensions enable` cycle.
 - [ ] The prefs window has no Device page; the device menu shows a deck plugged or unplugged without « Re-scan USB »
 - [ ] Prefs › Network edits the CIDR ranges: a valid range is added, an invalid one stays in the field; the trash button removes one
 - [ ] Prefs › Pencil, Media and ERPLibre list the paths, media and remote instances, each with a trash button that removes it
+- [ ] Prefs › Pencil › Paths: the description under the group title speaks of Add folders… and of the Pencil menu's Add path…, not of an edit dialog
 - [ ] Prefs › Pencil › Add folders… opens a folder chooser; selecting three folders (Ctrl+click) adds three paths, each labelled by its folder name; a folder already listed is not added twice; Cancel adds nothing
 - [ ] Toggling `enable-controller` off removes the icon; toggling on re-adds it
 - [ ] D-Bus: `gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/ERPLibreHome --method org.gnome.Shell.Extensions.ERPLibreHome.GetMonitorGeometry` → 4 ints

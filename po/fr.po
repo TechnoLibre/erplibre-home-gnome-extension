@@ -1362,3 +1362,6 @@ msgstr "Analyse à l'ouverture du menu après (secondes, 0 = à chaque ouverture
 
 msgid "Within this time the menu shows the last results; Refresh scan scans at once."
 msgstr "Dans ce délai, le menu montre les derniers résultats ; Relancer le scan analyse aussitôt."
+
+msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
+msgstr "Ajouter des dossiers… en ajoute plusieurs d'un coup, nommés d'après leur dossier ; Ajouter un chemin… du menu Crayon en ajoute un avec le libellé de votre choix."

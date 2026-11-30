@@ -1358,3 +1358,6 @@ msgstr "Scan on menu open after (seconds, 0 = every open)"
 
 msgid "Within this time the menu shows the last results; Refresh scan scans at once."
 msgstr "Within this time the menu shows the last results; Refresh scan scans at once."
+
+msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
+msgstr "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."

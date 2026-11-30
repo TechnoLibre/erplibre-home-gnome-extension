@@ -1416,8 +1416,9 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
 
         const pathsGroup = new Adw.PreferencesGroup({
             title: _('Paths'),
-            description:
-                _('Edit via the Add path dialog from the panel button.'),
+            description: _('Add folders… adds several at once, labelled '
+                + 'by their names; Add path… in the Pencil menu adds one '
+                + 'with a label of your choice.'),
         });
         const addFolders = new Gtk.Button({label: _('Add folders…'),
             valign: Gtk.Align.CENTER});

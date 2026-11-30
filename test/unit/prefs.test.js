@@ -248,6 +248,15 @@ function answerFileDialog(button, method, answer) {
     call.at(-1)(dialog, {});
 }
 
+test('Paths: the group says what Add folders… and Add path… add', () => {
+    const {Pencil} = fill();
+    const {description} = find(Pencil, 'Adw.PreferencesGroup', 'Paths')
+        .props;
+    assert.match(description, /^Add folders… adds several at once/);
+    assert.match(description, /Add path… in the Pencil menu adds one/);
+    assert.doesNotMatch(description, /Edit via/);
+});
+
 test('Paths: Add folders… adds one entry per chosen folder, none twice',
     () => {
         settings.set_string('paths', JSON.stringify([
