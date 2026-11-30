@@ -266,6 +266,19 @@ test('Paths: Add folders… adds one entry per chosen folder, none twice',
         assert.equal(paths().length, 3, 'a known folder is not added again');
     });
 
+test('Sync: Browse… writes the chosen folder to git-sync-path', () => {
+    const {Sync} = fill();
+    const row = find(Sync, 'Adw.EntryRow',
+        'Sync repo path (must contain a git repo)');
+    const browse = row.children.find(c => c.kind === 'Gtk.Button');
+    assert.deepEqual(texts(browse), ['Browse…'], 'a suffix of the path row');
+    answerFileDialog(browse, 'select_folder', '/srv/sync-repo');
+    assert.equal(settings.get_string('git-sync-path'), '/srv/sync-repo');
+    answerFileDialog(browse, 'select_folder', null);
+    assert.equal(settings.get_string('git-sync-path'), '/srv/sync-repo',
+        'a dismissed chooser changes nothing');
+});
+
 test('Paths, Media and Remote instances list their entries to delete',
     () => {
         settings.set_string('paths', JSON.stringify([

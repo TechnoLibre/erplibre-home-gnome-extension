@@ -22,6 +22,9 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- Preferences, Sync: a **Browse…** button beside « Sync repo path »
+  opens a folder chooser and writes the chosen folder to
+  `git-sync-path`.
 - Preferences, Pencil › Paths: **Add folders…** opens a folder chooser
   that accepts several folders; each one not listed yet becomes a path
   entry labelled by its folder name, as the panel's Add path makes one.

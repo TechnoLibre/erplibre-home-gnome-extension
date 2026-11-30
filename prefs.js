@@ -274,6 +274,10 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             title: _('Sync repo path (must contain a git repo)')});
         settings.bind('git-sync-path', pathRow, 'text',
             Gio.SettingsBindFlags.DEFAULT);
+        const browse = new Gtk.Button({label: _('Browse…'),
+            valign: Gtk.Align.CENTER});
+        browse.connect('clicked', () => this._chooseSyncRepo(page, settings));
+        pathRow.add_suffix(browse);
         grp.add(pathRow);
 
         const warn = new Adw.ActionRow({
@@ -291,6 +295,25 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         grp.add(nowRow);
 
         return page;
+    }
+
+    /**
+     * Opens a folder chooser and writes the chosen folder to
+     * `git-sync-path`, which the path row follows. A dismissed chooser,
+     * or one that fails, changes nothing.
+     */
+    _chooseSyncRepo(page, settings) {
+        const dialog = new Gtk.FileDialog({
+            title: _('Choose the sync repository'), modal: true});
+        dialog.select_folder(page.get_root() ?? null, null, (dlg, res) => {
+            let path;
+            try {
+                path = dlg.select_folder_finish(res)?.get_path();
+            } catch (_e) {
+                return;
+            }
+            if (path) settings.set_string('git-sync-path', path);
+        });
     }
 
     /**

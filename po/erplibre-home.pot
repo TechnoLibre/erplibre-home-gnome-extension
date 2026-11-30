@@ -1307,3 +1307,6 @@ msgstr ""
 
 msgid "Choose folders"
 msgstr ""
+
+msgid "Choose the sync repository"
+msgstr ""

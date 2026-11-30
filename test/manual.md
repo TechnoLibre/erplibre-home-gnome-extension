@@ -169,6 +169,7 @@ and this workstation's Stream Deck.
 
 ### Sync
 - [ ] Set sync path to a local git repo, enable sync → toggling a setting commits the JSON within 5s, `terminal-claude-cmd` and the network keys included
+- [ ] Prefs › Sync › Browse… beside « Sync repo path » opens a folder chooser; the chosen folder fills the field; Cancel leaves it as it was
 - [ ] Prefs › Sync › Sync now → pull, import, commit and push; the row says "Synced."
 - [ ] A pull that conflicts → the rebase is aborted, nothing imported, a notification asks for a manual merge
 - [ ] Pre-populate the JSON in another machine → first enable() pulls + applies

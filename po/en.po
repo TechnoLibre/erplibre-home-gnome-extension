@@ -1349,3 +1349,6 @@ msgstr "Add folders…"
 
 msgid "Choose folders"
 msgstr "Choose folders"
+
+msgid "Choose the sync repository"
+msgstr "Choose the sync repository"
