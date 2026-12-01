@@ -23,6 +23,18 @@
       <summary>Top-bar box to mount indicators in: left, center, or right (indicators are appended, so left = right edge of the left box, just before the centre clock)</summary>
     </key>
 
+    <!-- Terminals: per machine, never part of the git sync -->
+    <key name="terminal-app" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="ptyxis"/>
+        <choice value="gnome-terminal"/>
+        <choice value="kgx"/>
+      </choices>
+      <default>"auto"</default>
+      <summary>Terminal every "open in terminal" action starts: auto (the first of ptyxis, gnome-terminal, xterm, kgx found), or a named one, used when installed</summary>
+    </key>
+
     <!-- Catalogues (JSON serialised) -->
     <key name="paths"        type="s"><default>"[]"</default><summary>Paths catalogue (JSON array)</summary></key>
     <key name="films"        type="s"><default>"[]"</default><summary>DEPRECATED — use `media`. Kept so the v1→v2 migration can copy entries forward and so a downgrade does not lose data.</summary></key>

@@ -45,7 +45,8 @@ It needs GNOME Shell 45 to 51 (the `shell-version` list of
 `metadata.json`: the Shell refuses another major), git,
 `glib-compile-schemas` (package
 `libglib2.0-bin` on Debian and Ubuntu) and, for the translations, `msgfmt`
-(package `gettext`). The indicators call `gnome-terminal`, `nmap` or `nc`,
+(package `gettext`). The indicators call a terminal (`ptyxis`,
+`gnome-terminal`, `xterm` or `kgx`, chosen by `terminal-app`), `nmap` or `nc`,
 `mpv`, `keepassxc-cli` and `xdotool` when they are present. Clone the
 repository anywhere, compile the schema and the translations, and link
 the clone into the user's extensions directory under its UUID:
@@ -130,6 +131,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 
 - `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary` (booleans; `enable-summary` defaults to `false`)
 - `enable-film` (`b`), `films` (`s`) — deprecated, read once by the v1→v2 migration into `enable-media` and `media`
+- `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; stays out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
 - `paths`, `media`, `instances` (`s`, JSON arrays)

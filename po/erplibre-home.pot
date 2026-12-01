@@ -145,7 +145,6 @@ msgstr ""
 msgid "Action failed: "
 msgstr ""
 
-
 msgid "(no Stream Deck found)"
 msgstr ""
 
@@ -1200,7 +1199,7 @@ msgstr ""
 msgid "Latency"
 msgstr ""
 
-msgid "No terminal found. Install gnome-terminal, xterm or kgx."
+msgid "No terminal found. Install ptyxis, gnome-terminal, xterm or kgx."
 msgstr ""
 
 msgid "Paths, media, instances and every option go back to their defaults. This cannot be undone."
@@ -1318,4 +1317,19 @@ msgid "Within this time the menu shows the last results; Refresh scan scans at o
 msgstr ""
 
 msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
+msgstr ""
+
+msgid "Terminals"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Terminal opened by every \"open in terminal\" action and by the terminals indicator. A terminal that is not installed falls back to automatic."
+msgstr ""
+
+msgid "Automatic (ptyxis, gnome-terminal, xterm, then kgx)"
+msgstr ""
+
+msgid "Terminal application"
 msgstr ""

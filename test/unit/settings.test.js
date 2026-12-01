@@ -125,6 +125,14 @@ test('the catalogue, indicator, sync and migration defaults', () => {
         assert.deepEqual(keys.get(name), {type, value}, name);
 });
 
+test('the terminal keys: defaults, kept out of the git sync', () => {
+    const keys = schemaDefaults();
+    assert.deepEqual(keys.get('terminal-app'), {type: 's', value: 'auto'});
+    // The terminal installed differs from one machine to the next.
+    for (const k of ['terminal-app'])
+        assert.ok(!SCHEMA_KEYS.includes(k), k);
+});
+
 test('the inventory destinations stay out of the git sync', () => {
     // Each workstation enrolls on its own: a destination copied to another
     // machine would show there without its token.
@@ -200,9 +208,10 @@ test('the legacy migration never lowers schema-version', async () => {
     assert.equal(old.get_int('schema-version'), 1);
 });
 
-// Kept on this machine: the inventory enrolment is per workstation.
+// Kept on this machine: the inventory enrolment is per workstation, and
+// the terminal installed differs from one machine to the next.
 const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
-    'inventory-apply-request'];
+    'inventory-apply-request', 'terminal-app'];
 
 test('SCHEMA_KEYS is every gschema key but the local ones', () => {
     const expected = [...schemaDefaults().keys()]

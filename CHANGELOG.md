@@ -30,6 +30,11 @@ migrations that are not auto-applied.
   entry labelled by its folder name, as the panel's Add path makes one.
   The group's description says what Add folders… and the Pencil menu's
   Add path… each add.
+- `terminal-app` (`auto`, `ptyxis`, `gnome-terminal`, `kgx`): the
+  terminal of every "open in terminal" action (controller, ERPLibre,
+  network, pencil). `auto` and the fallback now try ptyxis first, then
+  gnome-terminal, xterm and kgx, so these actions work on a host that
+  has only ptyxis. The key stays out of the git sync.
 - Odoo key layouts (contract 1.4, protocol 1.2): the report carries
   `state.deck_catalog`, the output of the deck program's `--catalog`
   (run with the checkout's Stream Deck venv at the start and when the

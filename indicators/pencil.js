@@ -4,7 +4,7 @@ import {resolveLabel, defaultPathEntry} from '../lib/pencil-helpers.js';
 export {resolveLabel, defaultPathEntry};
 
 import {parseList, serializeList, pushRecent} from '../lib/settings.js';
-import {findTerminal, buildTerminalArgv, spawnDetached} from '../lib/spawn.js';
+import {findTerminalFor, buildTerminalArgv, spawnDetached} from '../lib/spawn.js';
 import {verticalBoxProps} from '../lib/shell-compat.js';
 
 // `gi://` and `resource://` modules are only resolvable inside GJS. We
@@ -588,11 +588,11 @@ try {
             }
 
             async _launch(entry, command) {
-                const terminal = await findTerminal();
+                const terminal = await findTerminalFor(this._settings);
                 if (!terminal) {
                     _notify(_('Stream Deck'),
-                        _('No terminal found. Install gnome-terminal, '
-                          + 'xterm or kgx.'));
+                        _('No terminal found. Install ptyxis, '
+                          + 'gnome-terminal, xterm or kgx.'));
                     return;
                 }
                 const argv = buildTerminalArgv({

@@ -13,7 +13,7 @@ import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip} from '../lib/badges.js';
 import {_} from '../lib/i18n.js';
 import {parseList} from '../lib/settings.js';
-import {buildTerminalArgv, findTerminal, spawnDetached}
+import {buildTerminalArgv, findTerminalFor, spawnDetached}
     from '../lib/spawn.js';
 import {projectRootFrom, makeGioReadLink, streamDeckPython,
     galleryServerCommand, galleryReady} from '../lib/project-root.js';
@@ -240,10 +240,10 @@ class ControllerIndicator extends PanelMenu.Button {
                 _('ERPLibre Home Stream Deck is not installed: make erplibre_home_streamdeck_install'));
             return;
         }
-        const terminal = await findTerminal();
+        const terminal = await findTerminalFor(this._settings);
         if (!terminal) {
             _notify(PROJECT_NAME,
-                _('No terminal found. Install gnome-terminal, xterm or kgx.'));
+                _('No terminal found. Install ptyxis, gnome-terminal, xterm or kgx.'));
             return;
         }
         const argv = buildTerminalArgv({

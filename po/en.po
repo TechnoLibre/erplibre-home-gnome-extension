@@ -153,7 +153,6 @@ msgstr "Focus failed: "
 msgid "Action failed: "
 msgstr "Action failed: "
 
-
 msgid "(no Stream Deck found)"
 msgstr "(no Stream Deck found)"
 
@@ -1242,8 +1241,8 @@ msgstr "Invalid range {cidr}: skipped"
 msgid "Latency"
 msgstr "Latency"
 
-msgid "No terminal found. Install gnome-terminal, xterm or kgx."
-msgstr "No terminal found. Install gnome-terminal, xterm or kgx."
+msgid "No terminal found. Install ptyxis, gnome-terminal, xterm or kgx."
+msgstr "No terminal found. Install ptyxis, gnome-terminal, xterm or kgx."
 
 msgid "Paths, media, instances and every option go back to their defaults. This cannot be undone."
 msgstr "Paths, media, instances and every option go back to their defaults. This cannot be undone."
@@ -1361,3 +1360,18 @@ msgstr "Within this time the menu shows the last results; Refresh scan scans at 
 
 msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
 msgstr "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
+
+msgid "Terminals"
+msgstr "Terminals"
+
+msgid "Close"
+msgstr "Close"
+
+msgid "Terminal opened by every \"open in terminal\" action and by the terminals indicator. A terminal that is not installed falls back to automatic."
+msgstr "Terminal opened by every \"open in terminal\" action and by the terminals indicator. A terminal that is not installed falls back to automatic."
+
+msgid "Automatic (ptyxis, gnome-terminal, xterm, then kgx)"
+msgstr "Automatic (ptyxis, gnome-terminal, xterm, then kgx)"
+
+msgid "Terminal application"
+msgstr "Terminal application"

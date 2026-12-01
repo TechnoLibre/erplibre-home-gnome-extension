@@ -20,6 +20,7 @@ import {POLL_S, ENROLL_METHODS} from './lib/inventory.js';
 import {isValidCidrV4} from './lib/network.js';
 import {InventoryPrefs, messageFor, statusText}
     from './lib/inventory-prefs.js';
+import {TERMINAL_APP_CHOICES} from './lib/terminal-app.js';
 
 // Labels resolved at fillPreferencesWindow() time so _() is wired.
 const INDICATOR_IDS = [
@@ -61,6 +62,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             togglesGroup.add(row);
         }
         buttonsPage.add(togglesGroup);
+        buttonsPage.add(this._buildTerminalGroup(settings));
 
         const orderGroup = new Adw.PreferencesGroup({
             title: _('Order in top bar'),
@@ -522,6 +524,45 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
 
             list.append(row);
         }
+    }
+
+    /**
+     * The `terminal-app` key as a combo row, one entry per value of
+     * TERMINAL_APP_CHOICES. Every indicator that opens a terminal reads
+     * the key at the click, so a change applies at once.
+     */
+    _buildTerminalGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: _('Terminals'),
+            description: _('Terminal opened by every "open in terminal" '
+                + 'action and by the terminals indicator. A terminal that '
+                + 'is not installed falls back to automatic.'),
+        });
+        const labels = {
+            'auto': _('Automatic (ptyxis, gnome-terminal, xterm, then kgx)'),
+            'ptyxis': 'Ptyxis',
+            'gnome-terminal': 'GNOME Terminal',
+            'kgx': 'Console (kgx)',
+        };
+        const model = new Gtk.StringList();
+        for (const value of TERMINAL_APP_CHOICES) model.append(labels[value]);
+        const row = new Adw.ComboRow({title: _('Terminal application'),
+            model});
+        const apply = () => {
+            const idx = Math.max(0, TERMINAL_APP_CHOICES.indexOf(
+                settings.get_string('terminal-app')));
+            if (row.get_selected() !== idx) row.set_selected(idx);
+        };
+        apply();
+        row.connect('notify::selected', () => {
+            const value = TERMINAL_APP_CHOICES[row.get_selected()] || 'auto';
+            if (settings.get_string('terminal-app') !== value)
+                settings.set_string('terminal-app', value);
+        });
+        const sig = settings.connect('changed::terminal-app', apply);
+        group.connect('destroy', () => settings.disconnect(sig));
+        group.add(row);
+        return group;
     }
 
     _buildThemingPage(settings) {

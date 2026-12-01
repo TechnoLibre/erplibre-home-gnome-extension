@@ -9,7 +9,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {parseList, serializeList, uuid4} from '../lib/settings.js';
-import {buildBrowserArgv, buildTerminalArgv, findTerminal,
+import {buildBrowserArgv, buildTerminalArgv, findTerminalFor,
     spawnDetached, runProcess, buildSeleniumLoginStep,
     buildXdotoolLoginSteps} from '../lib/spawn.js';
 import {detectLocalInstancesGjs, mergeLocalOverrides}
@@ -29,7 +29,7 @@ const PROBE_TTL_MS = 30 * 1000;
 
 // A function: _() translates only once the extension has set gettext.
 const NO_TERMINAL = () =>
-    _('No terminal found. Install gnome-terminal, xterm or kgx.');
+    _('No terminal found. Install ptyxis, gnome-terminal, xterm or kgx.');
 
 function _notify(title, body) {
     try { Main.notify(title, body); } catch (_e) {}
@@ -295,7 +295,7 @@ class ErpLibreIndicator extends PanelMenu.Button {
     }
 
     async _startServer(inst) {
-        const terminal = await findTerminal();
+        const terminal = await findTerminalFor(this._settings);
         if (!terminal) {
             _notify('ERPLibre', NO_TERMINAL());
             return;
@@ -309,7 +309,7 @@ class ErpLibreIndicator extends PanelMenu.Button {
     }
 
     async _launchTodo(inst) {
-        const terminal = await findTerminal();
+        const terminal = await findTerminalFor(this._settings);
         if (!terminal) {
             _notify('ERPLibre', NO_TERMINAL());
             return;

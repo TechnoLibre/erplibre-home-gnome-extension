@@ -153,7 +153,6 @@ msgstr "Échec du focus : "
 msgid "Action failed: "
 msgstr "Action échouée : "
 
-
 msgid "(no Stream Deck found)"
 msgstr "(aucun Stream Deck détecté)"
 
@@ -1246,8 +1245,8 @@ msgstr "Plage invalide {cidr} : ignorée"
 msgid "Latency"
 msgstr "Latence"
 
-msgid "No terminal found. Install gnome-terminal, xterm or kgx."
-msgstr "Aucun terminal trouvé. Installez gnome-terminal, xterm ou kgx."
+msgid "No terminal found. Install ptyxis, gnome-terminal, xterm or kgx."
+msgstr "Aucun terminal trouvé. Installez ptyxis, gnome-terminal, xterm ou kgx."
 
 msgid "Paths, media, instances and every option go back to their defaults. This cannot be undone."
 msgstr "Chemins, médias, instances et toutes les options reviennent à leurs valeurs par défaut. Impossible à annuler."
@@ -1365,3 +1364,18 @@ msgstr "Dans ce délai, le menu montre les derniers résultats ; Relancer le sca
 
 msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
 msgstr "Ajouter des dossiers… en ajoute plusieurs d'un coup, nommés d'après leur dossier ; Ajouter un chemin… du menu Crayon en ajoute un avec le libellé de votre choix."
+
+msgid "Terminals"
+msgstr "Terminaux"
+
+msgid "Close"
+msgstr "Fermer"
+
+msgid "Terminal opened by every \"open in terminal\" action and by the terminals indicator. A terminal that is not installed falls back to automatic."
+msgstr "Terminal ouvert par chaque action « ouvrir dans un terminal » et par l'indicateur des terminaux. Un terminal non installé revient au choix automatique."
+
+msgid "Automatic (ptyxis, gnome-terminal, xterm, then kgx)"
+msgstr "Automatique (ptyxis, gnome-terminal, xterm, puis kgx)"
+
+msgid "Terminal application"
+msgstr "Application de terminal"

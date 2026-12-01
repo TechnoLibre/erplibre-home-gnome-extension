@@ -8,6 +8,7 @@ import {
     spawnDetached,
     findTerminal,
     buildTerminalArgv,
+    findTerminalFor,
     buildBrowserArgv,
     buildMpvArgv,
     buildVlcArgv,
@@ -39,6 +40,27 @@ test('buildTerminalArgv falls back to xterm', () => {
     assert.deepEqual(argv, ['xterm', '-e',
         'bash -lc "cd /p && cmd; exec bash"']);
 });
+
+test('buildTerminalArgv opens ptyxis in a new window', () => {
+    assert.deepEqual(buildTerminalArgv({cwd: '/p', command: 'make run',
+        terminal: 'ptyxis'}), ['ptyxis', '--new-window',
+        '--working-directory=/p', '--', 'bash', '-lc', 'make run; exec bash']);
+});
+
+test('findTerminalFor follows terminal-app when that terminal exists',
+    async () => {
+        fake.reset();
+        fake.programs = ['ptyxis', 'kgx'];
+        const settings = value => ({get_string: () => value});
+        assert.equal(await findTerminalFor(settings('kgx')), 'kgx');
+        assert.equal(await findTerminalFor(settings('gnome-terminal')),
+            'ptyxis');
+        assert.equal(await findTerminalFor(settings('auto')), 'ptyxis');
+        assert.equal(await findTerminalFor(null), 'ptyxis');
+        assert.equal(await findTerminalFor({get_string: () => {
+            throw new Error('no such key');
+        }}), 'ptyxis');
+    });
 
 test('buildBrowserArgv', () => {
     assert.deepEqual(
@@ -266,18 +288,21 @@ test('a login that cannot spawn logs no secret either', async () => {
     assert.ok(!JSON.stringify(entries).includes(secret));
 });
 
-test('findTerminal tries gnome-terminal, then xterm, then kgx', async () => {
-    const cases = [
-        [['kgx', 'xterm', 'gnome-terminal'], 'gnome-terminal'],
-        [['kgx', 'xterm'], 'xterm'],
-        [['kgx'], 'kgx'],
-        [[], null],
-    ];
-    for (const [programs, expected] of cases) {
-        fake.programs = programs;
-        assert.equal(await findTerminal(), expected, programs.join(' '));
-    }
-});
+test('findTerminal tries ptyxis, gnome-terminal, xterm, then kgx',
+    async () => {
+        fake.reset();
+        const cases = [
+            [['kgx', 'xterm', 'gnome-terminal', 'ptyxis'], 'ptyxis'],
+            [['kgx', 'xterm', 'gnome-terminal'], 'gnome-terminal'],
+            [['kgx', 'xterm'], 'xterm'],
+            [['kgx'], 'kgx'],
+            [[], null],
+        ];
+        for (const [programs, expected] of cases) {
+            fake.programs = programs;
+            assert.equal(await findTerminal(), expected, programs.join(' '));
+        }
+    });
 
 test('parsePosition warns on text it cannot read, never on empty', () => {
     const warned = [];
