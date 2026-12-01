@@ -324,14 +324,14 @@ test('the controller menu reaches the gallery the contract states', () => {
 // lib/inventory.js; the GJS modules (keyring, state file) are read as text,
 // since importing them needs the fakes of gjs-fake.js.
 
-test('the contract is at 1.5 since the deck has its own directory', () => {
-    assert.ok(CONTRACT.includes('**Contract version: 1.5**'));
-    for (const v of ['1\\.5', '1\\.4', '1\\.3', '1\\.2']) {
+test('the contract is at 1.6 since the deck reads the tracker reason', () => {
+    assert.ok(CONTRACT.includes('**Contract version: 1.6**'));
+    for (const v of ['1\\.6', '1\\.5', '1\\.4', '1\\.3', '1\\.2']) {
         assert.match(section('Versioning'),
             new RegExp(`^- \\*\\*${v}:\\*\\* `, 'm'));
     }
     const service = text('lib/inventory-service.js');
-    assert.ok(service.includes("export const CONTRACT_VERSION = '1.5';"));
+    assert.ok(service.includes("export const CONTRACT_VERSION = '1.6';"));
 });
 
 test('the extension relies on the Odoo routes of the inventory section', () => {
@@ -718,4 +718,22 @@ test('the inventory section states the key layouts on the wire', () => {
         'unless the revision is applied already, or answered by keeping '
             + 'the local values and still asked: it writes nothing'])
         assert.ok(layouts.includes(fact), fact);
+});
+
+test('the deck doctor values are those the contract states', async () => {
+    const {TRACKER_REASONS, TRACKER_UUID} =
+        await import('../../lib/tracker-status.js');
+    const {PAYLOAD_MAX_BYTES, ENTRIES_MAX, PROBE_ID_RE, STATES, SEVERITIES} =
+        await import('../../lib/probe-log.js');
+    const dbus = section('What ERPLibre relies on').replace(/\s+/g, ' ');
+    assert.ok(dbus.includes(`\`${TRACKER_UUID}\``));
+    for (const reason of TRACKER_REASONS)
+        assert.ok(dbus.includes(`\`${reason}\` (`), reason);
+    assert.ok(dbus.includes(`over ${PAYLOAD_MAX_BYTES} bytes of UTF-8`));
+    assert.ok(dbus.includes(`the ${ENTRIES_MAX} newest at most`));
+    assert.ok(dbus.includes(`\`${PROBE_ID_RE.source.replace(/^\^|\$$/g, '')}\``));
+    const list = (words) => words.slice(0, -1).map(w => `\`${w}\``)
+        .join(', ') + `, \`${words.at(-1)}\``;
+    assert.ok(dbus.includes(`\`state\` one of ${list(STATES)}`));
+    assert.ok(dbus.includes(`\`severity\` one of ${list(SEVERITIES)}`));
 });

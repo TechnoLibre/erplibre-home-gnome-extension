@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.5**
+**Contract version: 1.6**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -82,9 +82,47 @@ check it.
    | `HotExit` | | `b` |
    | `ListPaths` | | `s` |
    | `ListDevices` | | `s` |
+   | `TrackerStatus` | | `s` |
+   | `AddTrackerTimerWithReason` | | `s` |
+   | `ShowProbeLog` | `ss` | `b` |
+   | `ShowAlertHistory` | `s` | `b` |
 
    The interface's other methods serve the extension's own menus and
    tests and may change freely.
+
+   The Tracker methods drive the third-party extension
+   `tracker@aliakseiz.github.com`. `ListTrackerTimers`, `AddTrackerTimer`
+   and `ResetAllTrackerTimers` answer `[]`, empty text and false on any
+   failure. `TrackerStatus` answers `{"ok": <bool>, "reason": <reason>,
+   "state": <integer>, "timers": [{"id", "name", "running", "elapsed"}]}`
+   and `AddTrackerTimerWithReason` answers `{"ok": <bool>, "reason":
+   <reason>, "id": <text>}`, `id` empty and `timers` empty unless `ok`.
+   `state` is the Shell's ExtensionState of the Tracker, -1 when absent.
+   `<reason>` is empty when `ok`, otherwise one of `tracker_absent` (the
+   Shell does not know the Tracker), `tracker_disabled` (installed, not
+   enabled), `tracker_error` (the Shell failed to load it or it does not
+   support this Shell) and `tracker_api_changed` (enabled, but its
+   private members are gone, or adding a timer adds none); a reader
+   takes a reason it does not know as a failure.
+
+   `ShowProbeLog(probe_id, payload_json)` opens, in the Shell, a window
+   with the log of one probe; `ShowAlertHistory(payload_json)` one with
+   the alert history of every probe. A new window replaces the open one.
+   Both answer false, and open nothing, when the payload is refused:
+   `probe_id` not of the pattern `[a-z][a-z0-9_.-]{0,63}`, a payload over
+   65536 bytes of UTF-8, or not a JSON object. `ShowProbeLog`'s payload
+   is `{"title": <text>, "state": <state>, "summary": <text>, "entries":
+   [<entry>]}`, `state` one of `ok`, `degraded`, `broken`, `unknown`;
+   `ShowAlertHistory`'s is `{"title": <text>, "entries": [<entry>]}`,
+   each entry also carrying `probe_id` and `probe_title`. `<entry>` is
+   `{"time": <number>, "severity": <severity>, "message": <text>,
+   "detail": <text>}`, `time` in seconds since the epoch, `severity` one
+   of `info`, `ok`, `degraded`, `broken`. Every key is optional but
+   `time`; an entry without a valid `time`, or without message nor
+   detail, is dropped. The window shows the entries newest first, the
+   200 newest at most, as plain text: markup shows as typed, control
+   characters are dropped, `detail` keeps its line breaks.
+
 4. **Hot reload.** The copies `HotReload` loads are named
    `erplibre-home-reload-*@technolibre.ca` in the user's extensions
    directory; ERPLibre's clean-up removes that prefix.
@@ -506,6 +544,11 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.6:** the deck doctor: `TrackerStatus` and
+  `AddTrackerTimerWithReason` give the Tracker's failure reason,
+  `ShowProbeLog` and `ShowAlertHistory` open the surveillance logs; the
+  Tracker methods of 1.5 answer as before.
 
 - **1.5:** the deck directory: the controller, the deck program and its
   plugins are read from `script/stream_deck/deck/`, the clone of the

@@ -30,6 +30,17 @@ migrations that are not auto-applied.
   entry labelled by its folder name, as the panel's Add path makes one.
   The group's description says what Add folders… and the Pencil menu's
   Add path… each add.
+- Contract 1.6, for the Stream Deck's surveillance and doctor pages.
+  `TrackerStatus() -> s` and `AddTrackerTimerWithReason() -> s` answer
+  JSON with `ok` and the reason of a failure (`tracker_absent`,
+  `tracker_disabled`, `tracker_error`, `tracker_api_changed`), so a
+  missing Tracker no longer reads as an empty list of timers;
+  `ListTrackerTimers`, `AddTrackerTimer` and `ResetAllTrackerTimers` keep
+  their answers for older decks. `ShowProbeLog(s, s) -> b` and
+  `ShowAlertHistory(s) -> b` open a dialog with the state and history of
+  a probe, or of every probe, newest first, details in monospace, with
+  Copy and Close; the payload (64 KiB, 200 entries at most) is validated
+  and shown as plain text, never as markup.
 - Workspaces indicator (`workspaces`, on by default, first in the default
   `button-order`): the name of the active workspace in bold in the top
   bar, in that workspace's colour, following switches, added and removed

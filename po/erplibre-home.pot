@@ -1694,3 +1694,30 @@ msgstr ""
 
 msgid "While the screen is locked, GNOME's own rule applies."
 msgstr ""
+
+msgid "Alert history"
+msgstr ""
+
+msgid "State: {state}"
+msgstr ""
+
+msgid "No entries."
+msgstr ""
+
+msgid "{n} entries not shown."
+msgstr ""
+
+msgid "ok"
+msgstr ""
+
+msgid "degraded"
+msgstr ""
+
+msgid "broken"
+msgstr ""
+
+msgid "info"
+msgstr ""
+
+msgid "Copy"
+msgstr ""

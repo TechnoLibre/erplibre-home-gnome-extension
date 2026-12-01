@@ -50,8 +50,11 @@ import {indicatorDescriptor as workspacesDescriptor}
 import {indicatorDescriptor as terminalsDescriptor}
     from './indicators/terminals.js';
 import {describeWindow} from './lib/terminal-app.js';
+import {TRACKER_UUID, trackerIndicator, trackerStatus, addTrackerTimer,
+    timerRecord} from './lib/tracker-status.js';
+import {parsePayload} from './lib/probe-log.js';
+import {ProbeLogDialog} from './ui/probe-log-dialog.js';
 
-const TRACKER_UUID = 'tracker@aliakseiz.github.com';
 const MAIN_UUID = 'erplibre-home@technolibre.ca';
 const RELOAD_UUID_PREFIX = 'erplibre-home-reload-';
 const EXTENSION_TYPE_PER_USER = 2;
@@ -94,6 +97,17 @@ const IFACE_XML = `
     <method name="HotReload"><arg type="s" direction="out" name="newUuid"/></method>
     <method name="HotExit"><arg type="b" direction="out" name="success"/></method>
     <method name="ResetAllTrackerTimers"><arg type="b" direction="out" name="success"/></method>
+    <method name="TrackerStatus"><arg type="s" direction="out" name="json"/></method>
+    <method name="AddTrackerTimerWithReason"><arg type="s" direction="out" name="json"/></method>
+    <method name="ShowProbeLog">
+      <arg type="s" direction="in" name="probe_id"/>
+      <arg type="s" direction="in" name="payload_json"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
+    <method name="ShowAlertHistory">
+      <arg type="s" direction="in" name="payload_json"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
     <method name="ListWindows"><arg type="s" direction="out" name="json"/></method>
     <method name="ApplyLayout">
       <arg type="s" direction="in" name="json"/>
@@ -376,6 +390,7 @@ export default class ERPLibreHomeExtension extends Extension {
         }
         this.#indicators.clear();
         this._virtualKeyboard = null;
+        this._probeLogDialog = null;
         try { this.#claudeState?.stop(); } catch (_e) {}
         this.#claudeState = null;
         try { this.#configSource?.destroy(); } catch (_e) {}
@@ -604,24 +619,32 @@ export default class ERPLibreHomeExtension extends Extension {
                 Math.round(wa.height / gridRows)];
     }
 
-    // ---------- Tracker proxy methods (unchanged from previous extension) ----------
+    // ---------- Tracker proxy methods ----------
+    //
+    // ListTrackerTimers, AddTrackerTimer and ResetAllTrackerTimers answer
+    // as they always have, '[]', '' and false on any failure, for the
+    // decks built against them. TrackerStatus and AddTrackerTimerWithReason
+    // answer JSON that carries the reason (lib/tracker-status.js).
+
+    _trackerExtension() {
+        try {
+            return Main.extensionManager.lookup(TRACKER_UUID) ?? null;
+        } catch (_e) { return null; }
+    }
 
     _getTrackerIndicator() {
-        try {
-            const ext = Main.extensionManager.lookup(TRACKER_UUID);
-            if (!ext || !ext.stateObj) return null;
-            return ext.stateObj._indicator ?? null;
-        } catch (_e) { return null; }
+        return trackerIndicator(this._trackerExtension()).indicator;
     }
 
     ListTrackerTimers() {
         const ind = this._getTrackerIndicator();
-        if (!ind || !Array.isArray(ind._timers)) return '[]';
-        return JSON.stringify(ind._timers.map(t => ({
-            id: t.id, name: t.name ?? '',
-            running: !!t.running,
-            elapsed: Math.round(t.timeElapsed || 0),
-        })));
+        if (!ind) return '[]';
+        return JSON.stringify(ind._timers.map(timerRecord));
+    }
+
+    /** JSON `{ok, reason, state, timers}`, see lib/tracker-status.js. */
+    TrackerStatus() {
+        return JSON.stringify(trackerStatus(this._trackerExtension()));
     }
 
     ToggleTrackerTimer(id) {
@@ -655,28 +678,84 @@ export default class ERPLibreHomeExtension extends Extension {
     }
 
     AddTrackerTimer() {
+        const res = this._addTrackerTimer();
+        return res.ok ? res.id : '';
+    }
+
+    /** JSON `{ok, reason, id}`: AddTrackerTimer with its failure reason. */
+    AddTrackerTimerWithReason() {
+        const {ok, reason, id} = this._addTrackerTimer();
+        return JSON.stringify({ok, reason, id});
+    }
+
+    /**
+     * Adds a Tracker timer, then opens the Tracker's menu on its name
+     * entry, emptied and focused. Gives addTrackerTimer's answer; a
+     * failure to open the editor leaves the timer added and `ok`.
+     */
+    _addTrackerTimer() {
+        const res = addTrackerTimer(this._trackerExtension());
+        if (!res.ok) return res;
         const ind = this._getTrackerIndicator();
-        if (!ind || typeof ind._addNewTimer !== 'function') return '';
-        const beforeIds = new Set((ind._timers || []).map(t => t.id));
-        try { ind._addNewTimer(); } catch (_e) { return ''; }
-        const newTimer = (ind._timers || []).find(t => !beforeIds.has(t.id));
-        if (!newTimer) return '';
         try {
-            ind.menu?.open?.();
-            ind._editTimer?.(newTimer);
-            const ui = ind._timerUIElements?.get?.(newTimer.id);
+            ind?.menu?.open?.();
+            ind?._editTimer?.(res.timer);
+            const ui = ind?._timerUIElements?.get?.(res.id);
             const entry = ui?.mainRow
                 ? this._findByStyleClass(ui.mainRow, 'name-entry')
                 : null;
             if (entry) { entry.set_text(''); entry.grab_key_focus?.(); }
         } catch (_e) {}
-        return newTimer.id;
+        return res;
     }
 
     ResetAllTrackerTimers() {
         const ind = this._getTrackerIndicator();
         if (!ind || typeof ind._resetAllTimers !== 'function') return false;
         try { ind._resetAllTimers(); return true; } catch (_e) { return false; }
+    }
+
+    // ---------- Probe log windows (Stream Deck surveillance) ----------
+
+    /**
+     * Opens the log of probe `probeId` from `payloadJson` (see
+     * lib/probe-log.js `parsePayload`). False, with a journal line, when
+     * the payload is refused; the window then stays as it was.
+     */
+    ShowProbeLog(probeId, payloadJson) {
+        return this._showProbeLog(parsePayload(payloadJson, probeId));
+    }
+
+    /** Opens the alert history of every probe from `payloadJson`. */
+    ShowAlertHistory(payloadJson) {
+        return this._showProbeLog(parsePayload(payloadJson, null));
+    }
+
+    /**
+     * One log window at a time: a new one replaces the open one, so a
+     * deck key pressed twice does not stack modal dialogs.
+     */
+    _showProbeLog(parsed) {
+        if (!parsed.ok) {
+            console.log(`[ERPLibreHome] probe log refused: ${parsed.reason}`);
+            return false;
+        }
+        try {
+            this._probeLogDialog?.close();
+        } catch (_e) {}
+        const dialog = new ProbeLogDialog({value: parsed.value});
+        this._probeLogDialog = dialog;
+        dialog.connect('closed', () => {
+            if (this._probeLogDialog === dialog)
+                this._probeLogDialog = null;
+        });
+        // open() is false when the Shell cannot grab the input (screen
+        // locked, another grab): the dialog is never shown.
+        if (dialog.open() !== false)
+            return true;
+        this._probeLogDialog = null;
+        try { dialog.destroy(); } catch (_e) {}
+        return false;
     }
 
     // ---------- D-Bus method extensions ----------

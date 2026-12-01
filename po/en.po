@@ -1736,3 +1736,30 @@ msgstr "{n} workspaces: {cols} columns of {rows}."
 
 msgid "While the screen is locked, GNOME's own rule applies."
 msgstr "While the screen is locked, GNOME's own rule applies."
+
+msgid "Alert history"
+msgstr "Alert history"
+
+msgid "State: {state}"
+msgstr "State: {state}"
+
+msgid "No entries."
+msgstr "No entries."
+
+msgid "{n} entries not shown."
+msgstr "{n} entries not shown."
+
+msgid "ok"
+msgstr "ok"
+
+msgid "degraded"
+msgstr "degraded"
+
+msgid "broken"
+msgstr "broken"
+
+msgid "info"
+msgstr "info"
+
+msgid "Copy"
+msgstr "Copy"

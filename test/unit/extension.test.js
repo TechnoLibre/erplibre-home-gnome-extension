@@ -104,6 +104,51 @@ test('the tiling, tracker and hot-reload methods stay exported', async () => {
     });
 });
 
+test('the deck doctor methods are exported with their signatures', async () => {
+    // Contract 1.6: the Tracker's failure reason and the probe log windows.
+    await enabled();
+    assertSignatures({
+        TrackerStatus: {in: '', out: 's'},
+        AddTrackerTimerWithReason: {in: '', out: 's'},
+        ShowProbeLog: {in: 'ss', out: 'b'},
+        ShowAlertHistory: {in: 's', out: 'b'},
+    });
+});
+
+test('ShowProbeLog opens one window and Copy puts the log on the clipboard',
+    async () => {
+        await enabled();
+        const before = fake.dialogs.length;
+        const payload = JSON.stringify({title: '<i>Tracker</i>',
+            state: 'broken', entries: [
+                {time: 1700000000, severity: 'broken', message: 'absent',
+                    detail: 'AddTrackerTimer: tracker_absent'}]});
+        assert.equal(ext.ShowProbeLog('tracker_absent', payload), true);
+        const first = fake.dialogs.at(-1);
+        assert.equal(fake.dialogs.length, before + 1);
+        assert.equal(first.opened, true);
+        // The title is shown as typed, never parsed as markup.
+        assert.ok(fake.widgets.some(w => w.type === 'Label'
+            && w.props.text === '<i>Tracker</i>'));
+        first.buttons.find(b => b.label === 'Copy').action();
+        const copied = fake.clipboard.at(-1);
+        assert.ok(copied.startsWith('<i>Tracker</i>\nState: broken\n'));
+        assert.ok(copied.includes('    AddTrackerTimer: tracker_absent'));
+        // A second window replaces the first.
+        assert.equal(ext.ShowAlertHistory('{"entries": []}'), true);
+        assert.equal(first.closed, true);
+        assert.equal(fake.dialogs.length, before + 2);
+    });
+
+test('a refused probe payload opens nothing', async () => {
+    await enabled();
+    const before = fake.dialogs.length;
+    assert.equal(ext.ShowProbeLog('Not An Id', '{}'), false);
+    assert.equal(ext.ShowProbeLog('p', '{'), false);
+    assert.equal(ext.ShowAlertHistory('x'.repeat(70000)), false);
+    assert.equal(fake.dialogs.length, before);
+});
+
 const REMOTE = {id: 'r1', type: 'remote', name: 'R', url: 'https://r.test'};
 const LOCAL = {id: 'l1', type: 'local', name: 'L',
     url: 'http://localhost:8069', local_path: '/srv/erp'};

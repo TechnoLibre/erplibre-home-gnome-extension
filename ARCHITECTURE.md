@@ -145,6 +145,14 @@ Used by:
 - the deck driver (`FocusClaudeSession`, `AcceptClaudeSession`,
   `SetClaudeSessionWindow`, `KillClaudeSession`,
   `MpvSendCommand`, `TileWindow`),
+- the deck's surveillance and doctor pages (`TrackerStatus`,
+  `AddTrackerTimerWithReason`, `ShowProbeLog`, `ShowAlertHistory`).
+  `lib/tracker-status.js` reads the Tracker extension's state and private
+  members into a reason; the old Tracker methods map any reason to their
+  former `[]` / `''` / `false`. `lib/probe-log.js` validates a log
+  payload (size, entry count, probe id pattern, control characters) into
+  plain text, and `ui/probe-log-dialog.js` shows it in a ModalDialog,
+  one at a time, its labels with markup off,
 - developers (`HotReload`, `DebugClaudeIndex`, `ListWindows`).
 
 ## Hot reload

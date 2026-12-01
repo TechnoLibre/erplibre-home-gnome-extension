@@ -522,6 +522,18 @@ gdbus call --session --dest org.gnome.Shell \
   --object-path /org/gnome/Shell/Extensions/ERPLibreHome \
   --method org.gnome.Shell.Extensions.ERPLibreHome.ListPaths
 ```
+For the Stream Deck's surveillance and doctor pages (contract 1.6):
+
+- `TrackerStatus() -> s` and `AddTrackerTimerWithReason() -> s`: JSON
+  with `ok` and a `reason` (`tracker_absent`, `tracker_disabled`,
+  `tracker_error`, `tracker_api_changed`) where `ListTrackerTimers` and
+  `AddTrackerTimer` answer only `[]` or empty text.
+- `ShowProbeLog(s probe_id, s payload_json) -> b` and
+  `ShowAlertHistory(s payload_json) -> b`: a window in the Shell with the
+  state and the history of one probe, or the alerts of every probe,
+  newest first, details in monospace, with **Copy** (to the clipboard)
+  and **Close**. The payload is shown as plain text, 64 KiB and 200
+  entries at most; CONTRACT.md gives its format.
 
 ## KeepassXC
 
@@ -822,6 +834,19 @@ gdbus call --session --dest org.gnome.Shell \
   --object-path /org/gnome/Shell/Extensions/ERPLibreHome \
   --method org.gnome.Shell.Extensions.ERPLibreHome.ListPaths
 ```
+Pour les pages de surveillance et de docteur du Stream Deck (contrat 1.6) :
+
+- `TrackerStatus() -> s` et `AddTrackerTimerWithReason() -> s` : un JSON
+  avec `ok` et une raison `reason` (`tracker_absent`, `tracker_disabled`,
+  `tracker_error`, `tracker_api_changed`) là où `ListTrackerTimers` et
+  `AddTrackerTimer` ne répondent que `[]` ou un texte vide.
+- `ShowProbeLog(s probe_id, s payload_json) -> b` et
+  `ShowAlertHistory(s payload_json) -> b` : une fenêtre dans le Shell
+  avec l'état et l'historique d'une sonde, ou les alertes de toutes les
+  sondes, les plus récentes d'abord, détails en chasse fixe, avec
+  **Copier** (vers le presse-papiers) et **Fermer**. La charge s'affiche
+  en texte brut, 64 Kio et 200 entrées au plus ; CONTRACT.md en donne
+  le format.
 
 ## KeepassXC
 

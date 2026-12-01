@@ -1740,3 +1740,30 @@ msgstr "{n} espaces de travail : {cols} colonnes de {rows}."
 
 msgid "While the screen is locked, GNOME's own rule applies."
 msgstr "Écran verrouillé, la règle de GNOME s'applique."
+
+msgid "Alert history"
+msgstr "Historique des alertes"
+
+msgid "State: {state}"
+msgstr "État : {state}"
+
+msgid "No entries."
+msgstr "Aucune entrée."
+
+msgid "{n} entries not shown."
+msgstr "{n} entrées non affichées."
+
+msgid "ok"
+msgstr "ok"
+
+msgid "degraded"
+msgstr "dégradé"
+
+msgid "broken"
+msgstr "en panne"
+
+msgid "info"
+msgstr "info"
+
+msgid "Copy"
+msgstr "Copier"

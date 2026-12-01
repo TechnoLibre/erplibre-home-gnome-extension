@@ -400,6 +400,19 @@ gdbus call --session --dest org.gnome.Shell \
   --object-path /org/gnome/Shell/Extensions/ERPLibreHome \
   --method org.gnome.Shell.Extensions.ERPLibreHome.ListPaths
 ```
+Pour les pages de surveillance et de docteur du Stream Deck (contrat 1.6) :
+
+- `TrackerStatus() -> s` et `AddTrackerTimerWithReason() -> s` : un JSON
+  avec `ok` et une raison `reason` (`tracker_absent`, `tracker_disabled`,
+  `tracker_error`, `tracker_api_changed`) là où `ListTrackerTimers` et
+  `AddTrackerTimer` ne répondent que `[]` ou un texte vide.
+- `ShowProbeLog(s probe_id, s payload_json) -> b` et
+  `ShowAlertHistory(s payload_json) -> b` : une fenêtre dans le Shell
+  avec l'état et l'historique d'une sonde, ou les alertes de toutes les
+  sondes, les plus récentes d'abord, détails en chasse fixe, avec
+  **Copier** (vers le presse-papiers) et **Fermer**. La charge s'affiche
+  en texte brut, 64 Kio et 200 entrées au plus ; CONTRACT.md en donne
+  le format.
 
 ## KeepassXC
 
