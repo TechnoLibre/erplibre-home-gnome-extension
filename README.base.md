@@ -66,6 +66,7 @@ fonctions Stream Deck : voir [Dans ERPLibre](#dans-erplibre).
 | erplibre    | `network-server-symbolic`     | Local + remote ERPLibre instances; KeepassXC-driven Selenium / xdotool login |
 | network     | `network-wired-symbolic`      | SSH host discovery (`nmap -p22` or `nc` fallback) + `~/.ssh/config` hosts    |
 | device      | `input-tablet-symbolic`       | List of Elgato Stream Deck USB devices, launch / restart controller daemon  |
+| workspaces  | none (text)                   | Name of the active workspace, coloured; the workspaces as tiles laid out as Mutter lays them out (row, column or grid), click to switch; rename one or all (GNOME's own names), colour (automatic in workspace order, the theme's, the palette or a custom colour from a colour chooser), link to prefs |
 | terminals   | `utilities-terminal-symbolic` | Terminal windows by screen (connector, monitor, GPU driving it), shells with folder, command and memory; new terminal, focus, close after confirmation; save and restore named layouts of the terminal windows |
 
 Each indicator can be toggled in the preferences window. Without ERPLibre
@@ -83,6 +84,7 @@ entries say that the Stream Deck level is not installed.
 | erplibre    | `network-server-symbolic`     | Instances ERPLibre locales + distantes ; login Selenium / xdotool via KeepassXC |
 | network     | `network-wired-symbolic`      | Découverte SSH (`nmap -p22` ou `nc` en repli) + hôtes de `~/.ssh/config`      |
 | device      | `input-tablet-symbolic`       | Liste des Stream Deck USB Elgato, démarrage / redémarrage du daemon contrôleur |
+| workspaces  | aucune (texte)                | Nom de l'espace de travail actif, en couleur ; les espaces en tuiles disposées comme Mutter les dispose (rangée, colonne ou grille), un clic pour changer ; renommer l'un ou tous (les noms de GNOME), couleur (automatique dans l'ordre des espaces, celle du thème, la palette ou une couleur personnalisée par un sélecteur de couleur), lien vers les préférences |
 | terminals   | `utilities-terminal-symbolic` | Fenêtres de terminal par écran (connecteur, moniteur, GPU qui le pilote), shells avec dossier, commande et mémoire ; nouveau terminal, afficher, fermer après confirmation ; enregistrer et restaurer des dispositions nommées des fenêtres de terminal |
 
 Chaque indicateur peut être activé ou désactivé dans la fenêtre de
@@ -102,7 +104,8 @@ It needs GNOME Shell 45 to 51 (the `shell-version` list of
 `libglib2.0-bin` on Debian and Ubuntu) and, for the translations, `msgfmt`
 (package `gettext`). The indicators call a terminal (`ptyxis`,
 `gnome-terminal`, `xterm` or `kgx`, chosen by `terminal-app`), `nmap` or `nc`,
-`mpv`, `keepassxc-cli` and `xdotool` when they are present. Clone the
+`mpv`, `keepassxc-cli` and `xdotool` when they are present; the custom
+colour of a workspace needs `gjs` and GTK 4 (`gir1.2-gtk-4.0`). Clone the
 repository anywhere, compile the schema and the translations, and link
 the clone into the user's extensions directory under its UUID:
 
@@ -115,7 +118,9 @@ Il faut GNOME Shell 45 à 51 (la liste `shell-version` de
 `libglib2.0-bin` sur Debian et Ubuntu) et, pour les traductions, `msgfmt`
 (paquet `gettext`). Les indicateurs appellent un terminal (`ptyxis`,
 `gnome-terminal`, `xterm` ou `kgx`, choisi par `terminal-app`), `nmap` ou
-`nc`, `mpv`, `keepassxc-cli` et `xdotool` quand ils sont présents. Cloner
+`nc`, `mpv`, `keepassxc-cli` et `xdotool` quand ils sont présents ; la
+couleur personnalisée d'un espace de travail demande `gjs` et GTK 4
+(`gir1.2-gtk-4.0`). Cloner
 le dépôt n'importe où, compiler le schéma et les traductions, et lier le
 clone dans le répertoire des extensions de l'utilisateur sous son UUID :
 
@@ -269,10 +274,11 @@ Pages: Buttons, Pencil, Media, ERPLibre, Network, Odoo inventory, Theming, Advan
 
 Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 
-- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary`, `enable-terminals` (booleans; `enable-summary` defaults to `false`)
+- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary`, `enable-workspaces`, `enable-terminals` (booleans; `enable-summary` defaults to `false`)
 - `enable-film` (`b`), `films` (`s`) — deprecated, read once by the v1→v2 migration into `enable-media` and `media`
 - `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; `terminals-sort` (`s`: `monitor`, `memory`) — order of the shells in the terminals menu; both stay out of the git sync
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — the saved layouts of terminal windows; `terminal-layout-autorestore` (`s`) — the name of the layout restored at login, empty = none; both stay out of the git sync
+- `workspace-colors` (`as`, by workspace index) — the colour of each workspace in the workspaces indicator: `#rrggbb`, `none` for the theme's colour, empty (or missing, or invalid) for the automatic colour, the palette taken in workspace order (workspace 1 gets the first colour); stays out of the git sync. The names are not a key of this extension: they are GNOME's `workspace-names` of `org.gnome.desktop.wm.preferences`, shared with the overview and the Workspace Indicator extension
 - `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all four stay out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
@@ -439,7 +445,7 @@ restores in its place.
 Buttons → Workspace layout lays the workspaces out left to right
 (GNOME's own layout, which the extension then leaves untouched), top to
 bottom, or in a grid. The layout is Mutter's: the switch shortcuts move
-through it.
+through it, and the workspaces indicator draws its menu from it.
 
 A grid fixes either its number of rows (**Fix: Number of rows**, the
 default) or its number of columns, 2 to 8; the other side follows the
@@ -553,10 +559,11 @@ Pages : Buttons, Pencil, Media, ERPLibre, Network, Inventaire Odoo, Theming, Adv
 
 Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 
-- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary`, `enable-terminals` (booléens ; `enable-summary` vaut `false` par défaut)
+- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary`, `enable-workspaces`, `enable-terminals` (booléens ; `enable-summary` vaut `false` par défaut)
 - `enable-film` (`b`), `films` (`s`) — dépréciées, lues une fois par la migration v1→v2 vers `enable-media` et `media`
 - `terminal-app` (`s` : `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — le terminal que lance chaque action « ouvrir dans un terminal » ; `auto` prend le premier de ptyxis, gnome-terminal, xterm, kgx, et un terminal nommé absent revient à `auto` ; `terminals-sort` (`s` : `monitor`, `memory`) — ordre des shells dans le menu des terminaux ; les deux restent hors de la synchronisation git
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — les dispositions enregistrées des fenêtres de terminal ; `terminal-layout-autorestore` (`s`) — le nom de la disposition restaurée à l'ouverture de session, vide = aucune ; les deux restent hors de la synchronisation git
+- `workspace-colors` (`as`, par index d'espace de travail) — la couleur de chaque espace de travail dans l'indicateur workspaces : `#rrggbb`, `none` pour la couleur du thème, vide (ou absente, ou invalide) pour la couleur automatique, la palette prise dans l'ordre des espaces (l'espace 1 reçoit la première couleur) ; reste hors de la synchronisation git. Les noms ne sont pas une clé de cette extension : ce sont les `workspace-names` de GNOME, dans `org.gnome.desktop.wm.preferences`, partagés avec la vue d'ensemble et l'extension Workspace Indicator
 - `workspace-layout` (`s` : `horizontal`, `vertical`, `grid`, défaut `horizontal`), `workspace-grid-fixed` (`s` : `rows`, `columns`, défaut `rows` : le côté de la grille qui est fixé), `workspace-grid-rows` et `workspace-grid-columns` (`i`, 2 à 8, défaut `2`) — la disposition des espaces de travail, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; les quatre restent hors de la synchronisation git
 - `button-order` (`as`) — ordre gauche → droite
 - `panel-box` (`s`, défaut `left`) — `left` (côté droit de la zone gauche, juste avant l'horloge centrale), `center` ou `right`
@@ -733,7 +740,8 @@ suivante, et un indicateur reconstruit pendant les cinq secondes
 Buttons → Disposition des espaces de travail dispose les espaces de
 gauche à droite (la disposition de GNOME, que l'extension laisse alors
 telle quelle), de haut en bas, ou en grille. La disposition est celle
-de Mutter : les raccourcis de changement la parcourent.
+de Mutter : les raccourcis de changement la parcourent, et l'indicateur
+des espaces de travail en tire son menu.
 
 Une grille fixe soit son nombre de lignes (**Fixer : Nombre de lignes**,
 le défaut), soit son nombre de colonnes, de 2 à 8 ; l'autre côté suit le

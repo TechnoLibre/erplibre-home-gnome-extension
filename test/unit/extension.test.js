@@ -223,9 +223,22 @@ test('a failed pull leaves enable whole', async () => {
     const repo = join(fake.root, 'sync');
     fake.onSpawn = argv => (argv[0] === 'git' ? {exit: 1} : {});
     await enabled({'enable-git-sync': true, 'git-sync-path': repo});
-    assert.equal(fake.panel.length, 7);
+    assert.equal(fake.panel.length, 8);
     assert.ok(fake.spawned.some(s => s.argv[0] === 'git'));
 });
+
+test('the workspaces indicator mounts first and follows its toggle',
+    async () => {
+        await enabled();
+        assert.ok(fake.panel[0].role.endsWith('-workspaces'));
+        const ind = mounted('workspaces');
+        fake.settings.set_boolean('enable-workspaces', false);
+        assert.ok(ind.destroyed);
+        fake.settings.set_boolean('enable-workspaces', true);
+        const again = fake.panel.at(-1);
+        assert.ok(again.role.endsWith('-workspaces'));
+        assert.notEqual(again.indicator, ind);
+    });
 
 test('the workspace layout is applied from enable to disable', async () => {
     const wm = workspaceManager({count: 4});
@@ -280,10 +293,10 @@ test('a panel-icon-spacing change restyles the buttons in place',
 
 test('a button mounted after a spacing change gets the new spacing',
     async () => {
-        await enabled({'enable-summary': false});
+        await enabled({'enable-workspaces': false});
         fake.settings.set_int('panel-icon-spacing', 0);
-        fake.settings.set_boolean('enable-summary', true);
-        assert.equal(mounted('summary').get_style(),
+        fake.settings.set_boolean('enable-workspaces', true);
+        assert.equal(mounted('workspaces').get_style(),
             '-natural-hpadding: 0px; -minimum-hpadding: 0px;');
     });
 
@@ -577,7 +590,7 @@ test('enable-<id> and button-order apply live, without re-enable',
 
         fake.panel = [];
         const order = ['controller', 'pencil', 'media', 'erplibre',
-            'network', 'device', 'terminals', 'summary'];
+            'network', 'device', 'terminals', 'workspaces', 'summary'];
         fake.settings.set_strv('button-order', order);
         assert.deepEqual(panelIds(), order.filter(id => id !== 'summary'));
         fake.panel = [];
@@ -603,7 +616,7 @@ test('disable destroys every indicator and leaves nothing running',
             'network-auto-refresh-sec': 60, 'device-auto-refresh-sec': 30});
         const settings = fake.settings;
         const indicators = fake.panel.map(p => p.indicator);
-        assert.equal(indicators.length, 7);
+        assert.equal(indicators.length, 8);
         mounted('network')._startScan();
         await settle();
         const nmap = fake.spawned.find(s => s.argv[0] === 'nmap');

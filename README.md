@@ -32,6 +32,7 @@ Stream Deck features: see [Inside ERPLibre](#inside-erplibre).
 | erplibre    | `network-server-symbolic`     | Local + remote ERPLibre instances; KeepassXC-driven Selenium / xdotool login |
 | network     | `network-wired-symbolic`      | SSH host discovery (`nmap -p22` or `nc` fallback) + `~/.ssh/config` hosts    |
 | device      | `input-tablet-symbolic`       | List of Elgato Stream Deck USB devices, launch / restart controller daemon  |
+| workspaces  | none (text)                   | Name of the active workspace, coloured; the workspaces as tiles laid out as Mutter lays them out (row, column or grid), click to switch; rename one or all (GNOME's own names), colour (automatic in workspace order, the theme's, the palette or a custom colour from a colour chooser), link to prefs |
 | terminals   | `utilities-terminal-symbolic` | Terminal windows by screen (connector, monitor, GPU driving it), shells with folder, command and memory; new terminal, focus, close after confirmation; save and restore named layouts of the terminal windows |
 
 Each indicator can be toggled in the preferences window. Without ERPLibre
@@ -48,7 +49,8 @@ It needs GNOME Shell 45 to 51 (the `shell-version` list of
 `libglib2.0-bin` on Debian and Ubuntu) and, for the translations, `msgfmt`
 (package `gettext`). The indicators call a terminal (`ptyxis`,
 `gnome-terminal`, `xterm` or `kgx`, chosen by `terminal-app`), `nmap` or `nc`,
-`mpv`, `keepassxc-cli` and `xdotool` when they are present. Clone the
+`mpv`, `keepassxc-cli` and `xdotool` when they are present; the custom
+colour of a workspace needs `gjs` and GTK 4 (`gir1.2-gtk-4.0`). Clone the
 repository anywhere, compile the schema and the translations, and link
 the clone into the user's extensions directory under its UUID:
 
@@ -130,10 +132,11 @@ Pages: Buttons, Pencil, Media, ERPLibre, Network, Odoo inventory, Theming, Advan
 
 Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 
-- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary`, `enable-terminals` (booleans; `enable-summary` defaults to `false`)
+- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary`, `enable-workspaces`, `enable-terminals` (booleans; `enable-summary` defaults to `false`)
 - `enable-film` (`b`), `films` (`s`) — deprecated, read once by the v1→v2 migration into `enable-media` and `media`
 - `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; `terminals-sort` (`s`: `monitor`, `memory`) — order of the shells in the terminals menu; both stay out of the git sync
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — the saved layouts of terminal windows; `terminal-layout-autorestore` (`s`) — the name of the layout restored at login, empty = none; both stay out of the git sync
+- `workspace-colors` (`as`, by workspace index) — the colour of each workspace in the workspaces indicator: `#rrggbb`, `none` for the theme's colour, empty (or missing, or invalid) for the automatic colour, the palette taken in workspace order (workspace 1 gets the first colour); stays out of the git sync. The names are not a key of this extension: they are GNOME's `workspace-names` of `org.gnome.desktop.wm.preferences`, shared with the overview and the Workspace Indicator extension
 - `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all four stay out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
@@ -300,7 +303,7 @@ restores in its place.
 Buttons → Workspace layout lays the workspaces out left to right
 (GNOME's own layout, which the extension then leaves untouched), top to
 bottom, or in a grid. The layout is Mutter's: the switch shortcuts move
-through it.
+through it, and the workspaces indicator draws its menu from it.
 
 A grid fixes either its number of rows (**Fix: Number of rows**, the
 default) or its number of columns, 2 to 8; the other side follows the

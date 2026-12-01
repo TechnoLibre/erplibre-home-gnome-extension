@@ -1375,6 +1375,71 @@ msgstr "Dans ce délai, le menu montre les derniers résultats ; Relancer le sca
 
 msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
 msgstr "Ajouter des dossiers… en ajoute plusieurs d'un coup, nommés d'après leur dossier ; Ajouter un chemin… du menu Crayon en ajoute un avec le libellé de votre choix."
+msgid "Workspaces"
+msgstr "Espaces de travail"
+
+msgid "Rename current workspace…"
+msgstr "Renommer l'espace de travail actuel…"
+
+msgid "Rename workspaces…"
+msgstr "Renommer les espaces de travail…"
+
+msgid "Rename workspaces"
+msgstr "Renommer les espaces de travail"
+
+msgid "Workspace colour"
+msgstr "Couleur de l'espace de travail"
+
+msgid "Workspace name (empty = default name)"
+msgstr "Nom de l'espace de travail (vide = nom par défaut)"
+
+msgid "Names and colours of the workspaces, shown by the workspaces indicator. The names are GNOME's own, shared with the overview and the Workspace Indicator extension; an empty name shows the default one. A workspace without a colour of its own takes the next colour of the palette, in workspace order. The list follows the fixed number of workspaces, or the ones already named or coloured: with dynamic workspaces, the indicator's Rename workspaces… dialog reaches every open one."
+msgstr "Noms et couleurs des espaces de travail, affichés par l'indicateur des espaces de travail. Les noms sont ceux de GNOME, partagés avec la vue d'ensemble et l'extension Workspace Indicator ; un nom vide affiche le nom par défaut. Un espace de travail sans couleur propre prend la couleur suivante de la palette, dans l'ordre des espaces de travail. La liste suit le nombre fixe d'espaces de travail, ou ceux déjà nommés ou colorés : avec les espaces de travail dynamiques, la boîte Renommer les espaces de travail… de l'indicateur les atteint tous."
+
+msgid "GNOME workspace settings are not installed"
+msgstr "Les réglages des espaces de travail de GNOME ne sont pas installés"
+
+msgid "Colour of {name}"
+msgstr "Couleur de {name}"
+
+msgid "Automatic (in order)"
+msgstr "Automatique (dans l'ordre)"
+
+msgid "The colour chooser needs gjs, which is not installed."
+msgstr "Le sélecteur de couleur a besoin de gjs, qui n'est pas installé."
+
+msgid "Automatic: {color}"
+msgstr "Automatique : {color}"
+
+msgid "Custom: {color}"
+msgstr "Personnalisée : {color}"
+
+msgid "Theme colour"
+msgstr "Couleur du thème"
+
+msgid "Blue"
+msgstr "Bleu"
+
+msgid "Green"
+msgstr "Vert"
+
+msgid "Yellow"
+msgstr "Jaune"
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "Red"
+msgstr "Rouge"
+
+msgid "Purple"
+msgstr "Violet"
+
+msgid "Brown"
+msgstr "Brun"
+
+msgid "White"
+msgstr "Blanc"
 
 msgid "Terminals"
 msgstr "Terminaux"

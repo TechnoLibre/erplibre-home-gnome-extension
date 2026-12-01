@@ -1371,6 +1371,71 @@ msgstr "Within this time the menu shows the last results; Refresh scan scans at 
 
 msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
 msgstr "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
+msgid "Workspaces"
+msgstr "Workspaces"
+
+msgid "Rename current workspace…"
+msgstr "Rename current workspace…"
+
+msgid "Rename workspaces…"
+msgstr "Rename workspaces…"
+
+msgid "Rename workspaces"
+msgstr "Rename workspaces"
+
+msgid "Workspace colour"
+msgstr "Workspace colour"
+
+msgid "Workspace name (empty = default name)"
+msgstr "Workspace name (empty = default name)"
+
+msgid "Names and colours of the workspaces, shown by the workspaces indicator. The names are GNOME's own, shared with the overview and the Workspace Indicator extension; an empty name shows the default one. A workspace without a colour of its own takes the next colour of the palette, in workspace order. The list follows the fixed number of workspaces, or the ones already named or coloured: with dynamic workspaces, the indicator's Rename workspaces… dialog reaches every open one."
+msgstr "Names and colours of the workspaces, shown by the workspaces indicator. The names are GNOME's own, shared with the overview and the Workspace Indicator extension; an empty name shows the default one. A workspace without a colour of its own takes the next colour of the palette, in workspace order. The list follows the fixed number of workspaces, or the ones already named or coloured: with dynamic workspaces, the indicator's Rename workspaces… dialog reaches every open one."
+
+msgid "GNOME workspace settings are not installed"
+msgstr "GNOME workspace settings are not installed"
+
+msgid "Colour of {name}"
+msgstr "Colour of {name}"
+
+msgid "Automatic (in order)"
+msgstr "Automatic (in order)"
+
+msgid "The colour chooser needs gjs, which is not installed."
+msgstr "The colour chooser needs gjs, which is not installed."
+
+msgid "Automatic: {color}"
+msgstr "Automatic: {color}"
+
+msgid "Custom: {color}"
+msgstr "Custom: {color}"
+
+msgid "Theme colour"
+msgstr "Theme colour"
+
+msgid "Blue"
+msgstr "Blue"
+
+msgid "Green"
+msgstr "Green"
+
+msgid "Yellow"
+msgstr "Yellow"
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "Red"
+msgstr "Red"
+
+msgid "Purple"
+msgstr "Purple"
+
+msgid "Brown"
+msgstr "Brown"
+
+msgid "White"
+msgstr "White"
 
 msgid "Terminals"
 msgstr "Terminals"

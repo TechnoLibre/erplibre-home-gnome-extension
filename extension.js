@@ -45,6 +45,8 @@ import {indicatorDescriptor as deviceDescriptor}
     from './indicators/device.js';
 import {indicatorDescriptor as summaryDescriptor}
     from './indicators/summary.js';
+import {indicatorDescriptor as workspacesDescriptor}
+    from './indicators/workspaces.js';
 import {indicatorDescriptor as terminalsDescriptor}
     from './indicators/terminals.js';
 import {describeWindow} from './lib/terminal-app.js';
@@ -260,6 +262,7 @@ export default class ERPLibreHomeExtension extends Extension {
         this.#registry.register(networkDescriptor);
         this.#registry.register(deviceDescriptor);
         this.#registry.register(summaryDescriptor);
+        this.#registry.register(workspacesDescriptor);
         this.#registry.register(terminalsDescriptor);
         // Future indicators register themselves here via subsequent plans.
 
@@ -292,7 +295,8 @@ export default class ERPLibreHomeExtension extends Extension {
     /**
      * Starts the workspace layout controller: Mutter's layout from
      * `workspace-layout`, and in a grid the switch animation and the
-     * grid's dynamic workspace policy.
+     * grid's dynamic workspace policy. The workspaces indicator follows
+     * the layout Mutter reports.
      */
     _startLayout() {
         try {

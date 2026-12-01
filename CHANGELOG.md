@@ -30,6 +30,33 @@ migrations that are not auto-applied.
   entry labelled by its folder name, as the panel's Add path makes one.
   The group's description says what Add folders… and the Pencil menu's
   Add path… each add.
+- Workspaces indicator (`workspaces`, on by default, first in the default
+  `button-order`): the name of the active workspace in bold in the top
+  bar, in that workspace's colour, following switches, added and removed
+  workspaces live. The names are GNOME's own `workspace-names` key
+  (`org.gnome.desktop.wm.preferences`), shared with the overview and the
+  Workspace Indicator extension: index = workspace index, unnamed =
+  "Workspace N", trailing empty entries dropped on write. The colours are
+  `workspace-colors` (`as` by workspace index: `#rrggbb`, `none` = the
+  theme's colour, empty or invalid = automatic, the eight colours of the
+  palette taken in workspace order), out of the git sync. Its menu draws every
+  workspace as a tile laid out as Mutter lays them out (GNOME's
+  open-ended row, wrapped every 6; a column, wrapped every 10; or the
+  grid, row by row or column by column as Mutter fills it, cut into
+  bands of 8 columns stacked top to bottom when it is wider), framed in its
+  colour, the active one filled, and switches on a click (the trailing
+  empty one of dynamic workspaces is dimmed); renames
+  the active workspace or all of them in one dialog, without switching;
+  and colours the active one: automatic (in order), the theme's colour,
+  one of eight colours, or Custom…, a GTK 4 colour chooser
+  (`tools/pick-color.js`, run by `gjs -m` as an asynchronous subprocess,
+  one at a time, raised and focused once shown, also under Wayland where
+  its app id arrives after its creation, killed when the indicator goes)
+  whose answer colours the workspace active at the click, even after an
+  earlier dynamic workspace is removed, and nothing once that one is gone.
+  The Buttons page of the preferences has, per workspace, a name entry, a
+  colour picker, a theme colour toggle and a reset to automatic. A
+  stored `button-order` gets the indicator appended at its end.
 - Workspace layout (`workspace-layout`: `horizontal`, `vertical` or
   `grid`; `workspace-grid-fixed`: `rows`, the default, or `columns`;
   `workspace-grid-rows` and `workspace-grid-columns`, 2 to 8, default 2;
@@ -41,7 +68,8 @@ migrations that are not auto-applied.
   stay a row in every layout. `grid` sets the fixed side and the other
   side the workspace count needs, written again when the count changes:
   fixed rows are filled column by column (`vertical_layout` true, 2 rows:
-  1 3 5 over 2 4 6), fixed columns row by row. Mutter moves through the grid with Ctrl+Alt+arrows, and the
+  1 3 5 over 2 4 6), fixed columns row by row; the workspaces indicator
+  draws its tiles in the same order. Mutter moves through the grid with Ctrl+Alt+arrows, and the
   switch animation, which GNOME Shell slides sideways for anything but a
   single column, slides along the real direction, diagonals included;
   the overview and the swipe gestures stay a single row. When GNOME

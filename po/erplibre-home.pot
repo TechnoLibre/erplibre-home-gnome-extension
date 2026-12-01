@@ -1329,6 +1329,72 @@ msgstr ""
 msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
 msgstr ""
 
+msgid "Workspaces"
+msgstr ""
+
+msgid "Rename current workspace…"
+msgstr ""
+
+msgid "Rename workspaces…"
+msgstr ""
+
+msgid "Rename workspaces"
+msgstr ""
+
+msgid "Workspace colour"
+msgstr ""
+
+msgid "Workspace name (empty = default name)"
+msgstr ""
+
+msgid "Names and colours of the workspaces, shown by the workspaces indicator. The names are GNOME's own, shared with the overview and the Workspace Indicator extension; an empty name shows the default one. A workspace without a colour of its own takes the next colour of the palette, in workspace order. The list follows the fixed number of workspaces, or the ones already named or coloured: with dynamic workspaces, the indicator's Rename workspaces… dialog reaches every open one."
+msgstr ""
+
+msgid "GNOME workspace settings are not installed"
+msgstr ""
+
+msgid "Colour of {name}"
+msgstr ""
+
+msgid "Automatic (in order)"
+msgstr ""
+
+msgid "The colour chooser needs gjs, which is not installed."
+msgstr ""
+
+msgid "Automatic: {color}"
+msgstr ""
+
+msgid "Custom: {color}"
+msgstr ""
+
+msgid "Theme colour"
+msgstr ""
+
+msgid "Blue"
+msgstr ""
+
+msgid "Green"
+msgstr ""
+
+msgid "Yellow"
+msgstr ""
+
+msgid "Orange"
+msgstr ""
+
+msgid "Red"
+msgstr ""
+
+msgid "Purple"
+msgstr ""
+
+msgid "Brown"
+msgstr ""
+
+msgid "White"
+msgstr ""
+
 msgid "Terminals"
 msgstr ""
 

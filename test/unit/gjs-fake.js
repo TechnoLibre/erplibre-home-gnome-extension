@@ -928,7 +928,7 @@ class MenuItem {
     }
     add_child() {}
     insert_child_at_index() {}
-    setOrnament() {}
+    setOrnament(ornament) { this.ornament = ornament; }
     setSensitive() {}
     destroy() {}
 }

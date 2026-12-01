@@ -40,6 +40,10 @@ check it.
    - `po/compile_locales.py`, which needs `polib`; the others need only
      the standard library.
 
+   `tools/pick-color.js` is the extension's own: the workspaces
+   indicator runs it under `gjs -m`, and ERPLibre neither runs nor
+   installs it apart from the checkout.
+
    `tools/gsettings_strv.py` is imported, not run: it exports
    `parse_strv` and `format_strv`, which read and write a GSettings string
    array in both forms `@as []` and `['a', 'b']`.

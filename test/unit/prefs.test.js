@@ -39,7 +39,7 @@ function find(root, kind, text) {
 }
 
 const IDS = ['controller', 'pencil', 'media', 'erplibre', 'network',
-    'device', 'terminals', 'summary'];
+    'device', 'terminals', 'workspaces', 'summary'];
 
 test('the Buttons page has one SwitchRow per indicator, bound', () => {
     const {Buttons} = fill();

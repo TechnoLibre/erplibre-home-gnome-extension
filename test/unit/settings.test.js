@@ -85,14 +85,14 @@ test('parseObject reads a JSON object and nothing else', () => {
 
 test('the default top-bar order', () => {
     assert.deepEqual(schemaDefaults().get('button-order').value,
-        ['summary', 'device', 'network', 'erplibre', 'media', 'pencil',
-            'terminals', 'controller']);
+        ['workspaces', 'summary', 'device', 'network', 'erplibre', 'media',
+            'pencil', 'terminals', 'controller']);
 });
 
 test('the indicators are enabled by default, summary aside', () => {
     const keys = schemaDefaults();
     for (const id of ['controller', 'pencil', 'media', 'erplibre',
-        'network', 'device', 'terminals']) {
+        'network', 'device', 'workspaces', 'terminals']) {
         assert.equal(keys.get(`enable-${id}`).type, 'b', id);
         assert.equal(keys.get(`enable-${id}`).value, true, id);
     }
@@ -248,7 +248,7 @@ const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
     'inventory-apply-request', 'terminal-app', 'panel-icon-spacing',
     'terminals-sort', 'terminal-layouts', 'terminal-layout-autorestore',
     'workspace-layout', 'workspace-grid-fixed', 'workspace-grid-rows',
-    'workspace-grid-columns'];
+    'workspace-grid-columns', 'workspace-colors'];
 
 test('SCHEMA_KEYS is every gschema key but the local ones', () => {
     const expected = [...schemaDefaults().keys()]
