@@ -272,6 +272,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; stays out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
+- `panel-icon-spacing` (`i`, 0 to 12, default `4`) — padding in pixels on each side of this extension's top-bar buttons (the theme uses 12); lower brings the icons closer; set from Buttons → Top bar → Icon spacing, applied live; stays out of the git sync
 - `paths`, `media`, `instances` (`s`, JSON arrays)
 - `recent-paths` (`s`, JSON array) — the paths the pencil launched last, at most 10
 - `media-active-tab` (`s`: `all`, `video`, `audio`), `media-sort-mode` (`s`: `last_played`, `alpha`, `play_count`, `rating`, `added`), `media-group-by` (`s`: `none`, `artist`, `album`, `genre`, `year`) — the media menu and library views
@@ -362,8 +363,16 @@ replaced there: the layout of another model, edited by hand, stays.
 
 ## Icon badges
 
-Each visible indicator decorates its top-bar icon with a small circular
-count badge:
+Each visible indicator decorates its top-bar icon with small coloured
+count badges, at most two, placed right of the icon: stacked with
+`badge-orientation` `vertical` (the default), in a smaller font so that
+two of them fit the top bar's height, side by side with
+`horizontal`. While a count shows, the icon and its counts sit in one
+rounded pill tinted with the most urgent count's colour, so a count
+always reads as belonging to the icon on its left; an icon without a
+count stays plain.
+
+Per indicator:
 
 - **controller** — number of Stream Deck devices currently detected
 - **pencil** — first badge: configured paths; second badge (only when
@@ -442,6 +451,7 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `terminal-app` (`s` : `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — le terminal que lance chaque action « ouvrir dans un terminal » ; `auto` prend le premier de ptyxis, gnome-terminal, xterm, kgx, et un terminal nommé absent revient à `auto` ; reste hors de la synchronisation git
 - `button-order` (`as`) — ordre gauche → droite
 - `panel-box` (`s`, défaut `left`) — `left` (côté droit de la zone gauche, juste avant l'horloge centrale), `center` ou `right`
+- `panel-icon-spacing` (`i`, 0 à 12, défaut `4`) — marge en pixels de chaque côté des boutons de cette extension dans la barre du haut (le thème en met 12) ; plus bas rapproche les icônes ; réglée dans Buttons → Barre du haut → Espacement des icônes, appliquée à chaud ; reste hors de la synchronisation git
 - `paths`, `media`, `instances` (`s`, JSON)
 - `recent-paths` (`s`, JSON) — les derniers chemins lancés par le crayon, 10 au plus
 - `media-active-tab` (`s` : `all`, `video`, `audio`), `media-sort-mode` (`s` : `last_played`, `alpha`, `play_count`, `rating`, `added`), `media-group-by` (`s` : `none`, `artist`, `album`, `genre`, `year`) — les vues du menu et de la bibliothèque média
@@ -537,8 +547,14 @@ la disposition d'un autre modèle, éditée à la main, reste.
 
 ## Pastilles de comptage
 
-Chaque indicateur visible affiche une petite pastille circulaire sur
-l'icône de la barre du haut :
+Chaque indicateur visible accompagne son icône de la barre du haut de
+petites pastilles de comptage colorées, deux au plus, à droite de
+l'icône : empilées avec `badge-orientation` `vertical` (le défaut),
+dans une police plus petite pour que deux tiennent dans la hauteur de la
+barre, côte à côte avec `horizontal`. Tant qu'un compte s'affiche, l'icône et ses
+comptes tiennent dans une même pilule arrondie, teintée de la couleur du
+compte le plus urgent : un compte se lit toujours comme celui de l'icône
+à sa gauche. Une icône sans compte reste nue :
 
 - **controller** — nombre de Stream Decks détectés
 - **pencil** — première pastille : chemins configurés ; deuxième

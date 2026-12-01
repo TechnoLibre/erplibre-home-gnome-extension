@@ -227,6 +227,43 @@ test('a failed pull leaves enable whole', async () => {
     assert.ok(fake.spawned.some(s => s.argv[0] === 'git'));
 });
 
+test('each mounted button carries the panel-icon-spacing padding',
+    async () => {
+        await enabled({'panel-icon-spacing': 2});
+        assert.ok(fake.panel.length > 0);
+        for (const {indicator} of fake.panel) {
+            assert.equal(indicator.get_style(),
+                '-natural-hpadding: 2px; -minimum-hpadding: 2px;');
+        }
+    });
+
+test('a panel-icon-spacing change restyles the buttons in place',
+    async () => {
+        await enabled();
+        const before = fake.panel.map(p => p.indicator);
+        for (const ind of before) {
+            assert.equal(ind.get_style(),
+                '-natural-hpadding: 4px; -minimum-hpadding: 4px;');
+        }
+        fake.settings.set_int('panel-icon-spacing', 9);
+        // No remount: the same buttons, none destroyed, none added.
+        assert.deepEqual(fake.panel.map(p => p.indicator), before);
+        for (const ind of before) {
+            assert.ok(!ind.destroyed);
+            assert.equal(ind.get_style(),
+                '-natural-hpadding: 9px; -minimum-hpadding: 9px;');
+        }
+    });
+
+test('a button mounted after a spacing change gets the new spacing',
+    async () => {
+        await enabled({'enable-summary': false});
+        fake.settings.set_int('panel-icon-spacing', 0);
+        fake.settings.set_boolean('enable-summary', true);
+        assert.equal(mounted('summary').get_style(),
+            '-natural-hpadding: 0px; -minimum-hpadding: 0px;');
+    });
+
 test('enable pulls nothing when the sync is off', async () => {
     await enabled({'git-sync-path': join(fake.root, 'sync')});
     assert.deepEqual(fake.spawned.filter(s => s.argv[0] === 'git'), []);

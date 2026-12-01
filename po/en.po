@@ -373,6 +373,15 @@ msgstr "Toggle each panel button on or off."
 msgid "Show the {label} indicator in the top bar"
 msgstr "Show the {label} indicator in the top bar"
 
+msgid "Top bar"
+msgstr "Top bar"
+
+msgid "Icon spacing"
+msgstr "Icon spacing"
+
+msgid "Pixels on each side of each button. Lower brings the icons closer; the theme uses 12."
+msgstr "Pixels on each side of each button. Lower brings the icons closer; the theme uses 12."
+
 msgid "Controller"
 msgstr "Controller"
 
@@ -683,11 +692,13 @@ msgid "Stack direction"
 msgstr "Stack direction"
 
 msgid ""
-"Vertical: stack beside icon, up to 3, centered when alone.\n"
-"Horizontal: single row beside icon."
+"Up to 2 counts, in one rounded group with the icon.\n"
+"Vertical: stacked right of the icon.\n"
+"Horizontal: in a row right of the icon."
 msgstr ""
-"Vertical: stack beside icon, up to 3, centered when alone.\n"
-"Horizontal: single row beside icon."
+"Up to 2 counts, in one rounded group with the icon.\n"
+"Vertical: stacked right of the icon.\n"
+"Horizontal: in a row right of the icon."
 
 msgid "Vertical"
 msgstr "Vertical"

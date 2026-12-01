@@ -125,6 +125,21 @@ test('the catalogue, indicator, sync and migration defaults', () => {
         assert.deepEqual(keys.get(name), {type, value}, name);
 });
 
+test('panel-icon-spacing: 4 px by default, 0 to 12, kept per machine',
+    () => {
+        assert.deepEqual(schemaDefaults().get('panel-icon-spacing'),
+            {type: 'i', value: 4});
+        const xml = readFileSync(new URL(
+            '../../schemas/org.gnome.shell.extensions.erplibre-home'
+            + '.gschema.xml', import.meta.url), 'utf8');
+        const key = /<key name="panel-icon-spacing"[\s\S]*?<\/key>/
+            .exec(xml)[0];
+        assert.match(key, /<range min="0" max="12"\/>/);
+        // The room left in the top bar differs from one screen to the
+        // next.
+        assert.ok(!SCHEMA_KEYS.includes('panel-icon-spacing'));
+    });
+
 test('the terminal keys: defaults, kept out of the git sync', () => {
     const keys = schemaDefaults();
     assert.deepEqual(keys.get('terminal-app'), {type: 's', value: 'auto'});
@@ -209,9 +224,10 @@ test('the legacy migration never lowers schema-version', async () => {
 });
 
 // Kept on this machine: the inventory enrolment is per workstation, and
-// the terminal installed differs from one machine to the next.
+// the terminal installed and the room left in the top bar differ from one
+// machine to the next.
 const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
-    'inventory-apply-request', 'terminal-app'];
+    'inventory-apply-request', 'terminal-app', 'panel-icon-spacing'];
 
 test('SCHEMA_KEYS is every gschema key but the local ones', () => {
     const expected = [...schemaDefaults().keys()]

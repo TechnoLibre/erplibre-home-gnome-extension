@@ -373,6 +373,15 @@ msgstr "Activer ou désactiver chaque bouton de la barre."
 msgid "Show the {label} indicator in the top bar"
 msgstr "Afficher l'indicateur {label} dans la barre du haut"
 
+msgid "Top bar"
+msgstr "Barre du haut"
+
+msgid "Icon spacing"
+msgstr "Espacement des icônes"
+
+msgid "Pixels on each side of each button. Lower brings the icons closer; the theme uses 12."
+msgstr "Pixels de chaque côté de chaque bouton. Plus bas rapproche les icônes ; le thème utilise 12."
+
 msgid "Controller"
 msgstr "Contrôleur"
 
@@ -686,11 +695,13 @@ msgid "Stack direction"
 msgstr "Sens de l'empilement"
 
 msgid ""
-"Vertical: stack beside icon, up to 3, centered when alone.\n"
-"Horizontal: single row beside icon."
+"Up to 2 counts, in one rounded group with the icon.\n"
+"Vertical: stacked right of the icon.\n"
+"Horizontal: in a row right of the icon."
 msgstr ""
-"Vertical : empilé à côté de l'icône, jusqu'à 3, centré quand seul.\n"
-"Horizontal : ligne unique à côté de l'icône."
+"Jusqu'à 2 comptes, regroupés avec l'icône dans une pastille arrondie.\n"
+"Vertical : empilés à droite de l'icône.\n"
+"Horizontal : en ligne à droite de l'icône."
 
 msgid "Vertical"
 msgstr "Vertical"

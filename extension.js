@@ -27,6 +27,7 @@ import {ClaudeStateWatcher} from './lib/claude-state.js';
 import {InventoryService} from './lib/inventory-service.js';
 import {listMpvEntriesSync, sendMpvCommand} from './lib/mpv-state.js';
 import {runSchemaMigrations} from './lib/migrations.js';
+import {PANEL_SPACING_KEY, applyPanelSpacing} from './lib/panel-style.js';
 import {windowMaximizeFlags, unmaximizeWindow, maximizeWindow, defaultSeat}
     from './lib/shell-compat.js';
 import {indicatorDescriptor as controllerDescriptor}
@@ -271,6 +272,13 @@ export default class ERPLibreHomeExtension extends Extension {
             () => this._reorderIndicators());
         this.#signalIds.push(boxSig);
 
+        // Restyles the mounted buttons in place: a remount would rebuild
+        // every indicator and close any menu left open.
+        const spacingSig = this.#settings.connect(
+            `changed::${PANEL_SPACING_KEY}`,
+            () => this._applySpacingToAll());
+        this.#signalIds.push(spacingSig);
+
         console.log('[ERPLibreHome] enabled');
     }
 
@@ -440,10 +448,21 @@ export default class ERPLibreHomeExtension extends Extension {
             // before the centre clock; in right it lands at the system-tray
             // edge.
             Main.panel.addToStatusArea(role, ind, -1, box);
+            applyPanelSpacing(ind, this.#settings);
             this.#indicators.set(id, ind);
         } catch (e) {
             console.log(`[ERPLibreHome] mount ${id} failed: ${e.message}`);
         }
+    }
+
+    /**
+     * Write `panel-icon-spacing` on every button this extension mounted.
+     * Only the buttons held in #indicators are touched; the other panel
+     * buttons keep the theme's padding.
+     */
+    _applySpacingToAll() {
+        for (const ind of this.#indicators.values())
+            applyPanelSpacing(ind, this.#settings);
     }
 
     _unmount(id) {

@@ -130,6 +130,27 @@ migrations that are not auto-applied.
   server…" holds the Stream Deck venv and the games' gallery server. It
   shows again as soon as the gallery answers, whichever folder started
   it.
+- The extension's top-bar icons sit closer together. `panel-icon-spacing`
+  (`i`, 0 to 12, default 4; the theme uses 12) sets the padding on each
+  side of this extension's buttons only, as an inline
+  `-natural-hpadding`/`-minimum-hpadding` style; a change restyles the
+  mounted buttons without remounting them. Buttons page → **Top bar** →
+  **Icon spacing**; the key stays out of the git sync. The badged icon
+  drops the theme's icon padding and margin (they were applied twice,
+  on the row and on the icon), hides its empty badge stack, and the
+  badge pill goes from 5 to 3 px of side padding. The summary label
+  loses its own 4 px padding.
+- Badged icons: while a count shows, the icon and its counts sit in one
+  rounded pill (999px radius, 1px 3px 1px 4px padding) tinted with the
+  most urgent count's colour at 0.3 alpha, so a count no longer reads as
+  belonging to the neighbouring icon now that the icons sit closer. The
+  count chips keep their solid colours; an icon without a count stays
+  plain. Both `badge-orientation` values keep the counts right of the
+  icon, inside the pill. Two counts stacked one above the other use an
+  8px font and the pill no vertical padding, so that the stack fits the
+  panel button's height instead of overflowing the pill's rounded ends;
+  a single count keeps the 11px font. The preferences' stack direction subtitle says
+  so, and states the real cap of two counts instead of three.
 - `CONTRACT.md` 1.5: the deck program is a repository of its own, which
   ERPLibre clones at `script/stream_deck/deck/`. The device indicator's
   controller, the inventory's `--catalog` and its list of deck plugins

@@ -33,7 +33,9 @@ class SummaryIndicator extends PanelMenu.Button {
 
         this._label = new St.Label({
             y_align: Clutter.ActorAlign.CENTER,
-            style: 'font-feature-settings: "tnum"; padding: 0 4px;',
+            // No padding of its own: panel-icon-spacing, on the button,
+            // sets the gap to the neighbouring buttons.
+            style: 'font-feature-settings: "tnum";',
         });
         this.add_child(this._label);
 

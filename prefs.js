@@ -62,6 +62,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             togglesGroup.add(row);
         }
         buttonsPage.add(togglesGroup);
+        buttonsPage.add(this._buildSpacingGroup(settings));
         buttonsPage.add(this._buildTerminalGroup(settings));
 
         const orderGroup = new Adw.PreferencesGroup({
@@ -86,6 +87,26 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         window.add(this._buildLogPage(settings));
         window.add(this._buildHelpPage());
         window.add(this._buildAboutPage());
+    }
+
+    /**
+     * « Top bar » group: the side padding of this extension's buttons
+     * (`panel-icon-spacing`). The adjustment mirrors the schema range;
+     * the Shell restyles the mounted buttons on each change.
+     */
+    _buildSpacingGroup(settings) {
+        const group = new Adw.PreferencesGroup({title: _('Top bar')});
+        const row = new Adw.SpinRow({
+            title: _('Icon spacing'),
+            subtitle: _('Pixels on each side of each button. '
+                + 'Lower brings the icons closer; the theme uses 12.'),
+            adjustment: new Gtk.Adjustment({lower: 0, upper: 12,
+                step_increment: 1, page_increment: 2}),
+        });
+        settings.bind('panel-icon-spacing', row, 'value',
+            Gio.SettingsBindFlags.DEFAULT);
+        group.add(row);
+        return group;
     }
 
     _buildAboutPage() {
@@ -588,8 +609,9 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
 
         const orientRow = new Adw.ComboRow({
             title: _('Stack direction'),
-            subtitle: _('Vertical: stack beside icon, up to 3, centered '
-                + 'when alone.\nHorizontal: single row beside icon.'),
+            subtitle: _('Up to 2 counts, in one rounded group with the '
+                + 'icon.\nVertical: stacked right of the icon.\n'
+                + 'Horizontal: in a row right of the icon.'),
         });
         const orientModel = new Gtk.StringList();
         orientModel.append(_('Vertical'));

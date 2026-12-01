@@ -134,6 +134,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; stays out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
+- `panel-icon-spacing` (`i`, 0 to 12, default `4`) — padding in pixels on each side of this extension's top-bar buttons (the theme uses 12); lower brings the icons closer; set from Buttons → Top bar → Icon spacing, applied live; stays out of the git sync
 - `paths`, `media`, `instances` (`s`, JSON arrays)
 - `recent-paths` (`s`, JSON array) — the paths the pencil launched last, at most 10
 - `media-active-tab` (`s`: `all`, `video`, `audio`), `media-sort-mode` (`s`: `last_played`, `alpha`, `play_count`, `rating`, `added`), `media-group-by` (`s`: `none`, `artist`, `album`, `genre`, `year`) — the media menu and library views
@@ -224,8 +225,16 @@ replaced there: the layout of another model, edited by hand, stays.
 
 ## Icon badges
 
-Each visible indicator decorates its top-bar icon with a small circular
-count badge:
+Each visible indicator decorates its top-bar icon with small coloured
+count badges, at most two, placed right of the icon: stacked with
+`badge-orientation` `vertical` (the default), in a smaller font so that
+two of them fit the top bar's height, side by side with
+`horizontal`. While a count shows, the icon and its counts sit in one
+rounded pill tinted with the most urgent count's colour, so a count
+always reads as belonging to the icon on its left; an icon without a
+count stays plain.
+
+Per indicator:
 
 - **controller** — number of Stream Deck devices currently detected
 - **pencil** — first badge: configured paths; second badge (only when

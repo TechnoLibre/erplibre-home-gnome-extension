@@ -872,6 +872,8 @@ class Button {
     }
     add_child() {}
     remove_child() {}
+    get_style() { return this._style ?? null; }
+    set_style(style) { this._style = style; }
     connect() { return 1; }
     disconnect() {}
     destroy() { this.destroyed = true; }

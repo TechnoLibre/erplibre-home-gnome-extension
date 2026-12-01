@@ -22,6 +22,11 @@
       <default>"left"</default>
       <summary>Top-bar box to mount indicators in: left, center, or right (indicators are appended, so left = right edge of the left box, just before the centre clock)</summary>
     </key>
+    <key name="panel-icon-spacing" type="i">
+      <range min="0" max="12"/>
+      <default>4</default>
+      <summary>Horizontal padding, in pixels on each side, of this extension's top-bar buttons (the theme uses 12)</summary>
+    </key>
 
     <!-- Terminals: per machine, never part of the git sync -->
     <key name="terminal-app" type="s">
