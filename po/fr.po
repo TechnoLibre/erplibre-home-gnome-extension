@@ -1501,3 +1501,105 @@ msgstr "Automatique (ptyxis, gnome-terminal, xterm, puis kgx)"
 
 msgid "Terminal application"
 msgstr "Application de terminal"
+
+msgid "Save layout…"
+msgstr "Enregistrer la disposition…"
+
+msgid "Layouts"
+msgstr "Dispositions"
+
+msgid "The layouts were saved by a newer version of the extension; they are left unchanged."
+msgstr "Les dispositions ont été enregistrées par une version plus récente de l'extension ; elles restent inchangées."
+
+msgid "Saved by a newer version of the extension"
+msgstr "Enregistrées par une version plus récente de l'extension"
+
+msgid "No saved layout"
+msgstr "Aucune disposition enregistrée"
+
+msgid "Restore “{name}” ({n} window(s))"
+msgstr "Restaurer « {name} » ({n} fenêtre(s))"
+
+msgid "at login"
+msgstr "à l'ouverture de session"
+
+msgid "Delete “{name}”…"
+msgstr "Supprimer « {name} »…"
+
+msgid "Save the terminal layout"
+msgstr "Enregistrer la disposition des terminaux"
+
+msgid "layout name"
+msgstr "nom de la disposition"
+
+msgid "A layout needs a name; nothing was saved."
+msgstr "Une disposition doit avoir un nom ; rien n'a été enregistré."
+
+msgid "Replace this layout?"
+msgstr "Remplacer cette disposition ?"
+
+msgid "The layout “{name}” exists; the windows open now replace it."
+msgstr "La disposition « {name} » existe ; les fenêtres ouvertes maintenant la remplacent."
+
+msgid "Replace"
+msgstr "Remplacer"
+
+msgid "No terminal window to save."
+msgstr "Aucune fenêtre de terminal à enregistrer."
+
+msgid "{max} layouts are saved already; delete one first."
+msgstr "{max} dispositions sont déjà enregistrées ; supprimez-en une d'abord."
+
+msgid "Layout “{name}” saved: {n} window(s), {f} folder(s)."
+msgstr "Disposition « {name} » enregistrée : {n} fenêtre(s), {f} dossier(s)."
+
+msgid "Delete this layout?"
+msgstr "Supprimer cette disposition ?"
+
+msgid "The layout “{name}” is deleted; no window closes."
+msgstr "La disposition « {name} » est supprimée ; aucune fenêtre ne se ferme."
+
+msgid "A layout is already being restored."
+msgstr "Une disposition est déjà en cours de restauration."
+
+msgid "No layout named “{name}”."
+msgstr "Aucune disposition nommée « {name} »."
+
+msgid "1 screen"
+msgstr "1 écran"
+
+msgid "{n} screens"
+msgstr "{n} écrans"
+
+msgid "Layout “{name}” restored: {moved} window(s) moved, {opened} opened."
+msgstr "Disposition « {name} » restaurée : {moved} fenêtre(s) déplacée(s), {opened} ouverte(s)."
+
+msgid "{n} window(s) placed on the primary screen: their screen is absent."
+msgstr "{n} fenêtre(s) placée(s) sur l'écran principal : leur écran est absent."
+
+msgid "{n} window(s) not reopened: a restore opens {max} at most."
+msgstr "{n} fenêtre(s) non rouverte(s) : une restauration en ouvre {max} au plus."
+
+msgid "{n} new window(s) did not appear in time and were not placed."
+msgstr "{n} nouvelle(s) fenêtre(s) non apparue(s) à temps, donc non placée(s)."
+
+msgid "{n} window(s) could not be opened."
+msgstr "{n} fenêtre(s) impossible(s) à ouvrir."
+
+msgid "{n} folder(s) not reopened: this terminal opens no tabs."
+msgstr "{n} dossier(s) non rouvert(s) : ce terminal n'ouvre pas d'onglets."
+
+msgid "Restore at login"
+msgstr "Restaurer à l'ouverture de session"
+
+msgid "Terminal layout restored once when the session starts. Layouts are saved from the terminals menu."
+msgstr "Disposition des terminaux restaurée une fois au début de la session. Les dispositions s'enregistrent depuis le menu des terminaux."
+
+msgid "Off"
+msgstr "Désactivé"
+
+msgid "{n} window(s)"
+msgstr "{n} fenêtre(s)"
+
+msgid "Confirm deletion"
+msgstr "Confirmer la suppression"

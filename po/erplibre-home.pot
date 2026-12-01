@@ -1454,3 +1454,105 @@ msgstr ""
 
 msgid "Terminal application"
 msgstr ""
+
+msgid "Save layout…"
+msgstr ""
+
+msgid "Layouts"
+msgstr ""
+
+msgid "The layouts were saved by a newer version of the extension; they are left unchanged."
+msgstr ""
+
+msgid "Saved by a newer version of the extension"
+msgstr ""
+
+msgid "No saved layout"
+msgstr ""
+
+msgid "Restore “{name}” ({n} window(s))"
+msgstr ""
+
+msgid "at login"
+msgstr ""
+
+msgid "Delete “{name}”…"
+msgstr ""
+
+msgid "Save the terminal layout"
+msgstr ""
+
+msgid "layout name"
+msgstr ""
+
+msgid "A layout needs a name; nothing was saved."
+msgstr ""
+
+msgid "Replace this layout?"
+msgstr ""
+
+msgid "The layout “{name}” exists; the windows open now replace it."
+msgstr ""
+
+msgid "Replace"
+msgstr ""
+
+msgid "No terminal window to save."
+msgstr ""
+
+msgid "{max} layouts are saved already; delete one first."
+msgstr ""
+
+msgid "Layout “{name}” saved: {n} window(s), {f} folder(s)."
+msgstr ""
+
+msgid "Delete this layout?"
+msgstr ""
+
+msgid "The layout “{name}” is deleted; no window closes."
+msgstr ""
+
+msgid "A layout is already being restored."
+msgstr ""
+
+msgid "No layout named “{name}”."
+msgstr ""
+
+msgid "1 screen"
+msgstr ""
+
+msgid "{n} screens"
+msgstr ""
+
+msgid "Layout “{name}” restored: {moved} window(s) moved, {opened} opened."
+msgstr ""
+
+msgid "{n} window(s) placed on the primary screen: their screen is absent."
+msgstr ""
+
+msgid "{n} window(s) not reopened: a restore opens {max} at most."
+msgstr ""
+
+msgid "{n} new window(s) did not appear in time and were not placed."
+msgstr ""
+
+msgid "{n} window(s) could not be opened."
+msgstr ""
+
+msgid "{n} folder(s) not reopened: this terminal opens no tabs."
+msgstr ""
+
+msgid "Restore at login"
+msgstr ""
+
+msgid "Terminal layout restored once when the session starts. Layouts are saved from the terminals menu."
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "{n} window(s)"
+msgstr ""
+
+msgid "Confirm deletion"
+msgstr ""

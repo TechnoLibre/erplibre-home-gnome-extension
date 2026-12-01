@@ -21,6 +21,8 @@ import {isValidCidrV4} from './lib/network.js';
 import {InventoryPrefs, messageFor, statusText}
     from './lib/inventory-prefs.js';
 import {TERMINAL_APP_CHOICES} from './lib/terminal-app.js';
+import {deleteFromStore, parseLayouts} from './lib/terminal-layout.js';
+import {fill} from './lib/terminal-model.js';
 
 // Labels resolved at fillPreferencesWindow() time so _() is wired.
 const INDICATOR_IDS = [
@@ -551,7 +553,8 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
     /**
      * The `terminal-app` key as a combo row, one entry per value of
      * TERMINAL_APP_CHOICES. Every indicator that opens a terminal reads
-     * the key at the click, so a change applies at once.
+     * the key at the click, so a change applies at once. The saved
+     * layouts follow (_addLayoutRows).
      */
     _buildTerminalGroup(settings) {
         const group = new Adw.PreferencesGroup({
@@ -584,7 +587,118 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         const sig = settings.connect('changed::terminal-app', apply);
         group.connect('destroy', () => settings.disconnect(sig));
         group.add(row);
+        this._addLayoutRows(group, settings);
         return group;
+    }
+
+    /**
+     * The saved terminal layouts in `group`: a combo row choosing the one
+     * restored at login (`terminal-layout-autorestore`, Off = ''), then
+     * one row per layout of `terminal-layouts` with a Delete button that
+     * asks for a second click within 5 s. Both rebuild when either key
+     * changes; a store written by a newer version shows one row and no
+     * button. The combo shows Off for a name no layout has, without
+     * clearing the key.
+     */
+    _addLayoutRows(group, settings) {
+        const model = new Gtk.StringList();
+        const autoRow = new Adw.ComboRow({
+            title: _('Restore at login'),
+            subtitle: _('Terminal layout restored once when the session '
+                + 'starts. Layouts are saved from the terminals menu.'),
+            model,
+        });
+        group.add(autoRow);
+        let names = [];
+        let rows = [];
+        let syncing = false;
+        const timers = new Set();
+        const clearTimers = () => {
+            for (const id of timers) GLib.source_remove(id);
+            timers.clear();
+        };
+        const rebuild = () => {
+            const store = parseLayouts(
+                settings.get_string('terminal-layouts'));
+            names = store.layouts.map(l => l.name);
+            const auto = settings.get_string('terminal-layout-autorestore');
+            syncing = true;
+            try {
+                model.splice(0, model.get_n_items(), [_('Off'), ...names]);
+                autoRow.set_selected(Math.max(0, names.indexOf(auto) + 1));
+            } finally {
+                syncing = false;
+            }
+            clearTimers();
+            for (const r of rows) group.remove(r);
+            rows = store.newer
+                ? [new Adw.ActionRow({title: _('Saved by a newer version '
+                    + 'of the extension')})]
+                : store.layouts.map(l =>
+                    this._layoutRow(l, settings, timers));
+            for (const r of rows) group.add(r);
+        };
+        autoRow.connect('notify::selected', () => {
+            if (syncing) return;
+            const i = autoRow.get_selected();
+            const value = i > 0 ? names[i - 1] ?? '' : '';
+            if (settings.get_string('terminal-layout-autorestore') !== value)
+                settings.set_string('terminal-layout-autorestore', value);
+        });
+        const sigs = ['terminal-layouts', 'terminal-layout-autorestore']
+            .map(k => settings.connect(`changed::${k}`, rebuild));
+        group.connect('destroy', () => {
+            clearTimers();
+            for (const id of sigs) settings.disconnect(id);
+        });
+        rebuild();
+    }
+
+    /**
+     * The row of saved layout `layout`: its name, its window count and
+     * when it was saved, and a Delete button. Deleting also clears the
+     * restore at login when it names this layout. The button's 5 s timer
+     * goes into `timers`, which the caller clears on rebuild.
+     */
+    _layoutRow(layout, settings, timers) {
+        let when = '';
+        try {
+            when = GLib.DateTime.new_from_iso8601(layout.savedAt, null)
+                ?.to_local()?.format('%Y-%m-%d %H:%M') ?? '';
+        } catch (_e) {}
+        const count = fill(_('{n} window(s)'), {n: layout.windows.length});
+        const row = new Adw.ActionRow({title: layout.name,
+            subtitle: when ? `${count} · ${when}` : count});
+        const del = new Gtk.Button({label: _('Delete'),
+            valign: Gtk.Align.CENTER});
+        let confirmId = 0;
+        del.connect('clicked', () => {
+            if (!confirmId) {
+                del.set_label(_('Confirm deletion'));
+                confirmId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT,
+                    5, () => {
+                        timers.delete(confirmId);
+                        confirmId = 0;
+                        del.set_label(_('Delete'));
+                        return GLib.SOURCE_REMOVE;
+                    });
+                timers.add(confirmId);
+                return;
+            }
+            GLib.source_remove(confirmId);
+            timers.delete(confirmId);
+            confirmId = 0;
+            const res = deleteFromStore(
+                settings.get_string('terminal-layouts'), layout.name);
+            if (!res) return;
+            if (settings.get_string('terminal-layout-autorestore')
+                === layout.name)
+                settings.set_string('terminal-layout-autorestore', '');
+            if (res.removed)
+                settings.set_string('terminal-layouts', res.text);
+        });
+        row.add_suffix(del);
+        return row;
     }
 
     _buildThemingPage(settings) {

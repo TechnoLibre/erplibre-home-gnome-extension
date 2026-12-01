@@ -213,6 +213,29 @@ export const fake = {
 fake.reset();
 process.on('exit', () => removeRoot(fake.root));
 
+/**
+ * `w` with the placement methods of a Meta.Window: move_resize_frame,
+ * change_workspace_by_index, move_to_monitor, (un)maximize,
+ * set_maximize_flags, (un)stick and (un)make_fullscreen record each call
+ * as [name, ...args] in `w.calls`; get_frame_rect gives `rect` ({x, y,
+ * width, height}), which move_resize_frame updates. Returns `w`.
+ */
+export function placeable(w, rect = {x: 0, y: 0, width: 800, height: 600}) {
+    w.calls = [];
+    w.rect = {...rect};
+    const rec = name => (...args) => { w.calls.push([name, ...args]); };
+    for (const name of ['change_workspace_by_index', 'move_to_monitor',
+        'unmaximize', 'maximize', 'set_maximize_flags', 'stick', 'unstick',
+        'make_fullscreen', 'unmake_fullscreen'])
+        w[name] = rec(name);
+    w.move_resize_frame = (user, x, y, width, height) => {
+        w.calls.push(['move_resize_frame', user, x, y, width, height]);
+        w.rect = {x, y, width, height};
+    };
+    w.get_frame_rect = () => ({...w.rect});
+    return w;
+}
+
 /** Let the pending callbacks and promise chains of the fakes run. */
 export async function settle(rounds = 20) {
     for (let i = 0; i < rounds; i++)

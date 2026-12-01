@@ -1497,3 +1497,105 @@ msgstr "Automatic (ptyxis, gnome-terminal, xterm, then kgx)"
 
 msgid "Terminal application"
 msgstr "Terminal application"
+
+msgid "Save layout…"
+msgstr "Save layout…"
+
+msgid "Layouts"
+msgstr "Layouts"
+
+msgid "The layouts were saved by a newer version of the extension; they are left unchanged."
+msgstr "The layouts were saved by a newer version of the extension; they are left unchanged."
+
+msgid "Saved by a newer version of the extension"
+msgstr "Saved by a newer version of the extension"
+
+msgid "No saved layout"
+msgstr "No saved layout"
+
+msgid "Restore “{name}” ({n} window(s))"
+msgstr "Restore “{name}” ({n} window(s))"
+
+msgid "at login"
+msgstr "at login"
+
+msgid "Delete “{name}”…"
+msgstr "Delete “{name}”…"
+
+msgid "Save the terminal layout"
+msgstr "Save the terminal layout"
+
+msgid "layout name"
+msgstr "layout name"
+
+msgid "A layout needs a name; nothing was saved."
+msgstr "A layout needs a name; nothing was saved."
+
+msgid "Replace this layout?"
+msgstr "Replace this layout?"
+
+msgid "The layout “{name}” exists; the windows open now replace it."
+msgstr "The layout “{name}” exists; the windows open now replace it."
+
+msgid "Replace"
+msgstr "Replace"
+
+msgid "No terminal window to save."
+msgstr "No terminal window to save."
+
+msgid "{max} layouts are saved already; delete one first."
+msgstr "{max} layouts are saved already; delete one first."
+
+msgid "Layout “{name}” saved: {n} window(s), {f} folder(s)."
+msgstr "Layout “{name}” saved: {n} window(s), {f} folder(s)."
+
+msgid "Delete this layout?"
+msgstr "Delete this layout?"
+
+msgid "The layout “{name}” is deleted; no window closes."
+msgstr "The layout “{name}” is deleted; no window closes."
+
+msgid "A layout is already being restored."
+msgstr "A layout is already being restored."
+
+msgid "No layout named “{name}”."
+msgstr "No layout named “{name}”."
+
+msgid "1 screen"
+msgstr "1 screen"
+
+msgid "{n} screens"
+msgstr "{n} screens"
+
+msgid "Layout “{name}” restored: {moved} window(s) moved, {opened} opened."
+msgstr "Layout “{name}” restored: {moved} window(s) moved, {opened} opened."
+
+msgid "{n} window(s) placed on the primary screen: their screen is absent."
+msgstr "{n} window(s) placed on the primary screen: their screen is absent."
+
+msgid "{n} window(s) not reopened: a restore opens {max} at most."
+msgstr "{n} window(s) not reopened: a restore opens {max} at most."
+
+msgid "{n} new window(s) did not appear in time and were not placed."
+msgstr "{n} new window(s) did not appear in time and were not placed."
+
+msgid "{n} window(s) could not be opened."
+msgstr "{n} window(s) could not be opened."
+
+msgid "{n} folder(s) not reopened: this terminal opens no tabs."
+msgstr "{n} folder(s) not reopened: this terminal opens no tabs."
+
+msgid "Restore at login"
+msgstr "Restore at login"
+
+msgid "Terminal layout restored once when the session starts. Layouts are saved from the terminals menu."
+msgstr "Terminal layout restored once when the session starts. Layouts are saved from the terminals menu."
+
+msgid "Off"
+msgstr "Off"
+
+msgid "{n} window(s)"
+msgstr "{n} window(s)"
+
+msgid "Confirm deletion"
+msgstr "Confirm deletion"

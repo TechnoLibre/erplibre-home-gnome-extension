@@ -48,6 +48,14 @@
       <default>"monitor"</default>
       <summary>Order of the shells in the terminals indicator: monitor (grouped by terminal process) or memory (largest first)</summary>
     </key>
+    <key name="terminal-layouts" type="s">
+      <default>""</default>
+      <summary>Saved layouts of terminal windows, JSON {"version": 1, "layouts": [...]}: per window its terminal, screen connector, workspace, rectangle relative to its screen, maximized and fullscreen states, and shell folders</summary>
+    </key>
+    <key name="terminal-layout-autorestore" type="s">
+      <default>""</default>
+      <summary>Name of the terminal layout restored once at the start of each session; empty = none</summary>
+    </key>
 
     <!-- Catalogues (JSON serialised) -->
     <key name="paths"        type="s"><default>"[]"</default><summary>Paths catalogue (JSON array)</summary></key>

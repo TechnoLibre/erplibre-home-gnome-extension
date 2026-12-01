@@ -43,6 +43,36 @@ migrations that are not auto-applied.
   by its windows, and a total. A window can be focused or closed, a
   shell focused (its terminal's last window) or sent SIGHUP; each close
   asks for confirmation first. Nothing is read while the menu is closed.
+- Terminal layouts: the terminals menu saves the terminal windows
+  under a name (**Save layout…**, the number of screens proposed;
+  replacing a name asks first) and restores or deletes one
+  (**Layouts**, deleting asks first). An entry records the terminal,
+  the screen by connector (index and monitor name as hints), the
+  workspace, the rectangle relative to that screen, the maximized and
+  fullscreen states, and shell folders, given to the window whose title
+  names them and spread otherwise: no terminal tells which tab is in
+  which window. A restore moves the matching open windows, then opens
+  the others one at a time (20 at most), each placed once Mutter shows
+  it; gnome-terminal reopens extra folders as tabs in one command, ptyxis
+  with `--tab` once the window is focused, kgx as up to two extra
+  windows. A window whose screen is absent goes to the primary screen,
+  clamped inside it, and the closing notification says how many did.
+  Windows are placed by ascending saved workspace; with dynamic
+  workspaces a missing one takes the empty last workspace or one
+  appended after it, so windows saved together stay together and no
+  empty workspace collapses under them; with a fixed number the last one
+  takes the window. Only a window that asked to be on every workspace
+  is made sticky again, not one shown on all of them because it sat on
+  a secondary screen. A saved window with folders adopts only an open
+  window whose title matches; the rectangles are scaled when the screen
+  size differs from the saved one. Layouts live in `terminal-layouts`
+  (versioned JSON; a malformed value reads as empty, one from a newer
+  version is never written over); `terminal-layout-autorestore` names
+  one restored once per session, chosen in the preferences, which also
+  list and delete the layouts. The session is the Shell process: a
+  directory under `$XDG_RUNTIME_DIR/erplibre-home/` named after its start
+  time marks it, and the pending restore survives an indicator rebuilt
+  during the delay. Both keys stay out of the git sync.
 - `terminal-app` (`auto`, `ptyxis`, `gnome-terminal`, `kgx`): the
   terminal of every "open in terminal" action (controller, ERPLibre,
   network, pencil, terminals). `auto` and the fallback now try ptyxis first, then

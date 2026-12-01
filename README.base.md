@@ -66,7 +66,7 @@ fonctions Stream Deck : voir [Dans ERPLibre](#dans-erplibre).
 | erplibre    | `network-server-symbolic`     | Local + remote ERPLibre instances; KeepassXC-driven Selenium / xdotool login |
 | network     | `network-wired-symbolic`      | SSH host discovery (`nmap -p22` or `nc` fallback) + `~/.ssh/config` hosts    |
 | device      | `input-tablet-symbolic`       | List of Elgato Stream Deck USB devices, launch / restart controller daemon  |
-| terminals   | `utilities-terminal-symbolic` | Terminal windows by screen (connector, monitor, GPU driving it), shells with folder, command and memory; new terminal, focus, close after confirmation |
+| terminals   | `utilities-terminal-symbolic` | Terminal windows by screen (connector, monitor, GPU driving it), shells with folder, command and memory; new terminal, focus, close after confirmation; save and restore named layouts of the terminal windows |
 
 Each indicator can be toggled in the preferences window. Without ERPLibre
 around the extension, everything works except what starts ERPLibre's
@@ -83,7 +83,7 @@ entries say that the Stream Deck level is not installed.
 | erplibre    | `network-server-symbolic`     | Instances ERPLibre locales + distantes ; login Selenium / xdotool via KeepassXC |
 | network     | `network-wired-symbolic`      | Découverte SSH (`nmap -p22` ou `nc` en repli) + hôtes de `~/.ssh/config`      |
 | device      | `input-tablet-symbolic`       | Liste des Stream Deck USB Elgato, démarrage / redémarrage du daemon contrôleur |
-| terminals   | `utilities-terminal-symbolic` | Fenêtres de terminal par écran (connecteur, moniteur, GPU qui le pilote), shells avec dossier, commande et mémoire ; nouveau terminal, afficher, fermer après confirmation |
+| terminals   | `utilities-terminal-symbolic` | Fenêtres de terminal par écran (connecteur, moniteur, GPU qui le pilote), shells avec dossier, commande et mémoire ; nouveau terminal, afficher, fermer après confirmation ; enregistrer et restaurer des dispositions nommées des fenêtres de terminal |
 
 Chaque indicateur peut être activé ou désactivé dans la fenêtre de
 préférences. Sans ERPLibre autour de l'extension, tout fonctionne sauf ce
@@ -272,6 +272,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary`, `enable-terminals` (booleans; `enable-summary` defaults to `false`)
 - `enable-film` (`b`), `films` (`s`) — deprecated, read once by the v1→v2 migration into `enable-media` and `media`
 - `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; `terminals-sort` (`s`: `monitor`, `memory`) — order of the shells in the terminals menu; both stay out of the git sync
+- `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — the saved layouts of terminal windows; `terminal-layout-autorestore` (`s`) — the name of the layout restored at login, empty = none; both stay out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
 - `panel-icon-spacing` (`i`, 0 to 12, default `4`) — padding in pixels on each side of this extension's top-bar buttons (the theme uses 12); lower brings the icons closer; set from Buttons → Top bar → Icon spacing, applied live; stays out of the git sync
@@ -390,6 +391,48 @@ Per indicator:
 The pencil dropdown also shows a per-row badge with the same colour for
 each path that has running Claude sessions.
 
+## Terminal layouts
+
+**Save layout…** in the terminals menu records, under a name (the
+number of screens is proposed), each ptyxis, gnome-terminal and kgx
+window: its terminal, its screen by connector (`eDP-1`, `DP-3`…), its
+workspace, its rectangle relative to that screen, its maximized and
+fullscreen states, and the folders of its shells. **Layouts** restores
+or deletes a saved one; replacing or deleting asks first.
+
+A restore first moves the open terminal windows that match a saved one
+(same terminal, then a matching title, then the nearest), then opens the
+others one at a time, at most 20, and places each when it appears. A
+saved window with folders only takes an open window whose title is the
+same or names one of its folders; otherwise it opens anew, so its
+folders are not lost. The windows are placed workspace by workspace,
+in ascending order: with dynamic workspaces, a missing workspace takes
+the empty last one or a new one after it, so windows saved together stay
+together and the order of the workspaces is kept, without leaving an
+empty workspace that GNOME would remove under them. A window saved on
+every workspace by its own request is put back on every workspace; one
+that was there only because it sat on a secondary screen, while
+workspaces span the primary screen only, is not. A screen of another
+size than the saved one gets the rectangles scaled to it.
+gnome-terminal reopens the extra folders as tabs of the new window,
+ptyxis adds them as tabs once the window is focused, kgx opens up to two
+extra windows. A window whose screen is absent goes to the primary
+screen, inside its bounds, and the closing notification counts it.
+
+The folders are approximate: no terminal tells which tab is in which
+window. A window gets the folder its title names, when one does; the
+other folders of its terminal process are spread over its windows, so a
+restore may regroup tabs differently.
+
+**Restore at login** (Terminals group of the preferences) names a layout
+restored once per session, five seconds after the first start of the
+terminals indicator; a screen unlock or a reload does not restore again.
+The session is the GNOME Shell process, identified by its start time,
+so a runtime directory that outlives a logout (lingering, another open
+session) does not prevent the next restore, and an indicator rebuilt
+during the five seconds (panel rearranged, settings synchronised)
+restores in its place.
+
 ## D-Bus
 
 Object path `/org/gnome/Shell/Extensions/ERPLibreHome`, interface
@@ -451,6 +494,7 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary`, `enable-terminals` (booléens ; `enable-summary` vaut `false` par défaut)
 - `enable-film` (`b`), `films` (`s`) — dépréciées, lues une fois par la migration v1→v2 vers `enable-media` et `media`
 - `terminal-app` (`s` : `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — le terminal que lance chaque action « ouvrir dans un terminal » ; `auto` prend le premier de ptyxis, gnome-terminal, xterm, kgx, et un terminal nommé absent revient à `auto` ; `terminals-sort` (`s` : `monitor`, `memory`) — ordre des shells dans le menu des terminaux ; les deux restent hors de la synchronisation git
+- `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — les dispositions enregistrées des fenêtres de terminal ; `terminal-layout-autorestore` (`s`) — le nom de la disposition restaurée à l'ouverture de session, vide = aucune ; les deux restent hors de la synchronisation git
 - `button-order` (`as`) — ordre gauche → droite
 - `panel-box` (`s`, défaut `left`) — `left` (côté droit de la zone gauche, juste avant l'horloge centrale), `center` ou `right`
 - `panel-icon-spacing` (`i`, 0 à 12, défaut `4`) — marge en pixels de chaque côté des boutons de cette extension dans la barre du haut (le thème en met 12) ; plus bas rapproche les icônes ; réglée dans Buttons → Barre du haut → Espacement des icônes, appliquée à chaud ; reste hors de la synchronisation git
@@ -571,6 +615,55 @@ compte le plus urgent : un compte se lit toujours comme celui de l'icône
 
 Le menu déroulant du crayon ajoute aussi une pastille par ligne pour
 les chemins qui ont des sessions Claude actives.
+
+## Dispositions des terminaux
+
+**Enregistrer la disposition…** dans le menu des terminaux enregistre,
+sous un nom (le nombre d'écrans est proposé), chaque fenêtre ptyxis,
+gnome-terminal et kgx : son terminal, son écran par connecteur (`eDP-1`,
+`DP-3`…), son espace de travail, son rectangle relatif à cet écran, ses
+états maximisé et plein écran, et les dossiers de ses shells.
+**Dispositions** restaure ou supprime une disposition enregistrée ;
+remplacer ou supprimer demande d'abord.
+
+Une restauration déplace d'abord les fenêtres de terminal ouvertes qui
+correspondent à une fenêtre enregistrée (même terminal, puis un titre
+qui correspond, puis la plus proche), puis ouvre les autres une à une,
+20 au plus, et place chacune quand elle apparaît. Une fenêtre
+enregistrée qui a des dossiers ne prend qu'une fenêtre ouverte dont le
+titre est le même ou nomme un de ses dossiers ; sinon elle s'ouvre de
+nouveau, et ses dossiers ne sont pas perdus. Les fenêtres sont placées
+espace de travail par espace de travail, en ordre croissant : avec des
+espaces de travail dynamiques, un espace manquant prend le dernier,
+vide, ou un nouveau après lui, de sorte que les fenêtres enregistrées
+ensemble restent ensemble et que l'ordre des espaces est gardé, sans
+laisser sous elles d'espace vide que GNOME retirerait. Une fenêtre
+enregistrée sur tous les espaces à sa propre demande y est remise ;
+celle qui n'y était que parce qu'elle était sur un écran secondaire,
+quand les espaces ne couvrent que l'écran principal, ne l'est pas. Sur
+un écran d'une autre taille que celui enregistré, les rectangles sont
+mis à l'échelle. gnome-terminal rouvre
+les dossiers supplémentaires en onglets de la nouvelle fenêtre, ptyxis
+les ajoute en onglets une fois la fenêtre activée, kgx ouvre jusqu'à
+deux fenêtres de plus. Une fenêtre dont l'écran est absent va sur
+l'écran principal, dans ses limites, et la notification de fin la
+compte.
+
+Les dossiers sont approximatifs : aucun terminal ne dit quel onglet est
+dans quelle fenêtre. Une fenêtre reçoit le dossier que nomme son titre,
+s'il en nomme un ; les autres dossiers de son processus de terminal sont
+répartis entre ses fenêtres, de sorte qu'une restauration peut regrouper
+les onglets autrement.
+
+**Restaurer à l'ouverture de session** (groupe Terminaux des
+préférences) nomme une disposition restaurée une fois par session, cinq
+secondes après le premier démarrage de l'indicateur des terminaux ; un
+déverrouillage d'écran ou un rechargement ne restaure pas de nouveau.
+La session est le processus GNOME Shell, reconnu à son heure de
+démarrage : un répertoire d'exécution qui survit à une déconnexion
+(lingering, autre session ouverte) n'empêche pas la restauration
+suivante, et un indicateur reconstruit pendant les cinq secondes
+(panneau réarrangé, réglages synchronisés) restaure à sa place.
 
 ## D-Bus
 

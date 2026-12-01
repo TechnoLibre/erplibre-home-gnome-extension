@@ -150,6 +150,22 @@ test('the terminal keys: defaults, kept out of the git sync', () => {
         assert.ok(!SCHEMA_KEYS.includes(k), k);
 });
 
+test('the terminal layouts stay on their machine', () => {
+    // A layout names the screens by connector and the folders of this
+    // machine: copied to another, it would open windows on screens and
+    // in folders that are not there.
+    const keys = schemaDefaults();
+    for (const k of ['terminal-layouts', 'terminal-layout-autorestore']) {
+        assert.deepEqual(keys.get(k), {type: 's', value: ''}, k);
+        assert.ok(!SCHEMA_KEYS.includes(k), k);
+    }
+    const exported = exportSettingsAsObj(makeSettings({
+        'terminal-layouts': '{"version": 1, "layouts": []}',
+        'terminal-layout-autorestore': 'desk'}));
+    assert.ok(!('terminal-layouts' in exported.settings));
+    assert.ok(!('terminal-layout-autorestore' in exported.settings));
+});
+
 test('the inventory destinations stay out of the git sync', () => {
     // Each workstation enrolls on its own: a destination copied to another
     // machine would show there without its token.
@@ -226,11 +242,11 @@ test('the legacy migration never lowers schema-version', async () => {
 });
 
 // Kept on this machine: the inventory enrolment is per workstation, and
-// the terminal installed and the room left in the top bar differ from one
-// machine to the next.
+// the terminal installed, its windows and the room left in the top bar
+// differ from one machine to the next.
 const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
     'inventory-apply-request', 'terminal-app', 'panel-icon-spacing',
-    'terminals-sort'];
+    'terminals-sort', 'terminal-layouts', 'terminal-layout-autorestore'];
 
 test('SCHEMA_KEYS is every gschema key but the local ones', () => {
     const expected = [...schemaDefaults().keys()]

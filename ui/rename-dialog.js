@@ -26,7 +26,7 @@ class RenameDialog extends ModalDialog {
             style: 'font-weight: bold;'}));
 
         this._entry = new St.Entry({
-            hint_text: hint,
+            hint_text: hint ?? _('description'),
             text: value,
             x_expand: true,
         });
