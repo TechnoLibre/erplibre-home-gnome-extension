@@ -369,6 +369,101 @@ test('a grid of fixed rows is drawn column by column, as Mutter fills it',
             .includes(h.signal)).length, 0);
     });
 
+test('a grid can prefix the label with the row of the fixed rows', () => {
+    const {ind, wm, label} = mount({count: 6, active: 3, settings: {
+        'workspace-layout': 'grid', 'workspace-grid-fixed': 'rows'}});
+    // What the layout controller writes for 2 rows and 6 workspaces.
+    wm.override_workspace_layout(0, true, 2, 3);
+    assert.equal(label.get_text(), 'Workspace 4');
+    fake.settings.set_boolean('workspace-grid-show-line', true);
+    assert.equal(label.get_text(), 'R2 · Workspace 4');
+    wm.set_active(4);
+    assert.equal(label.get_text(), 'R1 · Workspace 5');
+    // Each tile carries its own line under the same key.
+    assert.deepEqual(wsTexts(ind), ['R1 · Workspace 1', 'R2 · Workspace 2',
+        'R1 · Workspace 3', 'R2 · Workspace 4', 'R1 · Workspace 5',
+        'R2 · Workspace 6']);
+    fake.settings.set_boolean('workspace-grid-show-line', false);
+    assert.equal(label.get_text(), 'Workspace 5');
+    assert.equal(wsTexts(ind)[4], 'Workspace 5');
+});
+
+test('the tiles carry the line prefix of fixed columns, and follow the keys',
+    () => {
+        const {ind, wm} = mount({count: 4, active: 0, settings: {
+            'workspace-layout': 'grid', 'workspace-grid-fixed': 'columns',
+            'workspace-grid-show-line': true}});
+        wm.override_workspace_layout(0, false, 2, 2);
+        assert.deepEqual(wsTexts(ind), ['C1 · Workspace 1',
+            'C2 · Workspace 2', 'C1 · Workspace 3', 'C2 · Workspace 4']);
+        // Out of the grid, the tiles drop the prefix with the label.
+        fake.settings.set_string('workspace-layout', 'horizontal');
+        assert.deepEqual(wsTexts(ind), ['Workspace 1', 'Workspace 2',
+            'Workspace 3', 'Workspace 4']);
+    });
+
+test('a long tile name is cut, the line prefix kept in front of it', () => {
+    const long = 'Customer support queue';
+    const {ind, wm} = mount({count: 4, names: ['', long], settings: {
+        'workspace-layout': 'grid', 'workspace-grid-fixed': 'rows',
+        'workspace-grid-show-line': true}});
+    wm.override_workspace_layout(0, true, 2, 2);
+    assert.equal(tiles(ind)[1].label.get_text(),
+        `R2 · ${truncateTileLabel(long)}`);
+    assert.equal(tiles(ind)[1].button.accessible_name, `R2 · ${long}`);
+});
+
+test('a grid can prefix the label with the column of the fixed columns',
+    () => {
+        const {wm, label} = mount({count: 6, active: 3, settings: {
+            'workspace-layout': 'grid', 'workspace-grid-fixed': 'columns',
+            'workspace-grid-show-line': true}});
+        wm.override_workspace_layout(0, false, 3, 2);
+        assert.equal(label.get_text(), 'C2 · Workspace 4');
+        // The fixed side switches: the label follows the key at once,
+        // then Mutter's new layout.
+        fake.settings.set_string('workspace-grid-fixed', 'rows');
+        assert.equal(label.get_text(), 'R1 · Workspace 4');
+        wm.override_workspace_layout(0, true, 2, 3);
+        assert.equal(label.get_text(), 'R2 · Workspace 4');
+        // Out of the grid, no prefix.
+        fake.settings.set_string('workspace-layout', 'vertical');
+        assert.equal(label.get_text(), 'Workspace 4');
+    });
+
+test('the line prefix follows the count and the size of the fixed side',
+    () => {
+        const {ind, wm, label} = mount({count: 4, active: 3, settings: {
+            'workspace-layout': 'grid', 'workspace-grid-fixed': 'rows',
+            'workspace-grid-show-line': true}});
+        wm.override_workspace_layout(0, true, 2, 2);
+        assert.equal(label.get_text(), 'R2 · Workspace 4');
+        // A workspace past Mutter's grid extends its last column.
+        wm.set_count(5);
+        wm.set_active(4);
+        assert.equal(label.get_text(), 'R1 · Workspace 5');
+        wm.override_workspace_layout(0, true, 3, 2);
+        assert.equal(label.get_text(), 'R2 · Workspace 5');
+        // Each layout key refreshes the label; destroy() lets go of them.
+        const keys = ['workspace-grid-rows', 'workspace-grid-columns',
+            'workspace-grid-show-line'];
+        for (const k of keys)
+            assert.ok(fake.settings.handlers.some(h =>
+                h.signal === `changed::${k}`), k);
+        ind.destroy();
+        assert.equal(fake.settings.handlers.filter(h =>
+            keys.some(k => h.signal === `changed::${k}`)).length, 0);
+    });
+
+test('a long name is cut, the line prefix kept in front of it', () => {
+    const long = 'x'.repeat(MAX_WORKSPACE_LABEL + 10);
+    const {wm, label} = mount({count: 4, active: 1, names: ['', long],
+        settings: {'workspace-layout': 'grid',
+            'workspace-grid-fixed': 'rows', 'workspace-grid-show-line': true}});
+    wm.override_workspace_layout(0, true, 2, 2);
+    assert.equal(label.get_text(), `R2 · ${truncateLabel(long)}`);
+});
+
 test('the trailing empty workspace of dynamic workspaces is dimmed', () => {
     const {ind, wm} = mount({count: 3});
     wm.workspaces[0].windows.push({is_on_all_workspaces: () => false});

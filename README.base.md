@@ -279,7 +279,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; `terminals-sort` (`s`: `monitor`, `memory`) — order of the shells in the terminals menu; both stay out of the git sync
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — the saved layouts of terminal windows; `terminal-layout-autorestore` (`s`) — the name of the layout restored at login, empty = none; both stay out of the git sync
 - `workspace-colors` (`as`, by workspace index) — the colour of each workspace in the workspaces indicator: `#rrggbb`, `none` for the theme's colour, empty (or missing, or invalid) for the automatic colour, the palette taken in workspace order (workspace 1 gets the first colour); stays out of the git sync. The names are not a key of this extension: they are GNOME's `workspace-names` of `org.gnome.desktop.wm.preferences`, shared with the overview and the Workspace Indicator extension
-- `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all four stay out of the git sync
+- `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`), `workspace-grid-show-line` (`b`, default `false`: in a grid, each workspace's name starts with its row or column on the top-bar label, the menu tiles and the Stream Deck keys) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all five stay out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
 - `panel-icon-spacing` (`i`, 0 to 12, default `4`) — padding in pixels on each side of this extension's top-bar buttons (the theme uses 12); lower brings the icons closer; set from Buttons → Top bar → Icon spacing, applied live; stays out of the git sync
@@ -454,6 +454,19 @@ bottom then the next column on the right: with 2 rows, 6 workspaces read
 1 3 5 over 2 4 6. Fixed columns fill it row by row: with 2 columns,
 1 2 over 3 4 over 5 6.
 
+**Show the row number** (**Show the column number** when the columns are
+fixed), off by default, starts each workspace's name with its line
+along the fixed side, counted from 1: its row with fixed rows
+(`R2 · Workspace 5`), its column with fixed columns
+(`C2 · Workspace 5`). The prefix shows on the indicator's top-bar label
+(the active workspace), on each tile of its menu (that tile's own line)
+and in `label` of `GetWorkspaces`, which the Stream Deck's workspaces
+page shows on its keys. The number is the line Mutter places the
+workspace on, the one Ctrl+Alt+arrows walks: in a grid wider than 8
+columns, which the menu draws in bands of 8 stacked top to bottom, it is
+that row, not the tile's row in the menu. The prefix goes before the cut
+name, so it always shows.
+
 | Layout        | Ctrl+Alt+arrows | Switch animation        | Overview, touchpad swipe |
 |---------------|-----------------|-------------------------|--------------------------|
 | Left to right | left, right     | GNOME Shell's           | GNOME Shell's, one row   |
@@ -539,7 +552,7 @@ For the Stream Deck's workspace page (contract 1.7):
 
 - `GetWorkspaces() -> s`: JSON with the active index, the count, each
   workspace's name, colour (`#rrggbb`, empty for the theme's), top-bar
-  label and cell in
+  label (with the row or column prefix when it is on) and cell in
   Mutter's grid, the layout and whether workspaces are dynamic.
 - `RenameWorkspace(i index) -> b`: opens the workspaces indicator's
   rename dialog for that workspace, `-1` for the active one, and answers
@@ -589,7 +602,7 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `terminal-app` (`s` : `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — le terminal que lance chaque action « ouvrir dans un terminal » ; `auto` prend le premier de ptyxis, gnome-terminal, xterm, kgx, et un terminal nommé absent revient à `auto` ; `terminals-sort` (`s` : `monitor`, `memory`) — ordre des shells dans le menu des terminaux ; les deux restent hors de la synchronisation git
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — les dispositions enregistrées des fenêtres de terminal ; `terminal-layout-autorestore` (`s`) — le nom de la disposition restaurée à l'ouverture de session, vide = aucune ; les deux restent hors de la synchronisation git
 - `workspace-colors` (`as`, par index d'espace de travail) — la couleur de chaque espace de travail dans l'indicateur workspaces : `#rrggbb`, `none` pour la couleur du thème, vide (ou absente, ou invalide) pour la couleur automatique, la palette prise dans l'ordre des espaces (l'espace 1 reçoit la première couleur) ; reste hors de la synchronisation git. Les noms ne sont pas une clé de cette extension : ce sont les `workspace-names` de GNOME, dans `org.gnome.desktop.wm.preferences`, partagés avec la vue d'ensemble et l'extension Workspace Indicator
-- `workspace-layout` (`s` : `horizontal`, `vertical`, `grid`, défaut `horizontal`), `workspace-grid-fixed` (`s` : `rows`, `columns`, défaut `rows` : le côté de la grille qui est fixé), `workspace-grid-rows` et `workspace-grid-columns` (`i`, 2 à 8, défaut `2`) — la disposition des espaces de travail, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; les quatre restent hors de la synchronisation git
+- `workspace-layout` (`s` : `horizontal`, `vertical`, `grid`, défaut `horizontal`), `workspace-grid-fixed` (`s` : `rows`, `columns`, défaut `rows` : le côté de la grille qui est fixé), `workspace-grid-rows` et `workspace-grid-columns` (`i`, 2 à 8, défaut `2`), `workspace-grid-show-line` (`b`, défaut `false` : en grille, le nom de chaque espace commence par sa ligne ou sa colonne sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck) — la disposition des espaces de travail, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; les cinq restent hors de la synchronisation git
 - `button-order` (`as`) — ordre gauche → droite
 - `panel-box` (`s`, défaut `left`) — `left` (côté droit de la zone gauche, juste avant l'horloge centrale), `center` ou `right`
 - `panel-icon-spacing` (`i`, 0 à 12, défaut `4`) — marge en pixels de chaque côté des boutons de cette extension dans la barre du haut (le thème en met 12) ; plus bas rapproche les icônes ; réglée dans Buttons → Barre du haut → Espacement des icônes, appliquée à chaud ; reste hors de la synchronisation git
@@ -775,6 +788,20 @@ colonne par colonne, de haut en bas puis la colonne suivante à droite :
 avec 2 lignes, 6 espaces se lisent 1 3 5 sur 2 4 6. Des colonnes fixes la
 remplissent ligne par ligne : avec 2 colonnes, 1 2 sur 3 4 sur 5 6.
 
+**Afficher le numéro de ligne** (**Afficher le numéro de colonne** quand
+les colonnes sont fixées), désactivé par défaut, fait commencer le nom
+de chaque espace par sa ligne le long du côté fixé, comptée à partir de
+1 : sa ligne avec des lignes fixes (`L2 · Espace de travail 5`), sa
+colonne avec des colonnes fixes (`C2 · Espace de travail 5`). Le préfixe
+paraît sur l'étiquette de l'indicateur dans la barre supérieure (l'espace
+actif), sur chaque tuile de son menu (la ligne de cette tuile) et dans
+`label` de `GetWorkspaces`, que la page des espaces du Stream Deck
+affiche sur ses touches. Le numéro est la ligne où Mutter place l'espace,
+celle que parcourt Ctrl+Alt+flèches : dans une grille de plus de 8
+colonnes, que le menu dessine en bandes de 8 empilées de haut en bas,
+c'est cette ligne, et non celle de la tuile dans le menu. Le préfixe
+précède le nom coupé, il paraît donc toujours.
+
 | Disposition        | Ctrl+Alt+flèches | Animation du changement   | Vue d'ensemble, balayage du pavé |
 |--------------------|------------------|---------------------------|----------------------------------|
 | De gauche à droite | gauche, droite   | celle de GNOME Shell      | celles de GNOME Shell, une rangée |
@@ -865,7 +892,8 @@ Pour la page des espaces de travail du Stream Deck (contrat 1.7) :
 
 - `GetWorkspaces() -> s` : un JSON avec l'index actif, le nombre,
   et pour chaque espace de travail son nom, sa couleur (`#rrggbb`, vide
-  pour celle du thème), son étiquette de la barre supérieure et sa case dans la
+  pour celle du thème), son étiquette de la barre supérieure (avec le
+  préfixe de ligne ou de colonne s'il est activé) et sa case dans la
   grille de Mutter, la disposition et si les espaces sont dynamiques.
 - `RenameWorkspace(i index) -> b` : ouvre la fenêtre de renommage de
   l'indicateur des espaces de travail pour cet espace, `-1` pour l'actif,

@@ -33,13 +33,26 @@ migrations that are not auto-applied.
 - Contract 1.7, for the Stream Deck's workspace page.
   `GetWorkspaces() -> s` answers JSON with the active index, the count,
   each workspace's name, colour (`#rrggbb`, empty for the theme's),
-  top-bar label and cell in
+  top-bar label (line prefix included when it is on) and cell in
   Mutter's grid, the layout (`mode`, `fixed`, resolved `rows` and
   `columns`, `vertical`) and `dynamic`. `RenameWorkspace(i) -> b` opens
   the workspaces indicator's rename dialog for a workspace (`-1`: the
   active one), one at a time, and answers before the user types;
   `ActivateWorkspace(i) -> b` switches workspace. Both answer false for
   an index out of range.
+- Workspace layout: a fifth row, **Show the row number** (**Show the
+  column number** when the columns are fixed), grid only, sets
+  `workspace-grid-show-line` (`b`, default false, out of the git sync).
+  On, the workspaces indicator's top-bar label starts with the 1-based
+  line of the active workspace along the fixed side, as Mutter places
+  it (in a grid wider than 8 columns, drawn in bands in the menu, Mutter's
+  row, not the tile's): `R2 · Workspace 5` for its row with fixed rows (`L2 · …` in
+  French), `C2 · Workspace 5` for its column with fixed columns. The
+  same key prefixes each tile of the menu with that tile's own line, and
+  `label` of `GetWorkspaces` carries it for each workspace, which the
+  Stream Deck's workspace keys show. The prefix precedes the truncated
+  name, so it always shows; the screen reader hears it with the whole
+  name.
 - Contract 1.6, for the Stream Deck's surveillance and doctor pages.
   `TrackerStatus() -> s` and `AddTrackerTimerWithReason() -> s` answer
   JSON with `ok` and the reason of a failure (`tracker_absent`,

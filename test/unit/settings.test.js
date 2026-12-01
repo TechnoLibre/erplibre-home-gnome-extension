@@ -248,7 +248,7 @@ const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
     'inventory-apply-request', 'terminal-app', 'panel-icon-spacing',
     'terminals-sort', 'terminal-layouts', 'terminal-layout-autorestore',
     'workspace-layout', 'workspace-grid-fixed', 'workspace-grid-rows',
-    'workspace-grid-columns', 'workspace-colors'];
+    'workspace-grid-columns', 'workspace-colors', 'workspace-grid-show-line'];
 
 test('SCHEMA_KEYS is every gschema key but the local ones', () => {
     const expected = [...schemaDefaults().keys()]

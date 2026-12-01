@@ -134,7 +134,10 @@ check it.
    "label", "row", "col"}`: `name` the shown name (the stored one, else
    the translated « Workspace N »), `color` the `#rrggbb` it is drawn in
    or empty for the theme's colour, `label` the name as the top bar
-   would show it on that workspace (cut to 32 characters),
+   would show it on that workspace (cut to 32 characters, preceded in a
+   grid with `workspace-grid-show-line` on by that workspace's own line
+   along the fixed side, « R2 · » or « C2 · », translated; the name
+   alone otherwise),
    `row` and `col` its cell in Mutter's grid, from 0. `mode` is
    `horizontal`, `vertical` or `grid`; `fixed` is `rows` or `columns` in
    the grid, empty otherwise; `rows` and `columns` are resolved for the

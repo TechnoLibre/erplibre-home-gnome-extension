@@ -1,10 +1,21 @@
-// The answer of GetWorkspaces: the pure helpers of
+// The answer of GetWorkspaces and the top-bar label: the pure helpers of
 // lib/workspace-snapshot.js, and gridCell of lib/workspace-layout.js.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {NO_COLOR, autoColor} from '../../lib/workspaces.js';
+import {MAX_WORKSPACE_LABEL, NO_COLOR, autoColor, truncateLabel}
+    from '../../lib/workspaces.js';
 import {gridCell, resolveLayout} from '../../lib/workspace-layout.js';
-import {workspacesSnapshot} from '../../lib/workspace-snapshot.js';
+import {withLinePrefix, workspaceLabel, workspacesSnapshot}
+    from '../../lib/workspace-snapshot.js';
+
+test('withLinePrefix: R for fixed rows, C for fixed columns, none for null',
+    () => {
+        assert.equal(withLinePrefix('Mail', {fixed: 'rows', line: 2}),
+            'R2 · Mail');
+        assert.equal(withLinePrefix('Mail', {fixed: 'columns', line: 3}),
+            'C3 · Mail');
+        assert.equal(withLinePrefix('Mail', null), 'Mail');
+    });
 
 test('gridCell: the cell of the grid, extended along its last line', () => {
     const rows = resolveLayout({rows: 2, columns: 2, vertical: false}, 4);
@@ -17,10 +28,24 @@ test('gridCell: the cell of the grid, extended along its last line', () => {
     assert.deepEqual(gridCell(4, cols), {row: 0, col: 2});
 });
 
+test('workspaceLabel: the cut name, the line prefix only in a grid', () => {
+    const long = 'x'.repeat(MAX_WORKSPACE_LABEL + 5);
+    const grid = {mode: 'grid', fixed: 'rows', layout: {rows: 2, columns: 2},
+        count: 4, showLine: true};
+    assert.equal(workspaceLabel({...grid, names: ['', long], index: 1}),
+        `R2 · ${truncateLabel(long)}`);
+    assert.equal(workspaceLabel({...grid, names: [], index: 0}),
+        'R1 · Workspace 1');
+    assert.equal(workspaceLabel({...grid, showLine: false, names: [],
+        index: 0}), 'Workspace 1');
+    assert.equal(workspaceLabel({...grid, mode: 'horizontal', names: [],
+        index: 0}), 'Workspace 1');
+});
+
 test('the snapshot of a row: names, colours, cells along one row', () => {
     const snap = workspacesSnapshot({names: ['Mail', '', 'Docs'],
         colors: ['#57E389', NO_COLOR], active: 2, count: 3,
-        mode: 'horizontal', fixed: 'rows',
+        mode: 'horizontal', fixed: 'rows', showLine: true,
         layout: {rows: 1, columns: -1}, dynamic: true});
     assert.deepEqual(snap, {
         active: 2,
@@ -39,20 +64,21 @@ test('the snapshot of a row: names, colours, cells along one row', () => {
     });
 });
 
-test('the snapshot of a grid of fixed rows: cells column by column',
+test('the snapshot of a grid of fixed rows: cells column by column, prefix',
     () => {
         const snap = workspacesSnapshot({names: [], colors: [], active: 3,
-            count: 6, mode: 'grid', fixed: 'rows',
+            count: 6, mode: 'grid', fixed: 'rows', showLine: true,
             layout: {rows: 2, columns: 3}, dynamic: false});
         assert.deepEqual(snap.layout, {mode: 'grid', fixed: 'rows', rows: 2,
             columns: 3, vertical: true});
         assert.deepEqual(snap.workspaces.map(w => [w.row, w.col]),
             [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]]);
-        assert.equal(snap.workspaces[3].label, 'Workspace 4');
+        assert.equal(snap.workspaces[3].label, 'R2 · Workspace 4');
+        assert.equal(snap.workspaces[4].label, 'R1 · Workspace 5');
         assert.equal(snap.dynamic, false);
     });
 
-test('the snapshot of a grid of fixed columns', () => {
+test('the snapshot of a grid of fixed columns, prefix off', () => {
     const snap = workspacesSnapshot({count: 5, mode: 'grid',
         fixed: 'columns', layout: {rows: 3, columns: 2}});
     assert.deepEqual(snap.layout, {mode: 'grid', fixed: 'columns', rows: 3,

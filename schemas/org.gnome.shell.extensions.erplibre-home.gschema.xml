@@ -65,6 +65,10 @@
       <default>2</default>
       <summary>Columns of the grid layout when workspace-grid-fixed is columns; the rows follow from the number of workspaces</summary>
     </key>
+    <key name="workspace-grid-show-line" type="b">
+      <default>false</default>
+      <summary>In the grid layout, start each workspace's name with its line along the fixed side: its row (R2) when workspace-grid-fixed is rows, its column (C2) when it is columns. Applies to the workspaces indicator's top-bar label (the active workspace), its menu tiles, the label of each workspace in GetWorkspaces and the Stream Deck keys</summary>
+    </key>
 
     <!-- Terminals: per machine, never part of the git sync -->
     <key name="terminal-app" type="s">

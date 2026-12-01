@@ -26,7 +26,7 @@ import {COLORS_KEY, NAMES_KEY, NO_COLOR, WM_PREFS_SCHEMA, autoColor,
     withName} from './lib/workspaces.js';
 import {GRID_COLUMNS_KEY, GRID_COLUMNS_MAX, GRID_COLUMNS_MIN,
     GRID_FIXED_KEY, GRID_FIXED_MODES, GRID_ROWS_KEY, GRID_ROWS_MAX,
-    GRID_ROWS_MIN, LAYOUT_KEY,
+    GRID_ROWS_MIN, GRID_SHOW_LINE_KEY, LAYOUT_KEY,
     LAYOUT_MODES, layoutPrefsState,
     normalizeFixed, normalizeMode, useFixedGrid}
     from './lib/workspace-layout.js';
@@ -567,8 +567,11 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
      * « Workspace layout » group: `workspace-layout` as a combo, then for
      * a grid the side it fixes (`workspace-grid-fixed`, a combo), the
      * size of that side (one spin row, written to `workspace-grid-rows`
-     * or `workspace-grid-columns` as the combo says), and the number of
-     * workspaces (layoutPrefsState); the
+     * or `workspace-grid-columns` as the combo says), a switch for
+     * `workspace-grid-show-line` (each workspace's name starts with its
+     * row or column on the top-bar label, the menu tiles and the Stream
+     * Deck keys; titled after the fixed side),
+     * and the number of workspaces (layoutPrefsState); the
      * dynamic-workspaces note says that GNOME's own rule runs while the
      * screen is locked. GNOME's own settings,
      * dynamic-workspaces of org.gnome.mutter and num-workspaces of
@@ -621,7 +624,11 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
                     + 'extension removes no workspace among them and '
                     + 'inserts none. {lock} A fixed number keeps every '
                     + 'workspace in place.'),
-                count: _('{n} workspaces: {cols} columns of {rows}.')},
+                count: _('{n} workspaces: {cols} columns of {rows}.'),
+                lineTitle: _('Show the row number'),
+                lineSubtitle: _('Each workspace\'s name starts with its '
+                    + 'row, as in « R2 · Workspace 5 »: on the top-bar '
+                    + 'label, the menu tiles and the Stream Deck keys.')},
             columns: {key: GRID_COLUMNS_KEY, min: GRID_COLUMNS_MIN,
                 max: GRID_COLUMNS_MAX, title: _('Columns'),
                 subtitle: _('The rows follow from the number of '
@@ -631,7 +638,11 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
                     + 'one empty row stays below them: the extension removes '
                     + 'no workspace among them and inserts none. {lock} A '
                     + 'fixed number keeps every workspace in place.'),
-                count: _('{n} workspaces: {rows} rows of {cols}.')},
+                count: _('{n} workspaces: {rows} rows of {cols}.'),
+                lineTitle: _('Show the column number'),
+                lineSubtitle: _('Each workspace\'s name starts with its '
+                    + 'column, as in « C2 · Workspace 5 »: on the top-bar '
+                    + 'label, the menu tiles and the Stream Deck keys.')},
         };
         const side = () => sides[normalizeFixed(
             settings.get_string(GRID_FIXED_KEY))];
@@ -639,6 +650,9 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             upper: GRID_ROWS_MAX, step_increment: 1, page_increment: 1});
         const sideRow = new Adw.SpinRow({adjustment: sideAdjustment});
         group.add(sideRow);
+
+        const lineRow = new Adw.SwitchRow();
+        group.add(lineRow);
 
         // The note's {lock}: GNOME Shell disables the extension while the
         // screen is locked, so GNOME's own rule runs there.
@@ -690,6 +704,12 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             if (sideRow.get_value() !== st.span) sideRow.set_value(st.span);
             fixedCombo.set_visible(st.showGrid);
             sideRow.set_visible(st.showGrid);
+            lineRow.set_title(s.lineTitle);
+            lineRow.set_subtitle(s.lineSubtitle);
+            lineRow.set_visible(st.showGrid);
+            const showLine = settings.get_boolean(GRID_SHOW_LINE_KEY);
+            if (lineRow.get_active() !== showLine)
+                lineRow.set_active(showLine);
             fixedRow.set_visible(st.showFixed);
             fixedRow.set_subtitle(fill(s.note, {lock: lockNote}));
             fixedBtn.set_label(fill(
@@ -715,6 +735,11 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             const value = Math.round(sideRow.get_value());
             if (settings.get_int(key) !== value) settings.set_int(key, value);
         });
+        lineRow.connect('notify::active', () => {
+            const value = lineRow.get_active();
+            if (settings.get_boolean(GRID_SHOW_LINE_KEY) !== value)
+                settings.set_boolean(GRID_SHOW_LINE_KEY, value);
+        });
         fixedBtn.connect('clicked', () => {
             const st = state();
             useFixedGrid(wmPrefs, mutter, st.rows, st.columns);
@@ -724,7 +749,8 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
 
         const sigs = [
             [settings, settings.connect(`changed::${LAYOUT_KEY}`, sync)],
-            ...[GRID_FIXED_KEY, GRID_ROWS_KEY, GRID_COLUMNS_KEY].map(key =>
+            ...[GRID_FIXED_KEY, GRID_ROWS_KEY, GRID_COLUMNS_KEY,
+                GRID_SHOW_LINE_KEY].map(key =>
                 [settings, settings.connect(`changed::${key}`, sync)]),
         ];
         if (mutter) {

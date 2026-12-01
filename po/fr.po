@@ -1738,8 +1738,26 @@ msgstr "GNOME ajoute et retire des espaces de travail au gré des fenêtres ouve
 msgid "{n} workspaces: {cols} columns of {rows}."
 msgstr "{n} espaces de travail : {cols} colonnes de {rows}."
 
+msgid "Show the row number"
+msgstr "Afficher le numéro de ligne"
+
+msgid "Each workspace's name starts with its row, as in « R2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+msgstr "Le nom de chaque espace de travail commence par sa ligne, comme dans « L2 · Espace de travail 5 » : sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck."
+
+msgid "Show the column number"
+msgstr "Afficher le numéro de colonne"
+
+msgid "Each workspace's name starts with its column, as in « C2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+msgstr "Le nom de chaque espace de travail commence par sa colonne, comme dans « C2 · Espace de travail 5 » : sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck."
+
 msgid "While the screen is locked, GNOME's own rule applies."
 msgstr "Écran verrouillé, la règle de GNOME s'applique."
+
+msgid "R{n} · {name}"
+msgstr "L{n} · {name}"
+
+msgid "C{n} · {name}"
+msgstr "C{n} · {name}"
 
 msgid "Alert history"
 msgstr "Historique des alertes"

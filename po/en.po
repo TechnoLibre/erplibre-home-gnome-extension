@@ -1734,8 +1734,26 @@ msgstr "GNOME adds and removes workspaces as windows open and close. In a grid, 
 msgid "{n} workspaces: {cols} columns of {rows}."
 msgstr "{n} workspaces: {cols} columns of {rows}."
 
+msgid "Show the row number"
+msgstr "Show the row number"
+
+msgid "Each workspace's name starts with its row, as in « R2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+msgstr "Each workspace's name starts with its row, as in « R2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+
+msgid "Show the column number"
+msgstr "Show the column number"
+
+msgid "Each workspace's name starts with its column, as in « C2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+msgstr "Each workspace's name starts with its column, as in « C2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+
 msgid "While the screen is locked, GNOME's own rule applies."
 msgstr "While the screen is locked, GNOME's own rule applies."
+
+msgid "R{n} · {name}"
+msgstr "R{n} · {name}"
+
+msgid "C{n} · {name}"
+msgstr "C{n} · {name}"
 
 msgid "Alert history"
 msgstr "Alert history"

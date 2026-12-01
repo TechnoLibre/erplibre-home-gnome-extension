@@ -43,8 +43,12 @@ const IDS = ['controller', 'pencil', 'media', 'erplibre', 'network',
 
 test('the Buttons page has one SwitchRow per indicator, bound', () => {
     const {Buttons} = fill();
+    // The page also holds the workspace layout's switches: count the rows
+    // bound to an enable-<id> key.
     const rows = tree(Buttons).filter(w => w.kind === 'Adw.SwitchRow');
-    assert.equal(rows.length, IDS.length);
+    const indicatorRows = rows.filter(r => settings.bindings.some(b =>
+        b.object === r && b.key.startsWith('enable-')));
+    assert.equal(indicatorRows.length, IDS.length);
     for (const id of IDS) {
         const b = settings.bindings.find(x => x.key === `enable-${id}`);
         assert.ok(b, id);

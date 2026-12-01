@@ -162,6 +162,7 @@ test('GetWorkspaces answers the names, colours and labels the panel shows',
         const wm = workspaceManager({count: 4, active: 3});
         try {
             await withWorkspaces(wm, {'workspace-layout': 'grid',
+                'workspace-grid-show-line': true,
                 'workspace-colors': ['#62A0EA', 'none']});
             fake.schemas['org.gnome.desktop.wm.preferences'].set_strv(
                 'workspace-names', ['Mail', 'Code']);
@@ -174,7 +175,7 @@ test('GetWorkspaces answers the names, colours and labels the panel shows',
             assert.deepEqual(snap.workspaces.map(w => [w.name, w.color]),
                 [['Mail', '#62a0ea'], ['Code', ''],
                     ['Workspace 3', '#f8e45c'], ['Workspace 4', '#ffa348']]);
-            assert.equal(snap.workspaces[3].label, 'Workspace 4');
+            assert.equal(snap.workspaces[3].label, 'R2 · Workspace 4');
             assert.deepEqual([snap.workspaces[2].row, snap.workspaces[2].col],
                 [0, 1]);
         } finally {

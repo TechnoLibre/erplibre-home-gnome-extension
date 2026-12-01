@@ -168,6 +168,33 @@ test('outside the grid the fixed side and its size are hidden', () => {
     assert.ok(find(g, 'Adw.ComboRow', 'Fix').visible);
 });
 
+test('the line switch is titled after the fixed side, grid only', () => {
+    const g = group();
+    const row = find(g, 'Adw.SwitchRow', 'Show the row number');
+    assert.equal(row.props.title, 'Show the row number');
+    assert.match(row.props.subtitle, /« R2 · Workspace 5 »/);
+    assert.ok(row.visible);
+    assert.equal(row.get_active(), false);
+    settings.set_string('workspace-grid-fixed', 'columns');
+    assert.equal(row.props.title, 'Show the column number');
+    assert.match(row.props.subtitle, /« C2 · Workspace 5 »/);
+    settings.set_string('workspace-layout', 'horizontal');
+    assert.ok(!row.visible);
+    settings.set_string('workspace-layout', 'grid');
+    assert.ok(row.visible);
+    // The fifth row, after the spin row.
+    assert.equal(g.children.indexOf(row), 3);
+});
+
+test('the line switch writes its key and follows it', () => {
+    const g = group();
+    const row = find(g, 'Adw.SwitchRow', 'Show the row number');
+    row.set_active(true);
+    assert.equal(settings.get_boolean('workspace-grid-show-line'), true);
+    settings.set_boolean('workspace-grid-show-line', false);
+    assert.equal(row.get_active(), false);
+});
+
 test('the group lets go of the settings when it is destroyed', () => {
     const before = settings.handlers.length;
     const g = group();
@@ -216,7 +243,28 @@ test('every string of the layout group has its French translation', () => {
     assert.equal(fr.get('Fix'), 'Fixer');
     assert.equal(fr.get('Number of rows'), 'Nombre de lignes');
     assert.equal(fr.get('Rows'), 'Lignes');
+    assert.equal(fr.get('Show the row number'),
+        'Afficher le numéro de ligne');
+    assert.equal(fr.get('Show the column number'),
+        'Afficher le numéro de colonne');
     // The note's placeholder survives the translation.
     for (const [id, text] of fr)
         if (id.includes('{lock}')) assert.ok(text.includes('{lock}'), id);
+});
+
+test('the line prefix of the top-bar label is translated', () => {
+    const fr = catalog('po/fr.po');
+    const en = catalog('po/en.po');
+    const pot = catalog('po/erplibre-home.pot');
+    const src = fs.readFileSync(new URL('../../lib/workspace-snapshot.js',
+        import.meta.url), 'utf8');
+    const ids = msgids(src);
+    for (const id of ['R{n} · {name}', 'C{n} · {name}']) {
+        assert.ok(ids.includes(id), `label: ${id}`);
+        assert.equal(en.get(id), id, `en: ${id}`);
+        assert.ok(pot.has(id), `pot: ${id}`);
+    }
+    // A row is a « ligne » in French; a column stays C.
+    assert.equal(fr.get('R{n} · {name}'), 'L{n} · {name}');
+    assert.equal(fr.get('C{n} · {name}'), 'C{n} · {name}');
 });
