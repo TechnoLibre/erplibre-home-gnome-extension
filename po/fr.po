@@ -1603,3 +1603,75 @@ msgstr "{n} fenêtre(s)"
 
 msgid "Confirm deletion"
 msgstr "Confirmer la suppression"
+
+msgid "Workspace layout"
+msgstr "Disposition des espaces de travail"
+
+msgid "How the workspaces are laid out. Mutter follows it for the switch shortcuts (Ctrl+Alt+arrows) and the workspaces indicator draws its menu from it."
+msgstr "Disposition des espaces de travail. Mutter la suit pour les raccourcis de changement (Ctrl+Alt+flèches) et l'indicateur des espaces de travail en tire son menu."
+
+msgid "GNOME's own layout, left untouched."
+msgstr "La disposition de GNOME, laissée telle quelle."
+
+msgid "GNOME Shell runs the switch animation, the overview and the touchpad swipe top to bottom; the workspace thumbnails and the switcher popup stay a row. Ctrl+Alt+Up/Down switch; GNOME Shell ignores the left/right shortcuts (Super+Page Up/Down) in this layout."
+msgstr "GNOME Shell fait défiler l'animation du changement, la vue d'ensemble et le balayage du pavé tactile de haut en bas ; les vignettes des espaces et la fenêtre du sélecteur restent une rangée. Ctrl+Alt+Haut/Bas changent d'espace ; GNOME Shell ignore les raccourcis gauche/droite (Super+Page préc./suiv.) dans cette disposition."
+
+msgid "Ctrl+Alt+arrows move through the grid and the switch slides the same way. The overview and the touchpad swipe still show a single row."
+msgstr "Ctrl+Alt+flèches parcourent la grille et le changement glisse dans le même sens. La vue d'ensemble et le balayage du pavé tactile montrent toujours une seule rangée."
+
+msgid "Left to right"
+msgstr "De gauche à droite"
+
+msgid "Top to bottom"
+msgstr "De haut en bas"
+
+msgid "Grid"
+msgstr "Grille"
+
+msgid "Fix"
+msgstr "Fixer"
+
+msgid "Number of rows"
+msgstr "Nombre de lignes"
+
+msgid "Number of columns"
+msgstr "Nombre de colonnes"
+
+msgid "Rows"
+msgstr "Lignes"
+
+msgid "The columns follow from the number of workspaces."
+msgstr "Les colonnes découlent du nombre d'espaces de travail."
+
+msgid "Columns"
+msgstr "Colonnes"
+
+msgid "The rows follow from the number of workspaces."
+msgstr "Les lignes découlent du nombre d'espaces de travail."
+
+msgid "Dynamic workspaces are on"
+msgstr "Les espaces de travail dynamiques sont activés"
+
+msgid "GNOME adds and removes workspaces as windows open and close. In a grid, the rows in use stay whole and one empty row stays below them: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+msgstr "GNOME ajoute et retire des espaces de travail au gré des fenêtres ouvertes et fermées. Dans une grille, les lignes utilisées restent entières et une ligne vide reste en dessous : l'extension n'y retire aucun espace et n'en insère aucun. {lock} Un nombre fixe garde chaque espace à sa place."
+
+msgid "Fixed workspaces"
+msgstr "Espaces de travail fixes"
+
+msgid "Back to dynamic workspaces"
+msgstr "Revenir aux espaces de travail dynamiques"
+
+msgid "Use {rows} × {cols} fixed workspaces"
+msgstr "Utiliser {rows} × {cols} espaces de travail fixes"
+
+msgid "{n} workspaces: {rows} rows of {cols}."
+msgstr "{n} espaces de travail : {rows} lignes de {cols}."
+
+msgid "GNOME adds and removes workspaces as windows open and close. In a grid, the columns in use stay whole and one empty column stays on their right: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+msgstr "GNOME ajoute et retire des espaces de travail au gré des fenêtres ouvertes et fermées. Dans une grille, les colonnes utilisées restent entières et une colonne vide reste à leur droite : l'extension n'y retire aucun espace et n'en insère aucun. {lock} Un nombre fixe garde chaque espace à sa place."
+
+msgid "{n} workspaces: {cols} columns of {rows}."
+msgstr "{n} espaces de travail : {cols} colonnes de {rows}."
+
+msgid "While the screen is locked, GNOME's own rule applies."
+msgstr "Écran verrouillé, la règle de GNOME s'applique."

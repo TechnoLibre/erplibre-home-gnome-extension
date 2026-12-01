@@ -28,6 +28,7 @@ import {InventoryService} from './lib/inventory-service.js';
 import {listMpvEntriesSync, sendMpvCommand} from './lib/mpv-state.js';
 import {runSchemaMigrations} from './lib/migrations.js';
 import {PANEL_SPACING_KEY, applyPanelSpacing} from './lib/panel-style.js';
+import {WorkspaceLayoutController} from './lib/workspace-layout-shell.js';
 import {windowMaximizeFlags, unmaximizeWindow, maximizeWindow, defaultSeat}
     from './lib/shell-compat.js';
 import {indicatorDescriptor as controllerDescriptor}
@@ -191,6 +192,7 @@ export default class ERPLibreHomeExtension extends Extension {
     #claudeState = null;
     #inventory = null;
     #configSource = null;
+    #workspaceLayout = null;
 
     enable() {
         this.#dbus = Gio.DBusExportedObject.wrapJSObject(IFACE_XML, this);
@@ -283,7 +285,38 @@ export default class ERPLibreHomeExtension extends Extension {
             () => this._applySpacingToAll());
         this.#signalIds.push(spacingSig);
 
+        this._startLayout();
         console.log('[ERPLibreHome] enabled');
+    }
+
+    /**
+     * Starts the workspace layout controller: Mutter's layout from
+     * `workspace-layout`, and in a grid the switch animation and the
+     * grid's dynamic workspace policy.
+     */
+    _startLayout() {
+        try {
+            this.#workspaceLayout = new WorkspaceLayoutController({
+                settings: this.#settings,
+                log: m => console.log(`[ERPLibreHome] ${m}`),
+            });
+            this.#workspaceLayout.enable();
+        } catch (e) {
+            this.#workspaceLayout = null;
+            console.log(`[ERPLibreHome] workspace layout: ${e.message}`);
+        }
+    }
+
+    /**
+     * Stops the workspace layout controller: GNOME's layout is written
+     * back and GNOME's own dynamic workspace policy runs at its next
+     * check.
+     */
+    _stopLayout() {
+        try { this.#workspaceLayout?.disable(); } catch (e) {
+            console.log(`[ERPLibreHome] workspace layout: ${e.message}`);
+        }
+        this.#workspaceLayout = null;
     }
 
     /**
@@ -346,6 +379,7 @@ export default class ERPLibreHomeExtension extends Extension {
         try { this.#inventory?.stop(); } catch (_e) {}
         this.#inventory = null;
         this.#registry = null;
+        this._stopLayout();
         this.#settings = null;
         console.log('[ERPLibreHome] disabled');
     }

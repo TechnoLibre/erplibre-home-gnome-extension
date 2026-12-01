@@ -29,6 +29,38 @@
       <summary>Horizontal padding, in pixels on each side, of this extension's top-bar buttons (the theme uses 12)</summary>
     </key>
 
+    <!-- Workspaces: per machine, never part of the git sync.
+         The names are GNOME's own workspace-names key of
+         org.gnome.desktop.wm.preferences. The layout goes with the
+         number of workspaces, which is the machine's own as well. -->
+    <key name="workspace-layout" type="s">
+      <choices>
+        <choice value="horizontal"/>
+        <choice value="vertical"/>
+        <choice value="grid"/>
+      </choices>
+      <default>"horizontal"</default>
+      <summary>Layout of the workspaces: horizontal (left to right, GNOME's own, left untouched), vertical (top to bottom) or grid (workspace-grid-fixed tells which side is set)</summary>
+    </key>
+    <key name="workspace-grid-fixed" type="s">
+      <choices>
+        <choice value="rows"/>
+        <choice value="columns"/>
+      </choices>
+      <default>"rows"</default>
+      <summary>Side of the grid layout that is set: rows (workspace-grid-rows rows, filled column by column, the columns following from the number of workspaces) or columns (workspace-grid-columns columns, filled row by row, the rows following)</summary>
+    </key>
+    <key name="workspace-grid-rows" type="i">
+      <range min="2" max="8"/>
+      <default>2</default>
+      <summary>Rows of the grid layout when workspace-grid-fixed is rows; the columns follow from the number of workspaces</summary>
+    </key>
+    <key name="workspace-grid-columns" type="i">
+      <range min="2" max="8"/>
+      <default>2</default>
+      <summary>Columns of the grid layout when workspace-grid-fixed is columns; the rows follow from the number of workspaces</summary>
+    </key>
+
     <!-- Terminals: per machine, never part of the git sync -->
     <key name="terminal-app" type="s">
       <choices>

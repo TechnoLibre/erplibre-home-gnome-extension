@@ -30,6 +30,48 @@ migrations that are not auto-applied.
   entry labelled by its folder name, as the panel's Add path makes one.
   The group's description says what Add folders… and the Pencil menu's
   Add path… each add.
+- Workspace layout (`workspace-layout`: `horizontal`, `vertical` or
+  `grid`; `workspace-grid-fixed`: `rows`, the default, or `columns`;
+  `workspace-grid-rows` and `workspace-grid-columns`, 2 to 8, default 2;
+  all out of the git sync). `horizontal`, the default, leaves GNOME's layout untouched.
+  `vertical` sets one column through Mutter's `override_workspace_layout`
+  (rows -1), which GNOME Shell runs top to bottom for the switch
+  animation, the overview, the swipes and Ctrl+Alt+Up/Down; the
+  overview's workspace thumbnails and the Ctrl+Alt+arrows switcher popup
+  stay a row in every layout. `grid` sets the fixed side and the other
+  side the workspace count needs, written again when the count changes:
+  fixed rows are filled column by column (`vertical_layout` true, 2 rows:
+  1 3 5 over 2 4 6), fixed columns row by row. Mutter moves through the grid with Ctrl+Alt+arrows, and the
+  switch animation, which GNOME Shell slides sideways for anything but a
+  single column, slides along the real direction, diagonals included;
+  the overview and the swipe gestures stay a single row. When GNOME
+  Shell lacks one of the members the grid animation overrides, it logs
+  once and is not tried again until the layout leaves grid. disable() writes
+  GNOME's layout back (one row) when it had been changed. GNOME's
+  `dynamic-workspaces` and `num-workspaces` are never written by
+  enable/disable: the preferences' Workspace layout group offers, for a
+  grid, an explicit « Use R × C fixed workspaces » button and « Back to
+  dynamic workspaces ».
+- Grid on dynamic workspaces: GNOME's tracker kept one empty workspace at
+  the end and removed empty ones in the middle, so a grid had no row to
+  go down to and its windows changed cells. In grid mode with
+  `dynamic-workspaces` on, the extension replaces the tracker's
+  `_checkWorkspaces` (`GridDynamicWorkspaces`): the lines up to the last
+  used workspace (columns with fixed rows, rows with fixed columns) stay
+  whole and one empty line follows them, a column on the right or a row
+  below (`gridWorkspacePlan`), extra lines are removed from the end only.
+  The active workspace is kept but sizes nothing, as in GNOME's check, so
+  standing in the empty line adds none; with fixed rows its column is
+  kept whole, as Mutter's switch sound misses the end of a ragged last
+  column. It also turns
+  `WindowManager.insertWorkspace` into a no-op in the grid: GNOME's moved
+  every window at or after the insertion one index up (the keyboard
+  prepend at the first workspace, a drop between overview thumbnails).
+  GNOME's emptiness rules, pause and minimum are kept; a tracker of
+  another shape leaves GNOME's policy in place and logs once. Workspaces
+  still change place while the screen is locked (GNOME's check runs), on the fallback to
+  GNOME's check and on a Shell without `insertWorkspace`; a fixed number
+  avoids it.
 - Terminals indicator (`terminals`, on by default, before `controller` in
   the default `button-order`; its badge counts the ptyxis, gnome-terminal
   and kgx windows). Its menu opens a new terminal window in the home

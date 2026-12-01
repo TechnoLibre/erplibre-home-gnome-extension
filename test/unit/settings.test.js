@@ -242,11 +242,13 @@ test('the legacy migration never lowers schema-version', async () => {
 });
 
 // Kept on this machine: the inventory enrolment is per workstation, and
-// the terminal installed, its windows and the room left in the top bar
-// differ from one machine to the next.
+// the terminal installed, its windows, the room left in the top bar and
+// the workspace layout differ from one machine to the next.
 const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
     'inventory-apply-request', 'terminal-app', 'panel-icon-spacing',
-    'terminals-sort', 'terminal-layouts', 'terminal-layout-autorestore'];
+    'terminals-sort', 'terminal-layouts', 'terminal-layout-autorestore',
+    'workspace-layout', 'workspace-grid-fixed', 'workspace-grid-rows',
+    'workspace-grid-columns'];
 
 test('SCHEMA_KEYS is every gschema key but the local ones', () => {
     const expected = [...schemaDefaults().keys()]

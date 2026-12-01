@@ -1556,3 +1556,75 @@ msgstr ""
 
 msgid "Confirm deletion"
 msgstr ""
+
+msgid "Workspace layout"
+msgstr ""
+
+msgid "How the workspaces are laid out. Mutter follows it for the switch shortcuts (Ctrl+Alt+arrows) and the workspaces indicator draws its menu from it."
+msgstr ""
+
+msgid "GNOME's own layout, left untouched."
+msgstr ""
+
+msgid "GNOME Shell runs the switch animation, the overview and the touchpad swipe top to bottom; the workspace thumbnails and the switcher popup stay a row. Ctrl+Alt+Up/Down switch; GNOME Shell ignores the left/right shortcuts (Super+Page Up/Down) in this layout."
+msgstr ""
+
+msgid "Ctrl+Alt+arrows move through the grid and the switch slides the same way. The overview and the touchpad swipe still show a single row."
+msgstr ""
+
+msgid "Left to right"
+msgstr ""
+
+msgid "Top to bottom"
+msgstr ""
+
+msgid "Grid"
+msgstr ""
+
+msgid "Fix"
+msgstr ""
+
+msgid "Number of rows"
+msgstr ""
+
+msgid "Number of columns"
+msgstr ""
+
+msgid "Rows"
+msgstr ""
+
+msgid "The columns follow from the number of workspaces."
+msgstr ""
+
+msgid "Columns"
+msgstr ""
+
+msgid "The rows follow from the number of workspaces."
+msgstr ""
+
+msgid "Dynamic workspaces are on"
+msgstr ""
+
+msgid "GNOME adds and removes workspaces as windows open and close. In a grid, the rows in use stay whole and one empty row stays below them: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+msgstr ""
+
+msgid "Fixed workspaces"
+msgstr ""
+
+msgid "Back to dynamic workspaces"
+msgstr ""
+
+msgid "Use {rows} × {cols} fixed workspaces"
+msgstr ""
+
+msgid "{n} workspaces: {rows} rows of {cols}."
+msgstr ""
+
+msgid "GNOME adds and removes workspaces as windows open and close. In a grid, the columns in use stay whole and one empty column stays on their right: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+msgstr ""
+
+msgid "{n} workspaces: {cols} columns of {rows}."
+msgstr ""
+
+msgid "While the screen is locked, GNOME's own rule applies."
+msgstr ""

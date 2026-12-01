@@ -273,6 +273,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `enable-film` (`b`), `films` (`s`) — deprecated, read once by the v1→v2 migration into `enable-media` and `media`
 - `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; `terminals-sort` (`s`: `monitor`, `memory`) — order of the shells in the terminals menu; both stay out of the git sync
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — the saved layouts of terminal windows; `terminal-layout-autorestore` (`s`) — the name of the layout restored at login, empty = none; both stay out of the git sync
+- `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all four stay out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
 - `panel-icon-spacing` (`i`, 0 to 12, default `4`) — padding in pixels on each side of this extension's top-bar buttons (the theme uses 12); lower brings the icons closer; set from Buttons → Top bar → Icon spacing, applied live; stays out of the git sync
@@ -433,6 +434,65 @@ session) does not prevent the next restore, and an indicator rebuilt
 during the five seconds (panel rearranged, settings synchronised)
 restores in its place.
 
+## Workspace layout
+
+Buttons → Workspace layout lays the workspaces out left to right
+(GNOME's own layout, which the extension then leaves untouched), top to
+bottom, or in a grid. The layout is Mutter's: the switch shortcuts move
+through it.
+
+A grid fixes either its number of rows (**Fix: Number of rows**, the
+default) or its number of columns, 2 to 8; the other side follows the
+number of workspaces. Fixed rows fill the grid column by column, top to
+bottom then the next column on the right: with 2 rows, 6 workspaces read
+1 3 5 over 2 4 6. Fixed columns fill it row by row: with 2 columns,
+1 2 over 3 4 over 5 6.
+
+| Layout        | Ctrl+Alt+arrows | Switch animation        | Overview, touchpad swipe |
+|---------------|-----------------|-------------------------|--------------------------|
+| Left to right | left, right     | GNOME Shell's           | GNOME Shell's, one row   |
+| Top to bottom | up, down        | GNOME Shell's, vertical | GNOME Shell's, vertical (thumbnails a row) |
+| Grid          | all four        | along the real direction, diagonals included (the extension's) | one row |
+
+Top to bottom is native to GNOME Shell for the switch animation, the
+overview and the touchpad swipe; the overview's workspace thumbnails and
+the switcher popup shown by Ctrl+Alt+arrows stay a row in every layout.
+GNOME Shell then ignores the left/right shortcuts, Super+Page Up/Down
+included: use Ctrl+Alt+Up/Down.
+A grid is held by Mutter, but GNOME Shell draws any layout other than a
+single column as one row. The extension makes the switch animation slide
+along the real direction by overriding, in grid mode only, four members
+of GNOME Shell's workspace animation; the overview, the workspace
+thumbnails and the touchpad swipe stay a single row. Should a GNOME
+release rename one of these members, the grid keeps working with GNOME
+Shell's sideways slide, and the log says so.
+
+With dynamic workspaces, GNOME keeps a single empty workspace at the end
+and removes an empty one in the middle, which would move every later
+workspace to another cell. In grid mode the extension replaces that
+policy: the lines up to the last workspace in use (the columns with
+fixed rows, the rows with fixed columns) stay whole, even with empty
+workspaces among them, and one empty line follows them, a column on the
+right or a row below, so Ctrl+Alt+arrows from a workspace in use always
+find a workspace. Opening a window in the empty line adds one after it;
+standing in it adds none, so stepping further from there stays put. With
+fixed rows, the column of the workspace you stand on stays whole. Once
+a line past the empty one is empty and left, it goes. The extension also turns off GNOME's
+workspace insertion in a grid: moving a window left from the first
+workspace (Ctrl+Shift+Alt+Left) leaves it there, and a window dropped
+between two overview thumbnails goes to the workspace after the gap.
+Workspaces can still change place in three cases: while the screen is
+locked, GNOME's own policy removes empty workspaces in the middle; a GNOME
+release whose workspace tracker no
+longer matches keeps GNOME's policy, and one without the insertion call
+keeps GNOME's insertion, each said in the log; a check that fails runs
+GNOME's. A fixed number of workspaces avoids all three. The group also shows **Use R × C fixed
+workspaces**, which switches GNOME to a fixed number of workspaces, and
+**Back to dynamic workspaces** undoes it. These two
+buttons are the only places that write GNOME's own settings
+(`dynamic-workspaces`, `num-workspaces`); enabling or disabling the
+extension never does. Disabling it writes GNOME's layout back.
+
 ## D-Bus
 
 Object path `/org/gnome/Shell/Extensions/ERPLibreHome`, interface
@@ -472,6 +532,8 @@ Per ERPLibre instance: `keepass_db`, `keepass_keyfile` (optional), `keepass_yubi
 - DRM streaming sites (Netflix, Crunchyroll, etc.) only work via the browser launcher.
 - Network scan does not require root but cannot find SSH on non-default ports.
 - Git sync resolves conflicts as last-write-wins; manual merges may be required.
+- In a grid layout, the overview, the workspace thumbnails and the touchpad swipe show a single row; only the switch animation follows the grid.
+- In every layout, the overview's workspace thumbnails and the switcher popup shown by Ctrl+Alt+arrows stay a row, top to bottom included.
 
 ## Development
 
@@ -495,6 +557,7 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `enable-film` (`b`), `films` (`s`) — dépréciées, lues une fois par la migration v1→v2 vers `enable-media` et `media`
 - `terminal-app` (`s` : `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — le terminal que lance chaque action « ouvrir dans un terminal » ; `auto` prend le premier de ptyxis, gnome-terminal, xterm, kgx, et un terminal nommé absent revient à `auto` ; `terminals-sort` (`s` : `monitor`, `memory`) — ordre des shells dans le menu des terminaux ; les deux restent hors de la synchronisation git
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — les dispositions enregistrées des fenêtres de terminal ; `terminal-layout-autorestore` (`s`) — le nom de la disposition restaurée à l'ouverture de session, vide = aucune ; les deux restent hors de la synchronisation git
+- `workspace-layout` (`s` : `horizontal`, `vertical`, `grid`, défaut `horizontal`), `workspace-grid-fixed` (`s` : `rows`, `columns`, défaut `rows` : le côté de la grille qui est fixé), `workspace-grid-rows` et `workspace-grid-columns` (`i`, 2 à 8, défaut `2`) — la disposition des espaces de travail, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; les quatre restent hors de la synchronisation git
 - `button-order` (`as`) — ordre gauche → droite
 - `panel-box` (`s`, défaut `left`) — `left` (côté droit de la zone gauche, juste avant l'horloge centrale), `center` ou `right`
 - `panel-icon-spacing` (`i`, 0 à 12, défaut `4`) — marge en pixels de chaque côté des boutons de cette extension dans la barre du haut (le thème en met 12) ; plus bas rapproche les icônes ; réglée dans Buttons → Barre du haut → Espacement des icônes, appliquée à chaud ; reste hors de la synchronisation git
@@ -665,6 +728,69 @@ démarrage : un répertoire d'exécution qui survit à une déconnexion
 suivante, et un indicateur reconstruit pendant les cinq secondes
 (panneau réarrangé, réglages synchronisés) restaure à sa place.
 
+## Disposition des espaces de travail
+
+Buttons → Disposition des espaces de travail dispose les espaces de
+gauche à droite (la disposition de GNOME, que l'extension laisse alors
+telle quelle), de haut en bas, ou en grille. La disposition est celle
+de Mutter : les raccourcis de changement la parcourent.
+
+Une grille fixe soit son nombre de lignes (**Fixer : Nombre de lignes**,
+le défaut), soit son nombre de colonnes, de 2 à 8 ; l'autre côté suit le
+nombre d'espaces de travail. Des lignes fixes remplissent la grille
+colonne par colonne, de haut en bas puis la colonne suivante à droite :
+avec 2 lignes, 6 espaces se lisent 1 3 5 sur 2 4 6. Des colonnes fixes la
+remplissent ligne par ligne : avec 2 colonnes, 1 2 sur 3 4 sur 5 6.
+
+| Disposition        | Ctrl+Alt+flèches | Animation du changement   | Vue d'ensemble, balayage du pavé |
+|--------------------|------------------|---------------------------|----------------------------------|
+| De gauche à droite | gauche, droite   | celle de GNOME Shell      | celles de GNOME Shell, une rangée |
+| De haut en bas     | haut, bas        | celle de GNOME Shell, verticale | celles de GNOME Shell, verticales (vignettes en rangée) |
+| Grille             | les quatre       | dans le sens réel, diagonales comprises (celle de l'extension) | une rangée |
+
+De haut en bas est natif dans GNOME Shell pour l'animation du
+changement, la vue d'ensemble et le balayage du pavé tactile ; les
+vignettes des espaces de la vue d'ensemble et la fenêtre du sélecteur
+qu'affiche Ctrl+Alt+flèches restent une rangée dans toute disposition.
+GNOME Shell ignore alors les raccourcis gauche/droite, Super+Page
+préc./suiv. compris : utiliser Ctrl+Alt+Haut/Bas. Une grille est tenue par Mutter, mais GNOME Shell
+dessine toute disposition autre qu'une colonne unique comme une rangée.
+L'extension fait glisser l'animation du changement dans le sens réel en
+remplaçant, en mode grille seulement, quatre membres de l'animation des
+espaces de travail de GNOME Shell ; la vue d'ensemble, les vignettes des
+espaces et le balayage du pavé tactile restent une rangée. Si une version
+de GNOME renomme l'un de ces membres, la grille fonctionne toujours avec
+le glissement latéral de GNOME Shell, et le journal le dit.
+
+Avec les espaces dynamiques, GNOME garde un seul espace vide à la fin et
+retire un espace vide du milieu, ce qui déplacerait chaque espace
+suivant dans une autre case. En mode grille, l'extension remplace cette
+règle : jusqu'au dernier espace utilisé, les colonnes (lignes fixes) ou
+les lignes (colonnes fixes) restent entières, même avec des espaces vides
+parmi elles, et une colonne vide reste à leur droite, ou une ligne vide
+en dessous ; Ctrl+Alt+flèches depuis un espace utilisé trouvent toujours
+un espace. Ouvrir une fenêtre dans cette colonne ou ligne vide en ajoute
+une autre ; s'y trouver n'en ajoute aucune, donc avancer plus loin
+depuis là ne bouge pas. En lignes fixes, la colonne de l'espace où l'on
+se trouve reste entière. Une colonne ou une ligne au-delà de la vide s'en
+va une fois vide et quittée. L'extension coupe aussi
+l'insertion d'espaces de GNOME en grille : déplacer une fenêtre vers la
+gauche depuis le premier espace (Ctrl+Maj+Alt+Gauche) la laisse là, et
+une fenêtre déposée entre deux vignettes de la vue d'ensemble va dans
+l'espace qui suit l'écart. Des espaces peuvent encore changer de place
+dans trois cas : écran verrouillé, la règle de GNOME retire les espaces vides
+du milieu ; une version de GNOME
+dont le suivi des espaces ne correspond plus garde la règle de GNOME, et
+une version sans l'appel d'insertion garde l'insertion de GNOME, chacune
+le disant dans le journal ; une vérification qui échoue exécute celle de
+GNOME. Un nombre fixe d'espaces évite les trois. Le groupe propose aussi **Utiliser R × C espaces de
+travail fixes**, qui passe GNOME à un nombre fixe d'espaces, et
+**Revenir aux espaces de travail dynamiques** le défait. Ces deux
+boutons sont les
+seuls endroits qui écrivent les réglages de GNOME (`dynamic-workspaces`,
+`num-workspaces`) ; activer ou désactiver l'extension ne le fait jamais.
+La désactiver remet la disposition de GNOME.
+
 ## D-Bus
 
 Chemin d'objet `/org/gnome/Shell/Extensions/ERPLibreHome`, interface
@@ -704,6 +830,8 @@ Par instance ERPLibre : `keepass_db`, `keepass_keyfile` (optionnel), `keepass_yu
 - Les sites de streaming DRM (Netflix, Crunchyroll, etc.) ne fonctionnent que via le navigateur.
 - Le scan réseau n'exige pas root mais ne trouve pas SSH sur des ports non standards.
 - La sync Git résout les conflits en mode dernier-écrit-gagne ; un merge manuel peut être requis.
+- En grille, la vue d'ensemble, les vignettes des espaces et le balayage du pavé tactile montrent une seule rangée ; seule l'animation du changement suit la grille.
+- Dans toute disposition, de haut en bas comprise, les vignettes des espaces de la vue d'ensemble et la fenêtre du sélecteur qu'affiche Ctrl+Alt+flèches restent une rangée.
 
 ## Développement
 

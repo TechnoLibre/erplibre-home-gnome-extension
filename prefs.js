@@ -20,6 +20,13 @@ import {POLL_S, ENROLL_METHODS} from './lib/inventory.js';
 import {isValidCidrV4} from './lib/network.js';
 import {InventoryPrefs, messageFor, statusText}
     from './lib/inventory-prefs.js';
+import {WM_PREFS_SCHEMA, systemSettings} from './lib/workspaces.js';
+import {GRID_COLUMNS_KEY, GRID_COLUMNS_MAX, GRID_COLUMNS_MIN,
+    GRID_FIXED_KEY, GRID_FIXED_MODES, GRID_ROWS_KEY, GRID_ROWS_MAX,
+    GRID_ROWS_MIN, LAYOUT_KEY,
+    LAYOUT_MODES, layoutPrefsState,
+    normalizeFixed, normalizeMode, useFixedGrid}
+    from './lib/workspace-layout.js';
 import {TERMINAL_APP_CHOICES} from './lib/terminal-app.js';
 import {deleteFromStore, parseLayouts} from './lib/terminal-layout.js';
 import {fill} from './lib/terminal-model.js';
@@ -66,6 +73,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         }
         buttonsPage.add(togglesGroup);
         buttonsPage.add(this._buildSpacingGroup(settings));
+        buttonsPage.add(this._buildWorkspaceLayoutGroup(settings));
         buttonsPage.add(this._buildTerminalGroup(settings));
 
         const orderGroup = new Adw.PreferencesGroup({
@@ -548,6 +556,185 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
 
             list.append(row);
         }
+    }
+
+    /**
+     * « Workspace layout » group: `workspace-layout` as a combo, then for
+     * a grid the side it fixes (`workspace-grid-fixed`, a combo), the
+     * size of that side (one spin row, written to `workspace-grid-rows`
+     * or `workspace-grid-columns` as the combo says), and the number of
+     * workspaces (layoutPrefsState); the
+     * dynamic-workspaces note says that GNOME's own rule runs while the
+     * screen is locked. GNOME's own settings,
+     * dynamic-workspaces of org.gnome.mutter and num-workspaces of
+     * org.gnome.desktop.wm.preferences, are written by the two buttons
+     * only, on a click. The rows follow the keys while the window is
+     * open.
+     */
+    _buildWorkspaceLayoutGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: _('Workspace layout'),
+            description: _('How the workspaces are laid out. Mutter '
+                + 'follows it for the switch shortcuts (Ctrl+Alt+arrows) '
+                + 'and the workspaces indicator draws its menu from it.'),
+        });
+        const subtitles = {
+            horizontal: _('GNOME\'s own layout, left untouched.'),
+            vertical: _('GNOME Shell runs the switch animation, the '
+                + 'overview and the touchpad swipe top to bottom; the '
+                + 'workspace thumbnails and the switcher popup stay a '
+                + 'row. Ctrl+Alt+Up/Down switch; GNOME Shell ignores the '
+                + 'left/right shortcuts (Super+Page Up/Down) in this '
+                + 'layout.'),
+            grid: _('Ctrl+Alt+arrows move through the grid and the '
+                + 'switch slides the same way. The overview and the '
+                + 'touchpad swipe still show a single row.'),
+        };
+        const model = new Gtk.StringList();
+        for (const label of [_('Left to right'), _('Top to bottom'),
+            _('Grid')])
+            model.append(label);
+        const combo = new Adw.ComboRow({title: _('Workspace layout'), model});
+        group.add(combo);
+
+        const fixedModel = new Gtk.StringList();
+        for (const label of [_('Number of rows'), _('Number of columns')])
+            fixedModel.append(label);
+        const fixedCombo = new Adw.ComboRow({title: _('Fix'),
+            model: fixedModel});
+        group.add(fixedCombo);
+
+        // One spin row for the fixed side; its key follows the combo.
+        const sides = {
+            rows: {key: GRID_ROWS_KEY, min: GRID_ROWS_MIN,
+                max: GRID_ROWS_MAX, title: _('Rows'),
+                subtitle: _('The columns follow from the number of '
+                    + 'workspaces.'),
+                note: _('GNOME adds and removes workspaces as windows open '
+                    + 'and close. In a grid, the columns in use stay whole '
+                    + 'and one empty column stays on their right: the '
+                    + 'extension removes no workspace among them and '
+                    + 'inserts none. {lock} A fixed number keeps every '
+                    + 'workspace in place.'),
+                count: _('{n} workspaces: {cols} columns of {rows}.')},
+            columns: {key: GRID_COLUMNS_KEY, min: GRID_COLUMNS_MIN,
+                max: GRID_COLUMNS_MAX, title: _('Columns'),
+                subtitle: _('The rows follow from the number of '
+                    + 'workspaces.'),
+                note: _('GNOME adds and removes workspaces as windows open '
+                    + 'and close. In a grid, the rows in use stay whole and '
+                    + 'one empty row stays below them: the extension removes '
+                    + 'no workspace among them and inserts none. {lock} A '
+                    + 'fixed number keeps every workspace in place.'),
+                count: _('{n} workspaces: {rows} rows of {cols}.')},
+        };
+        const side = () => sides[normalizeFixed(
+            settings.get_string(GRID_FIXED_KEY))];
+        const sideAdjustment = new Gtk.Adjustment({lower: GRID_ROWS_MIN,
+            upper: GRID_ROWS_MAX, step_increment: 1, page_increment: 1});
+        const sideRow = new Adw.SpinRow({adjustment: sideAdjustment});
+        group.add(sideRow);
+
+        // The note's {lock}: GNOME Shell disables the extension while the
+        // screen is locked, so GNOME's own rule runs there.
+        const lockNote = _('While the screen is locked, GNOME\'s own rule '
+            + 'applies.');
+
+        const mutter = systemSettings(Gio, 'org.gnome.mutter');
+        const wmPrefs = systemSettings(Gio, WM_PREFS_SCHEMA);
+        const fixedRow = new Adw.ActionRow({
+            title: _('Dynamic workspaces are on'),
+        });
+        const fixedBtn = new Gtk.Button({valign: Gtk.Align.CENTER});
+        fixedRow.add_suffix(fixedBtn);
+        group.add(fixedRow);
+
+        const dynamicRow = new Adw.ActionRow({
+            title: _('Fixed workspaces'),
+        });
+        const dynamicBtn = new Gtk.Button({
+            label: _('Back to dynamic workspaces'),
+            valign: Gtk.Align.CENTER,
+        });
+        dynamicRow.add_suffix(dynamicBtn);
+        group.add(dynamicRow);
+
+        const state = () => layoutPrefsState({
+            mode: settings.get_string(LAYOUT_KEY),
+            fixed: settings.get_string(GRID_FIXED_KEY),
+            rows: settings.get_int(GRID_ROWS_KEY),
+            columns: settings.get_int(GRID_COLUMNS_KEY),
+            dynamic: mutter && wmPrefs
+                ? mutter.get_boolean('dynamic-workspaces') : null,
+            numWorkspaces: wmPrefs?.get_int('num-workspaces') ?? 0,
+        });
+        const sync = () => {
+            const mode = normalizeMode(settings.get_string(LAYOUT_KEY));
+            const idx = LAYOUT_MODES.indexOf(mode);
+            if (combo.get_selected() !== idx) combo.set_selected(idx);
+            combo.set_subtitle(subtitles[mode]);
+            const st = state();
+            const fixedIdx = GRID_FIXED_MODES.indexOf(st.fixed);
+            if (fixedCombo.get_selected() !== fixedIdx)
+                fixedCombo.set_selected(fixedIdx);
+            const s = sides[st.fixed];
+            sideAdjustment.lower = s.min;
+            sideAdjustment.upper = s.max;
+            sideRow.set_title(s.title);
+            sideRow.set_subtitle(s.subtitle);
+            if (sideRow.get_value() !== st.span) sideRow.set_value(st.span);
+            fixedCombo.set_visible(st.showGrid);
+            sideRow.set_visible(st.showGrid);
+            fixedRow.set_visible(st.showFixed);
+            fixedRow.set_subtitle(fill(s.note, {lock: lockNote}));
+            fixedBtn.set_label(fill(
+                _('Use {rows} × {cols} fixed workspaces'),
+                {rows: st.rows, cols: st.columns}));
+            dynamicRow.set_visible(st.showDynamic);
+            dynamicRow.set_subtitle(fill(s.count,
+                {n: wmPrefs?.get_int('num-workspaces') ?? 0,
+                    rows: st.gridRows, cols: st.gridColumns}));
+        };
+        combo.connect('notify::selected', () => {
+            const value = LAYOUT_MODES[combo.get_selected()] ?? 'horizontal';
+            if (settings.get_string(LAYOUT_KEY) !== value)
+                settings.set_string(LAYOUT_KEY, value);
+        });
+        fixedCombo.connect('notify::selected', () => {
+            const value = GRID_FIXED_MODES[fixedCombo.get_selected()];
+            if (value && settings.get_string(GRID_FIXED_KEY) !== value)
+                settings.set_string(GRID_FIXED_KEY, value);
+        });
+        sideRow.connect('notify::value', () => {
+            const {key} = side();
+            const value = Math.round(sideRow.get_value());
+            if (settings.get_int(key) !== value) settings.set_int(key, value);
+        });
+        fixedBtn.connect('clicked', () => {
+            const st = state();
+            useFixedGrid(wmPrefs, mutter, st.rows, st.columns);
+        });
+        dynamicBtn.connect('clicked',
+            () => mutter.set_boolean('dynamic-workspaces', true));
+
+        const sigs = [
+            [settings, settings.connect(`changed::${LAYOUT_KEY}`, sync)],
+            ...[GRID_FIXED_KEY, GRID_ROWS_KEY, GRID_COLUMNS_KEY].map(key =>
+                [settings, settings.connect(`changed::${key}`, sync)]),
+        ];
+        if (mutter) {
+            sigs.push([mutter,
+                mutter.connect('changed::dynamic-workspaces', sync)]);
+        }
+        if (wmPrefs) {
+            sigs.push([wmPrefs,
+                wmPrefs.connect('changed::num-workspaces', sync)]);
+        }
+        group.connect('destroy', () => {
+            for (const [obj, id] of sigs) obj.disconnect(id);
+        });
+        sync();
+        return group;
     }
 
     /**

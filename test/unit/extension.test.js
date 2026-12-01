@@ -2,7 +2,7 @@ import {test, beforeEach, afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {fake, makeSettings, settle, udevDevice, answer}
+import {fake, makeSettings, settle, udevDevice, answer, workspaceManager}
     from './gjs-fake.js';
 
 // After gjs-fake.js: extension.js imports gi:// modules statically.
@@ -225,6 +225,29 @@ test('a failed pull leaves enable whole', async () => {
     await enabled({'enable-git-sync': true, 'git-sync-path': repo});
     assert.equal(fake.panel.length, 7);
     assert.ok(fake.spawned.some(s => s.argv[0] === 'git'));
+});
+
+test('the workspace layout is applied from enable to disable', async () => {
+    const wm = workspaceManager({count: 4});
+    globalThis.global = {workspace_manager: wm};
+    try {
+        await enabled({'workspace-layout': 'grid'});
+        // The default grid: 2 fixed rows, filled column by column.
+        assert.deepEqual(wm.overrides, [[0, true, 2, 2]]);
+        fake.settings.set_string('workspace-layout', 'vertical');
+        assert.deepEqual(wm.overrides.at(-1), [0, true, -1, 1]);
+        ext.disable();
+        ext = null;
+        // GNOME's own layout back: one row.
+        assert.deepEqual(wm.overrides.at(-1), [0, false, 1, -1]);
+        // Neither GNOME setting is touched by enable or disable.
+        assert.equal(fake.schemas['org.gnome.mutter']
+            .get_boolean('dynamic-workspaces'), true);
+        assert.equal(fake.schemas['org.gnome.desktop.wm.preferences']
+            .get_int('num-workspaces'), 4);
+    } finally {
+        delete globalThis.global;
+    }
 });
 
 test('each mounted button carries the panel-icon-spacing padding',
