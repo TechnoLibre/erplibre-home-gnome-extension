@@ -27,8 +27,6 @@ test('parseSshConfig empty', () => {
     assert.deepEqual(parseSshConfig(''), []);
 });
 
-// Only an Include before the first Host is covered: one inside a Host
-// block is kept by the parser as a field of that Host.
 test('parseSshConfig ignores an Include before the first Host', () => {
     const hosts = parseSshConfig([
         'Include ~/.ssh/config.d/*',
@@ -36,6 +34,22 @@ test('parseSshConfig ignores an Include before the first Host', () => {
         'Host gw',
         '    HostName 10.4.4.1',
         'Host db',
+        '    User ops',
+    ].join('\n'));
+    assert.deepEqual(hosts.map(h => h.alias), ['gw', 'db']);
+    assert.deepEqual(hosts[0].fields, {HostName: '10.4.4.1'});
+    assert.deepEqual(hosts[1].fields, {User: 'ops'});
+});
+
+test('parseSshConfig ignores an Include inside a Host block', () => {
+    // Include is a directive of ssh_config itself, never a host option:
+    // kept as a field it would show as a property of the host above it.
+    const hosts = parseSshConfig([
+        'Host gw',
+        '    HostName 10.4.4.1',
+        '    Include ~/.ssh/config.d/*',
+        'Host db',
+        '    INCLUDE extra.conf',
         '    User ops',
     ].join('\n'));
     assert.deepEqual(hosts.map(h => h.alias), ['gw', 'db']);

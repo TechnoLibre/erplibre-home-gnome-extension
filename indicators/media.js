@@ -9,7 +9,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {parseList, serializeList} from '../lib/settings.js';
 import {buildBrowserArgv, buildMpvArgv, buildVlcArgv, buildSpotifyArgv,
-    formatPosition, spawnDetached} from '../lib/spawn.js';
+    formatPosition, normalisePosition, spawnDetached} from '../lib/spawn.js';
 import {buildMediaLabel, defaultMediaEntry, isSpotifyUrl, normaliseKind,
     nextEpisodeUrl, nextEpisodeLabel, formatLastPlayed,
     sortEntries, filterEntries, formatProgress}
@@ -19,6 +19,7 @@ import {MediaLibraryDialog} from '../ui/media-library-dialog.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip} from '../lib/badges.js';
 import {_} from '../lib/i18n.js';
+import {requireProgram} from '../lib/programs.js';
 import {logInfo, logWarn} from '../lib/log.js';
 import {writeMpvEntry, deleteMpvEntry, listMpvEntriesSync}
     from '../lib/mpv-state.js';
@@ -80,9 +81,9 @@ class MediaIndicator extends PanelMenu.Button {
         const audio = films.filter(
             f => normaliseKind(f.kind) === 'audio').length;
         return formatBadgeTooltip([
-            {count: videos, label: 'videos'},
-            {count: audio,  label: 'audio'},
-        ]) || '0 media';
+            {count: videos, label: _('videos')},
+            {count: audio,  label: _('audio')},
+        ]) || _('0 media');
     }
 
     _refreshBadge() {
@@ -353,6 +354,11 @@ class MediaIndicator extends PanelMenu.Button {
     }
 
     async _launchMpvTracked(film) {
+        if (!await requireProgram('mpv', {notify: _notify,
+            title: 'Stream Deck',
+            hint: _('{program} is missing: install it to use this action.')
+                .replace('{program}', 'mpv')}))
+            return;
         const runtimeDir = GLib.get_user_runtime_dir()
             || GLib.get_tmp_dir();
         // 12 hex chars from urandom-ish via GLib UUID is overkill;
@@ -362,7 +368,8 @@ class MediaIndicator extends PanelMenu.Button {
             + Math.floor(Math.random() * 1e6).toString(36);
         const socketPath = `${runtimeDir}/sdt-mpv-${tag}.sock`;
 
-        const argv = buildMpvArgv(film.url, film.position || '');
+        const argv = buildMpvArgv(film.url, normalisePosition(
+            film.position || '', m => logWarn('film', m)));
         argv.push(`--input-ipc-server=${socketPath}`);
         if (film.name) argv.push(`--title=${film.name}`);
 
@@ -462,7 +469,7 @@ class MediaIndicator extends PanelMenu.Button {
 
     _openAddDialog() {
         const dlg = new MediaDialog({
-            title: 'Add media',
+            title: _('Add media'),
             onConfirm: data => {
                 const list = parseList(this._settings.get_string('media'));
                 list.push(defaultMediaEntry(data));
@@ -474,7 +481,7 @@ class MediaIndicator extends PanelMenu.Button {
 
     _editEntry(entry) {
         const dlg = new MediaDialog({
-            title: 'Edit media',
+            title: _('Edit media'),
             entry,
             onConfirm: data => {
                 const list = parseList(this._settings.get_string('media'));

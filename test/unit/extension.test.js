@@ -421,3 +421,176 @@ test('the strings of the deck menu and the notification are translated',
                     `${other}: ${id}`);
         }
     });
+
+test('a second enable does not rerun the v1 to v2 migration', async () => {
+    await enabled({'migration-done': false, 'schema-version': 1,
+        'films': '[{"id": "f1"}]'});
+    assert.equal(fake.settings.get_int('schema-version'), 2);
+    assert.equal(fake.settings.get_boolean('migration-done'), true);
+    assert.deepEqual(JSON.parse(fake.settings.get_string('media')),
+        [{kind: 'video', id: 'f1'}]);
+    // The user empties the media list; the films list stays as it was.
+    fake.settings.set_string('media', '[]');
+    const settings = fake.settings;
+    ext.disable();
+    ext = new ERPLibreHomeExtension({
+        uuid: 'erplibre-home@technolibre.ca', path: fake.root});
+    ext.enable();
+    await settle();
+    assert.equal(settings.get_int('schema-version'), 2);
+    assert.equal(settings.get_string('media'), '[]');
+});
+
+/** One ERPLibre checkout under fake.root, answered by the glob scan. */
+async function enabledWithCheckout(overrides = {}) {
+    const dir = join(fake.root, 'erplibre01');
+    mkdirSync(join(dir, '.git'), {recursive: true});
+    writeFileSync(join(dir, 'env_var.sh'), 'export ERPLIBRE_PORT_HTTP=8071\n');
+    fake.programs = ['gnome-terminal'];
+    fake.onSpawn = argv => (argv[0] === '__sync__'
+        ? {stdout: `${dir}\n`} : {});
+    await enabled({'erplibre-auto-detect': true,
+        'erplibre-local-pattern': `${fake.root}/erplibre*`, ...overrides});
+    return dir;
+}
+
+test('ListInstances lists the remote and the local instances', async () => {
+    const dir = await enabledWithCheckout(
+        {instances: JSON.stringify([REMOTE])});
+    const listed = JSON.parse(ext.ListInstances());
+    assert.deepEqual(listed.map(i => [i.id, i.type]),
+        [['r1', 'remote'], [`local:${dir}`, 'local']]);
+    // The id is the same after a rescan.
+    await mounted('erplibre')._rescanThenRebuild();
+    assert.deepEqual(JSON.parse(ext.ListInstances()).map(i => i.id),
+        ['r1', `local:${dir}`]);
+});
+
+test('OpenInstance start_server on a local id runs make run there',
+    async () => {
+        const dir = await enabledWithCheckout();
+        assert.equal(ext.OpenInstance(`local:${dir}`, 'start_server'), true);
+        await settle();
+        assert.deepEqual(fake.spawned.map(s => s.argv)
+            .filter(a => a[0] === 'gnome-terminal'),
+        [['gnome-terminal', `--working-directory=${dir}`, '--', 'bash',
+            '-lc', 'make run; exec bash']]);
+    });
+
+const panelIds = () => fake.panel.map(p => p.role.split('-').at(-1));
+
+test('enable-<id> and button-order apply live, without re-enable',
+    async () => {
+        await enabled();
+        const pencil = mounted('pencil');
+        fake.panel = [];
+        fake.settings.set_boolean('enable-pencil', false);
+        assert.equal(pencil.destroyed, true, 'unmounted');
+        assert.deepEqual(fake.panel, [], 'nothing else remounted');
+        fake.settings.set_boolean('enable-pencil', true);
+        assert.deepEqual(panelIds(), ['pencil']);
+        assert.notEqual(mounted('pencil'), pencil, 'a new indicator');
+
+        fake.panel = [];
+        const order = ['controller', 'pencil', 'media', 'erplibre',
+            'network', 'device', 'summary'];
+        fake.settings.set_strv('button-order', order);
+        assert.deepEqual(panelIds(), order.filter(id => id !== 'summary'));
+        fake.panel = [];
+        fake.settings.set_strv('button-order', [...order].reverse());
+        assert.deepEqual(panelIds(),
+            [...order].reverse().filter(id => id !== 'summary'));
+    });
+
+test('the controller\'s Open prefs opens the preferences', async () => {
+    await enabled();
+    const item = mounted('controller').menu.items
+        .find(i => i.text === '⚙ Open prefs');
+    assert.ok(item);
+    item.activate();
+    assert.equal(fake.prefsOpened, 1);
+});
+
+test('disable destroys every indicator and leaves nothing running',
+    async () => {
+        fake.programs = ['nmap'];
+        fake.onSpawn = argv => (argv[0] === 'nmap' ? {hang: true} : {});
+        await enabled({'network-cidrs': ['10.4.4.0/24'],
+            'network-auto-refresh-sec': 60, 'device-auto-refresh-sec': 30});
+        const settings = fake.settings;
+        const indicators = fake.panel.map(p => p.indicator);
+        assert.equal(indicators.length, 6);
+        mounted('network')._startScan();
+        await settle();
+        const nmap = fake.spawned.find(s => s.argv[0] === 'nmap');
+        assert.ok(nmap, 'a scan runs');
+        ext.disable();
+        ext = null;
+        await settle();
+        assert.ok(indicators.every(i => i.destroyed), 'all destroyed');
+        assert.equal(nmap.killed, true, 'the scan is cancelled');
+        const repeating = fake.timeouts.filter(t =>
+            !t.removed && [60000, 30000].includes(t.ms));
+        assert.deepEqual(repeating, [], 'the refresh timers are removed');
+        assert.deepEqual(settings.handlers.map(h => h.signal), [],
+            'every settings handler is disconnected');
+    });
+
+test('a failed pull aborts the rebase, notifies, imports nothing',
+    async () => {
+        const repo = join(fake.root, 'sync');
+        mkdirSync(repo);
+        writeFileSync(join(repo, 'erplibre-home.json'), JSON.stringify({
+            schema_version: 2, settings: {paths: '[{"path": "/theirs"}]'}}));
+        fake.onSpawn = argv => (argv[0] === 'git' && argv[3] === 'pull'
+            ? {exit: 1} : {});
+        await enabled({'enable-git-sync': true, 'git-sync-path': repo});
+        await settle();
+        assert.deepEqual(fake.spawned.filter(s => s.argv[0] === 'git')
+            .map(s => s.argv), [PULL_ARGV(repo),
+            ['git', '-C', repo, 'rebase', '--abort']]);
+        assert.equal(fake.notified.length, 1);
+        assert.match(fake.notified[0][1], /Manual merge required/);
+        assert.equal(fake.settings.get_string('paths'), '[]');
+    });
+
+test('a successful pull imports the sync file', async () => {
+    const repo = join(fake.root, 'sync');
+    mkdirSync(repo);
+    writeFileSync(join(repo, 'erplibre-home.json'), JSON.stringify({
+        schema_version: 2, settings: {paths: '[{"path": "/theirs"}]'}}));
+    await enabled({'enable-git-sync': true, 'git-sync-path': repo});
+    await settle();
+    assert.equal(fake.settings.get_string('paths'), '[{"path": "/theirs"}]');
+    assert.deepEqual(fake.notified, []);
+    // The import itself schedules no write back.
+    assert.deepEqual(fake.timeouts.filter(t => t.ms === 5000 && !t.removed),
+        []);
+});
+
+test('a change of any synced key schedules the sync write', async () => {
+    const repo = join(fake.root, 'sync');
+    mkdirSync(repo);
+    await enabled({'enable-git-sync': true, 'git-sync-path': repo});
+    const changes = [
+        ['set_string', 'terminal-claude-cmd', 'claude --continue'],
+        ['set_strv', 'network-cidrs', ['10.9.9.0/24']],
+        ['set_string', 'network-ssh-user', 'ops'],
+        ['set_string', 'erplibre-local-pattern', '~/odoo*'],
+        ['set_boolean', 'erplibre-auto-detect', false],
+        ['set_int', 'device-auto-refresh-sec', 15],
+        ['set_string', 'media-sort-mode', 'alpha'],
+    ];
+    for (const [setter, key, value] of changes) {
+        const before = fake.timeouts.length;
+        fake.settings[setter](key, value);
+        assert.equal(fake.timeouts.slice(before)
+            .filter(t => t.ms === 5000).length, 1, key);
+    }
+    for (const key of ['schema-version']) {
+        const before = fake.timeouts.length;
+        fake.settings.set_int(key, 2);
+        assert.equal(fake.timeouts.slice(before)
+            .filter(t => t.ms === 5000).length, 0, key);
+    }
+});

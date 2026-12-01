@@ -1,24 +1,7 @@
-import {uuid4} from '../lib/settings.js';
-
-export function resolveLabel(entry) {
-    if (entry?.label && entry.label.trim() !== '') return entry.label;
-    const path = entry?.path || '';
-    if (path === '/') return '/';
-    const trimmed = path.replace(/\/+$/, '');
-    const idx = trimmed.lastIndexOf('/');
-    return idx >= 0 ? trimmed.slice(idx + 1) : trimmed;
-}
-
-export function defaultPathEntry({label = '', path = '', default_cmd} = {}) {
-    return {
-        id: uuid4(),
-        label,
-        path,
-        default_cmd: default_cmd || 'claude --resume',
-    };
-}
-
-// Indicator class + descriptor are added in Task 2.
+// Pure helpers, in lib/pencil-helpers.js so that the preferences, which
+// cannot load this file's Shell modules, build their entries alike.
+import {resolveLabel, defaultPathEntry} from '../lib/pencil-helpers.js';
+export {resolveLabel, defaultPathEntry};
 
 import {parseList, serializeList, pushRecent} from '../lib/settings.js';
 import {findTerminal, buildTerminalArgv, spawnDetached} from '../lib/spawn.js';
@@ -402,16 +385,12 @@ try {
                 }));
                 box.add_child(labelBox);
 
-                const defaultCmd = this._settings
-                    ? this._settings.get_string('terminal-claude-cmd')
-                    : 'claude --resume';
-
                 const resumeBtn = this._mkBtn(_('Resume'),
                     () => this._launch(entry, 'claude --resume'));
                 const freshBtn = this._mkBtn(_('Fresh'),
                     () => this._launch(entry, 'claude'));
                 const customBtn = this._mkBtn(_('Custom…'),
-                    () => this._launch(entry, defaultCmd));
+                    () => this._askCommand(entry));
                 const editBtn = this._mkBtn('✎',
                     () => this._editEntry(entry));
 
@@ -613,7 +592,7 @@ try {
                 if (!terminal) {
                     _notify(_('Stream Deck'),
                         _('No terminal found. Install gnome-terminal, '
-                          + 'kgx or xterm.'));
+                          + 'xterm or kgx.'));
                     return;
                 }
                 const argv = buildTerminalArgv({
@@ -629,6 +608,26 @@ try {
                     this._settings.set_string('recent-paths',
                         serializeList(pushRecent(recent, entry.path)));
                 }
+            }
+
+            /**
+             * Asks the command to run at `entry`'s path, prefilled with
+             * terminal-claude-cmd; an empty answer runs nothing.
+             */
+            _askCommand(entry) {
+                const value = this._settings
+                    ? this._settings.get_string('terminal-claude-cmd')
+                    : 'claude --resume';
+                const dlg = new RenameDialog({
+                    title: _('Command to run in {path}')
+                        .replace('{path}', resolveLabel(entry)),
+                    value,
+                    hint: _('command'),
+                    onConfirm: text => {
+                        if (text) this._launch(entry, text);
+                    },
+                });
+                dlg.open();
             }
 
             _openAddDialog() {
@@ -663,6 +662,12 @@ try {
                             this._settings.set_string('paths',
                                 serializeList(list));
                         }
+                    },
+                    onDelete: () => {
+                        const list = parseList(
+                            this._settings.get_string('paths'));
+                        this._settings.set_string('paths', serializeList(
+                            list.filter(e => e.id !== entry.id)));
                     },
                 });
                 dlg.open();

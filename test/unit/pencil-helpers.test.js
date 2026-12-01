@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {normPath, cwdMatchesPath, assignSessionsToPaths,
-    sessionMatchesFilter}
+    sessionMatchesFilter, addFolderEntries}
     from '../../lib/pencil-helpers.js';
 
 test('normPath: strips trailing slashes', () => {
@@ -118,4 +118,18 @@ test('sessionMatchesFilter: notify matches notification only', () => {
         'notify'), false);
     assert.equal(sessionMatchesFilter({status: 'working'},
         'notify'), false);
+});
+
+test('addFolderEntries: one entry per new folder, labelled by its name', () => {
+    const list = [{id: 'p1', label: 'Lab', path: '/srv/lab'}];
+    const out = addFolderEntries(list,
+        ['/srv/lab/', '/srv/alpha', '/srv/beta', '/srv/alpha/', '', '/']);
+    assert.deepEqual(out.map(e => [e.label, e.path]), [
+        ['Lab', '/srv/lab'], ['alpha', '/srv/alpha'], ['beta', '/srv/beta'],
+        ['/', '/']]);
+    assert.equal(out[0], list[0], 'the existing entry is kept as is');
+    assert.equal(list.length, 1, 'the given list is not modified');
+    assert.equal(new Set(out.map(e => e.id)).size, 4);
+    assert.ok(out.slice(1).every(e => e.default_cmd === 'claude --resume'));
+    assert.deepEqual(addFolderEntries(null, null), []);
 });

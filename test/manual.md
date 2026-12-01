@@ -8,7 +8,7 @@ Run after each `gnome-extensions enable` cycle.
 ## Foundation (Plan A)
 
 - [ ] Controller indicator shows in top bar with `input-gaming-symbolic` icon
-- [ ] Click → menu: About, Start gallery server… ▶, ERPLibre ▶, Games ▶, "Open prefs…"
+- [ ] Click → menu: Start gallery server… ▶, ERPLibre ▶, Games ▶, "⚙ Open prefs"
 - [ ] ERPLibre submenu is hidden (the deck program is not in the gallery list); "Window Tiler" starts from the `device` indicator's "Start deck program"
 - [ ] Games submenu lists every other game and excludes Window Tiler
 - [ ] Games submenu is hidden while the gallery neither runs nor starts and no folder of "Start gallery server…" can start it; it shows again once the gallery answers
@@ -20,9 +20,14 @@ Run after each `gnome-extensions enable` cycle.
 - [ ] After launching, re-opening the menu (or waiting ~2.5s + reopening) shows `● Running on http://localhost:8042`, the submenu title becomes "Gallery server (running) …", and an "Open in browser" item appears
 - [ ] Path entries show "— port busy" + are insensitive while running
 - [ ] After Ctrl-C in the gallery terminal, re-opening the menu shows `○ Offline` again and path entries become clickable
-- [ ] About item launches repo URL in browser
 - [ ] Open prefs item opens the preferences window
-- [ ] In prefs, "Buttons" page lists 6 indicators with toggles
+- [ ] In prefs, "Buttons" page lists 7 indicators with toggles (summary included)
+- [ ] Prefs › About shows the version of `metadata.json`
+- [ ] The prefs window has no Device page; the device menu shows a deck plugged or unplugged without « Re-scan USB »
+- [ ] Prefs › Network edits the CIDR ranges: a valid range is added, an invalid one stays in the field; the trash button removes one
+- [ ] Prefs › Pencil, Media and ERPLibre list the paths, media and remote instances, each with a trash button that removes it
+- [ ] Prefs › Pencil › Paths: the description under the group title speaks of Add folders… and of the Pencil menu's Add path…, not of an edit dialog
+- [ ] Prefs › Pencil › Add folders… opens a folder chooser; selecting three folders (Ctrl+click) adds three paths, each labelled by its folder name; a folder already listed is not added twice; Cancel adds nothing
 - [ ] Toggling `enable-controller` off removes the icon; toggling on re-adds it
 - [ ] D-Bus: `gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/ERPLibreHome --method org.gnome.Shell.Extensions.ERPLibreHome.GetMonitorGeometry` → 4 ints
 - [ ] HotReload via D-Bus does not crash the shell
@@ -32,12 +37,12 @@ Run after each `gnome-extensions enable` cycle.
 
 - [ ] Pencil indicator in panel with `document-edit-symbolic` icon
 - [ ] Empty state shows "(no paths configured — use Add path…)"
-- [ ] "+ Add path…" opens a dialog with label, path, file picker, recent suggestions
+- [ ] "+ Add path…" opens a dialog with label, path, a 📁 folder picker (zenity) that fills the path, recent suggestions
 - [ ] Dialog confirm adds the entry; the menu rebuilds live
 - [ ] Per-entry `Resume` opens gnome-terminal in path running `claude --resume`
 - [ ] Per-entry `Fresh` runs `claude` (no flag)
-- [ ] Per-entry `Custom…` runs the value of `terminal-claude-cmd` GSettings key
-- [ ] `✎` opens the dialog pre-filled with the entry; saving updates the entry
+- [ ] Per-entry `Custom…` opens a dialog prefilled with the `terminal-claude-cmd` GSettings key; Save runs the typed command at the path, Cancel runs nothing
+- [ ] `✎` opens the dialog pre-filled with the entry; saving updates the entry, Delete removes it
 - [ ] After a launch, `gsettings get … recent-paths` includes that path (capped at 10)
 - [ ] Toggle `enable-pencil` off → button disappears; on → button reappears
 
@@ -66,26 +71,37 @@ Run after each `gnome-extensions enable` cycle.
 - [ ] Local instance "Start server" → terminal opens at the dir running `make run`
 - [ ] Add remote instance with valid keepass DB + entry → submenu shows Auto-login, Copy username, Copy password, Open in KeePassXC
 - [ ] First Copy username triggers master-pw dialog; correct pw → notify "username copied"
-- [ ] Wrong pw → notify "KeePassXC unlock failed", cache invalidated, next click re-prompts
+- [ ] Wrong pw → notify "KeePassXC unlock failed", cache invalidated, the prompt opens once more; a second wrong pw stops there
 - [ ] Auto-login (selenium) → opens browser + Selenium script logs in (visible in browser)
 - [ ] Auto-login (selenium) when `.venv.erplibre/bin/python` missing → falls back to xdotool, notifies
 - [ ] Auto-login (xdotool) → browser opens, fields fill in
 - [ ] Edit remote instance → dialog pre-filled, Save updates, Delete removes
+- [ ] Edit instance on a local instance → set a KeePassXC DB + entry, Save → the instance stays under Local with Start server, and after "Re-scan local" its KeePassXC items are still there
+- [ ] The auto-login field of the instance dialog marks xdotool as experimental
+- [ ] Without `keepassxc-cli`, Copy username notifies once that it is missing and asks no master password
 - [ ] `gsettings set erplibre-auto-detect false` → local section becomes empty
 - [ ] Re-scan local item rebuilds the local list
 
 ## Network (Plan E)
 
 - [ ] Network indicator with `network-wired-symbolic` icon
-- [ ] On open, header shows "Subnet: ? · last scan never"
+- [ ] The first opening of the menu starts a scan: the refresh item reads "🔄 Scanning…", then the header shows "Subnet: <ranges> · last scan <time>"
+- [ ] Closing and reopening the menu within the hour starts no scan: the hosts and the header "Subnet: <ranges> · last scan <time>" stay as they were
+- [ ] With `network-open-scan-age-sec` set to 60 (Network › Options › Scan on menu open after), reopening the menu after a minute scans again; at 0 every opening scans
+- [ ] Within the hour, "🔄 Refresh scan" scans at once and the time in the header advances
+- [ ] With two ranges in `network-cidrs`, both are scanned and their hosts listed
+- [ ] An invalid range in `network-cidrs` (e.g. `10.0.0.0/33`) is skipped with a notification
+- [ ] With no default route and no `network-cidrs`, the header reads "(no network detected)" and no notification shows
 - [ ] Click "🔄 Refresh scan" → scan runs without crashing the shell
 - [ ] After scan: header shows detected /24 + timestamp; scanned hosts listed
 - [ ] If `~/.ssh/config` has at least one non-wildcard Host stanza, "Configured" section lists it
 - [ ] Configured row "SSH terminal" opens a terminal running ssh by alias
 - [ ] Scanned row "SSH terminal" opens a terminal running ssh user@ip; user = `network-ssh-user` or `$USER`
 - [ ] Copy IP populates clipboard (paste verifies)
-- [ ] Open Files sftp:// item launches Nautilus sftp
-- [ ] When nmap missing, scan still runs via nc (slower)
+- [ ] Open Files sftp:// item launches Nautilus at `sftp://<alias>` for a configured host, `sftp://<user>@<ip>` for a scanned one
+- [ ] Show details opens a dialog: hostname, IP, latency (nc scan; `?` with nmap), ports
+- [ ] When nmap missing, scan still runs via nc (slower), and stops after 30 s keeping the hosts found, with a notification
+- [ ] With neither nmap nor nc, the scan notifies once per session and runs nothing
 - [ ] Setting `network-auto-refresh-sec` to 60 — wait 60s, scan re-runs (Plan G adds the timer; for Plan E, the SpinRow exists but no timer fires yet)
 
 ## Device (Plan F)
@@ -93,11 +109,11 @@ Run after each `gnome-extensions enable` cycle.
 - [ ] Device indicator with `input-tablet-symbolic` icon
 - [ ] No deck plugged in: "(no Stream Deck found)"
 - [ ] Plug deck + click "Re-scan USB" → row appears with product + serial
-- [ ] Status item → notification with bus/device/vendor/serial
+- [ ] Status item → dialog with product, bus, device, vendor, serial
 - [ ] Start deck program → with the deck service unit, `systemctl --user start erplibre-home-streamdeck.service` runs the program the settings name, and a notification says why when its condition skips it (no deck, `DECK_PROGRAM=none`); without the unit, erplibre_controller.py runs (verify `pgrep -af erplibre_controller`)
 - [ ] Pidfile `~/.cache/erplibre-home/controller.pid` exists after launch
 - [ ] Restart deck → controller exits + relaunches (PID changes; on SIGTERM the controller resets its decks and removes its pidfile before exiting)
-- [ ] Show details → notification with truncated `lsusb -v` output
+- [ ] Show details → dialog with the whole `lsusb -v` output; without lsusb, one notification asks to install usbutils
 
 ## Odoo inventory
 
@@ -130,6 +146,7 @@ and this workstation's Stream Deck.
 - [ ] `po/compile_locales.py` succeeds (`make extension_i18n_compile` inside ERPLibre); `.mo` files exist under `locale/`
 
 ### Theming
+- [ ] Browse… on an indicator row opens a file chooser limited to SVG; the chosen file becomes its icon
 - [ ] Theming page: change pencil icon to `applications-utilities-symbolic` → top-bar icon updates after menu toggle
 - [ ] Setting an absolute path to an SVG → top-bar shows that SVG
 
@@ -140,7 +157,7 @@ and this workstation's Stream Deck.
 ### Auto-refresh
 - [ ] `network-auto-refresh-sec=60` → scan re-runs every minute (timestamp advances)
 - [ ] Set back to 0 → timer stops (no further scans)
-- [ ] Same for `device-auto-refresh-sec`
+- [ ] `device-auto-refresh-sec=10` changes nothing: the device menu runs no timer of its own
 
 ### D-Bus
 - [ ] `gdbus call … ListPaths` returns the paths JSON
@@ -151,10 +168,15 @@ and this workstation's Stream Deck.
 ### Backup/restore
 - [ ] Export settings → JSON file with all keys + schema_version
 - [ ] Modify keys, Import → settings restored
-- [ ] Reset → all keys back to defaults
+- [ ] Import a file whose `schema_version` is above the extension's → nothing changes
+- [ ] Reset → a confirmation asks first; Cancel changes nothing, Reset sets all keys back to defaults
 
 ### Sync
-- [ ] Set sync path to a local git repo, enable sync → toggling a setting commits the JSON within 5s
+- [ ] Set sync path to a local git repo, enable sync → toggling a setting commits the JSON within 5s, `terminal-claude-cmd` and the network keys included
+- [ ] Prefs › Sync › Browse… beside « Sync repo path » opens a folder chooser; the chosen folder fills the field; Cancel leaves it as it was
+- [ ] With « Sync repo path » set to an existing folder, Browse… opens the chooser on that folder
+- [ ] Prefs › Sync › Sync now → pull, import, commit and push; the row says "Synced."
+- [ ] A pull that conflicts → the rebase is aborted, nothing imported, a notification asks for a manual merge
 - [ ] Pre-populate the JSON in another machine → first enable() pulls + applies
 
 ## Icon badges + Claude session state

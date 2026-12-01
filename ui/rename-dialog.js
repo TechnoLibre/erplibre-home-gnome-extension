@@ -11,7 +11,10 @@ const _GTYPE_SUFFIX = Math.floor(Math.random() * 1e9).toString(36);
 export const RenameDialog = GObject.registerClass(
 {GTypeName: `SDT_RenameDialog_${_GTYPE_SUFFIX}`},
 class RenameDialog extends ModalDialog {
-    _init({title = _('Rename'), value = '', onConfirm} = {}) {
+    // A one-line text prompt: `onConfirm` gets the trimmed text on Save;
+    // `hint` is the placeholder of the empty field.
+    _init({title = _('Rename'), value = '', hint = _('description'),
+        onConfirm} = {}) {
         super._init({styleClass: 'erplibre-home-dialog'});
         this._onConfirm = onConfirm;
 
@@ -23,7 +26,7 @@ class RenameDialog extends ModalDialog {
             style: 'font-weight: bold;'}));
 
         this._entry = new St.Entry({
-            hint_text: _('description'),
+            hint_text: hint,
             text: value,
             x_expand: true,
         });

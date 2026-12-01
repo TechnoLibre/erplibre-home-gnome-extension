@@ -243,7 +243,7 @@ class ControllerIndicator extends PanelMenu.Button {
         const terminal = await findTerminal();
         if (!terminal) {
             _notify(PROJECT_NAME,
-                _('No terminal found. Install gnome-terminal, kgx or xterm.'));
+                _('No terminal found. Install gnome-terminal, xterm or kgx.'));
             return;
         }
         const argv = buildTerminalArgv({

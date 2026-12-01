@@ -153,8 +153,6 @@ msgstr "Échec du focus : "
 msgid "Action failed: "
 msgstr "Action échouée : "
 
-msgid "No terminal found. Install gnome-terminal, kgx or xterm."
-msgstr "Aucun terminal trouvé. Installez gnome-terminal, kgx ou xterm."
 
 msgid "(no Stream Deck found)"
 msgstr "(aucun Stream Deck détecté)"
@@ -237,8 +235,6 @@ msgstr "— Scannés ({n}) —"
 msgid "Copy IP"
 msgstr "Copier l'IP"
 
-msgid "No network detected"
-msgstr "Aucun réseau détecté"
 
 msgid "(no media — use + Add media)"
 msgstr "(aucun média — utilisez + Ajouter un média)"
@@ -724,8 +720,6 @@ msgstr "Utiliser nmap si disponible"
 msgid "CIDR ranges"
 msgstr "Plages CIDR"
 
-msgid "Empty list = auto-detect. Edit via dconf-editor."
-msgstr "Liste vide = auto-détection. Éditez via dconf-editor."
 
 msgid "Local detection"
 msgstr "Détection locale"
@@ -867,8 +861,6 @@ msgstr "Numéro de série YubiKey (optionnel)"
 msgid "KeePassXC entry title"
 msgstr "Titre de l'entrée KeePassXC"
 
-msgid "auto_login_method: selenium | xdotool | none"
-msgstr "auto_login_method : selenium | xdotool | none"
 
 msgid "Delete"
 msgstr "Supprimer"
@@ -1202,3 +1194,174 @@ msgstr "Odoo demande : garder vos réglages ou prendre les siens ? ({keys})"
 
 msgid "Stream Deck configuration, revision {n}: {keys}"
 msgstr "Configuration Stream Deck, révision {n} : {keys}"
+
+msgid "(no network detected)"
+msgstr "(aucun réseau détecté)"
+
+msgid "(the extension does not answer: is it enabled?)"
+msgstr "(l'extension ne répond pas : est-elle activée ?)"
+
+msgid "0 hosts"
+msgstr "0 hôte"
+
+msgid "0 media"
+msgstr "0 média"
+
+msgid "Add a range (a.b.c.d/n)"
+msgstr "Ajouter une plage (a.b.c.d/n)"
+
+msgid "Add remote instance"
+msgstr "Ajouter une instance distante"
+
+msgid "Browse…"
+msgstr "Parcourir…"
+
+msgid "Bus"
+msgstr "Bus"
+
+msgid "Bus {bus} · Device {device}"
+msgstr "Bus {bus} · Appareil {device}"
+
+msgid "Choose an SVG icon"
+msgstr "Choisir une icône SVG"
+
+msgid "Command to run in {path}"
+msgstr "Commande à lancer dans {path}"
+
+msgid "Edit local instance"
+msgstr "Modifier l'instance locale"
+
+msgid "Empty list = auto-detect from the default route."
+msgstr "Liste vide = détection par la route par défaut."
+
+msgid "Hostname"
+msgstr "Nom d'hôte"
+
+msgid "IP"
+msgstr "IP"
+
+msgid "Invalid range {cidr}: skipped"
+msgstr "Plage invalide {cidr} : ignorée"
+
+msgid "Latency"
+msgstr "Latence"
+
+msgid "No terminal found. Install gnome-terminal, xterm or kgx."
+msgstr "Aucun terminal trouvé. Installez gnome-terminal, xterm ou kgx."
+
+msgid "Paths, media, instances and every option go back to their defaults. This cannot be undone."
+msgstr "Chemins, médias, instances et toutes les options reviennent à leurs valeurs par défaut. Impossible à annuler."
+
+msgid "Ports"
+msgstr "Ports"
+
+msgid "Product"
+msgstr "Produit"
+
+msgid "Pull, import, then commit and push the settings."
+msgstr "Tirer, importer, puis valider et pousser les réglages."
+
+msgid "Reset every setting?"
+msgstr "Réinitialiser tous les réglages ?"
+
+msgid "SVG images"
+msgstr "Images SVG"
+
+msgid "Scan of {cidr} stopped after {s} s; the hosts found are kept"
+msgstr "Balayage de {cidr} arrêté après {s} s ; les hôtes trouvés sont gardés"
+
+msgid "Serial"
+msgstr "Numéro de série"
+
+msgid "Set the sync repo path first."
+msgstr "Indiquez d'abord le chemin du dépôt de synchronisation."
+
+msgid "Settings sync: git pull failed in {repo}. Manual merge required."
+msgstr "Synchronisation des réglages : git pull a échoué dans {repo}. Fusion manuelle requise."
+
+msgid "Stream Decks"
+msgstr "Stream Decks"
+
+msgid "Sync failed: {err}"
+msgstr "Synchronisation échouée : {err}"
+
+msgid "Sync now"
+msgstr "Synchroniser"
+
+msgid "Synced."
+msgstr "Synchronisé."
+
+msgid "Vendor"
+msgstr "Fabricant"
+
+msgid "Version"
+msgstr "Version"
+
+msgid "audio"
+msgstr "audio"
+
+msgid "auto_login_method: selenium | xdotool (experimental) | none"
+msgstr "auto_login_method : selenium | xdotool (expérimental) | none"
+
+msgid "command"
+msgstr "commande"
+
+msgid "devices"
+msgstr "appareils"
+
+msgid "down"
+msgstr "hors ligne"
+
+msgid "git commit or push failed."
+msgstr "git commit ou push a échoué."
+
+msgid "git pull failed. Manual merge required."
+msgstr "git pull a échoué. Fusion manuelle requise."
+
+msgid "instances"
+msgstr "instances"
+
+msgid "lsusb gave no details for this device."
+msgstr "lsusb n'a donné aucun détail pour cet appareil."
+
+msgid "lsusb is missing: install usbutils"
+msgstr "lsusb est absent : installez usbutils"
+
+msgid "scanned"
+msgstr "balayés"
+
+msgid "ssh hosts"
+msgstr "hôtes ssh"
+
+msgid "up"
+msgstr "en ligne"
+
+msgid "videos"
+msgstr "vidéos"
+
+msgid "xdotool is experimental: it types into whichever window has the focus."
+msgstr "xdotool est expérimental : il tape dans la fenêtre qui a le focus."
+
+msgid "{program} is missing: install it to use this action."
+msgstr "{program} est absent : installez-le pour cette action."
+
+msgid "Neither nmap nor nc is installed: the network scan needs one of them."
+msgstr "Ni nmap ni nc n'est installé : le balayage réseau a besoin de l'un d'eux."
+
+msgid "Add folders…"
+msgstr "Ajouter des dossiers…"
+
+msgid "Choose folders"
+msgstr "Choisir des dossiers"
+
+msgid "Choose the sync repository"
+msgstr "Choisir le repo de sync"
+
+msgid "Scan on menu open after (seconds, 0 = every open)"
+msgstr "Analyse à l'ouverture du menu après (secondes, 0 = à chaque ouverture)"
+
+msgid "Within this time the menu shows the last results; Refresh scan scans at once."
+msgstr "Dans ce délai, le menu montre les derniers résultats ; Relancer le scan analyse aussitôt."
+
+msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
+msgstr "Ajouter des dossiers… en ajoute plusieurs d'un coup, nommés d'après leur dossier ; Ajouter un chemin… du menu Crayon en ajoute un avec le libellé de votre choix."

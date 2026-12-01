@@ -1,0 +1,163 @@
+import {test, beforeEach} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {fake, makeSettings, settle} from './gjs-fake.js';
+import {parseLsusbVerbose} from '../../lib/usb.js';
+import {resetProgramNotices} from '../../lib/programs.js';
+
+// After gjs-fake.js: these modules import gi:// modules statically.
+const {deckRecord} = await import('../../lib/usb-watch.js');
+const {indicatorDescriptor} = await import('../../indicators/device.js');
+
+const lsusbFx = readFileSync(
+    new URL('../fixtures/lsusb-elgato.txt', import.meta.url), 'utf8');
+
+beforeEach(() => {
+    fake.reset();
+    resetProgramNotices();
+});
+
+/** An InventoryService stand-in: its decks, its rescans. */
+function inventory(decks = []) {
+    const handlers = [];
+    return {
+        list: decks,
+        rescans: 0,
+        decks() { return this.list.map(d => ({...d})); },
+        rescan() { this.rescans++; },
+        statuses: () => [],
+        pendingConfig: () => null,
+        connect(signal, cb) { handlers.push(cb); return handlers.length; },
+        disconnect() {},
+        emit() { for (const cb of handlers) cb(); },
+    };
+}
+
+/** The decks of the lsusb fixture, as the inventory records them. */
+function fixtureDecks(text = lsusbFx) {
+    return parseLsusbVerbose(text).map(d => deckRecord({usbPath: null,
+        productId: d.product_id, serial: d.serial, product: d.product,
+        manufacturer: d.manufacturer, bus: d.bus, device: d.device}));
+}
+
+function device(inv = inventory(), overrides = {}) {
+    const settings = makeSettings(overrides);
+    fake.settings = settings;
+    return indicatorDescriptor.ctor({
+        extension: {getSettings: () => settings, path: fake.root},
+        openPrefs() {}, inventory: inv});
+}
+
+const texts = menu => menu.items.map(i => i.text);
+
+function item(menu, label) {
+    for (const it of menu.items) {
+        if (it.text === label) return it;
+        const found = it.menu ? item(it.menu, label) : null;
+        if (found) return found;
+    }
+    return null;
+}
+
+test('with no deck a non-clickable line says so', () => {
+    const ind = device();
+    const first = ind.menu.items[0];
+    assert.equal(first.text, '(no Stream Deck found)');
+    assert.equal(first.params.reactive, false);
+    assert.deepEqual(first.handlers, {});
+});
+
+test('two identical decks are told apart by their serial', () => {
+    const [xl] = fixtureDecks();
+    const twin = {...xl, serial: 'SN-INVENTED-2', device: '012'};
+    const ind = device(inventory([xl, twin]));
+    const rows = ind.menu.items.filter(i => i.text.startsWith('Stream Deck'));
+    assert.deepEqual(rows.map(r => r.text), [
+        'Stream Deck XL (AL01K1A12345)', 'Stream Deck XL (SN-INVENTED-2)']);
+});
+
+test('Re-scan USB rescans the decks; a changed inventory rebuilds the menu',
+    () => {
+        const inv = inventory();
+        const ind = device(inv);
+        item(ind.menu, '🔄 Re-scan USB').activate();
+        assert.equal(inv.rescans, 1);
+        inv.list = fixtureDecks();
+        inv.emit();
+        assert.ok(item(ind.menu, 'Stream Deck Mini (AL02K9B98765)'));
+    });
+
+test('the indicator holds no timer, whatever device-auto-refresh-sec says',
+    () => {
+        const inv = inventory();
+        const ind = device(inv, {'device-auto-refresh-sec': 30});
+        fake.settings.set_int('device-auto-refresh-sec', 10);
+        assert.deepEqual(fake.timeouts.filter(t => !t.removed), [],
+            'no timer at start nor on a change of the key');
+        assert.equal(inv.rescans, 0, 'no scan of its own');
+        item(ind.menu, '🔄 Re-scan USB').activate();
+        assert.equal(inv.rescans, 1, 'Re-scan USB still asks for one');
+    });
+
+test('without the unit, Restart kills the pidfile PID, relaunches in 500 ms',
+    async () => {
+        const dir = join(fake.env.XDG_CACHE_HOME, 'erplibre-home');
+        mkdirSync(dir, {recursive: true});
+        writeFileSync(join(dir, 'controller.pid'), '4321\n');
+        const ind = device(inventory(fixtureDecks()));
+        item(ind.menu, 'Restart deck').activate();
+        await settle();
+        assert.deepEqual(fake.spawned.map(s => s.argv), [['kill', '4321']]);
+        const relaunch = fake.timeouts.filter(t => t.ms === 500);
+        assert.equal(relaunch.length, 1);
+        assert.deepEqual(fake.notified, [], 'nothing relaunched yet');
+        assert.equal(relaunch[0].fn(), false, 'once');
+        // No .venv.streamdeck in this checkout: the relaunch says so.
+        assert.equal(fake.notified.length, 1);
+        assert.match(fake.notified[0][1], /not installed/);
+    });
+
+test('Status opens a dialog with the deck\'s bus, device and serial', () => {
+    const ind = device(inventory(fixtureDecks()));
+    item(item(ind.menu, 'Stream Deck XL (AL01K1A12345)').menu, 'Status')
+        .activate();
+    assert.deepEqual(fake.notified, []);
+    const dialog = fake.dialogs.at(-1);
+    assert.equal(dialog.opened, true);
+    assert.deepEqual(Object.fromEntries(dialog._rows), {
+        Product: 'Stream Deck XL', Bus: '003', Device: '010',
+        Vendor: 'Elgato', Serial: 'AL01K1A12345'});
+});
+
+test('Show details opens the whole lsusb -v output in a dialog',
+    async () => {
+        fake.programs = ['lsusb'];
+        const long = `${lsusbFx}${'  extra line\n'.repeat(200)}`;
+        fake.onSpawn = argv => (argv[0] === 'lsusb' ? {stdout: long} : {});
+        const ind = device(inventory(fixtureDecks()));
+        item(item(ind.menu, 'Stream Deck XL (AL01K1A12345)').menu,
+            'Show details').activate();
+        await settle();
+        assert.deepEqual(fake.spawned.map(s => s.argv),
+            [['lsusb', '-s', '003:010', '-v']]);
+        assert.deepEqual(fake.notified, []);
+        const dialog = fake.dialogs.at(-1);
+        assert.equal(dialog.opened, true);
+        assert.ok(long.length > 800);
+        assert.equal(dialog._text, long);
+    });
+
+test('without lsusb, Show details asks once to install usbutils',
+    async () => {
+        const ind = device(inventory(fixtureDecks()));
+        for (let i = 0; i < 2; i++) {
+            item(item(ind.menu, 'Stream Deck XL (AL01K1A12345)').menu,
+                'Show details').activate();
+            await settle();
+        }
+        assert.deepEqual(fake.spawned, []);
+        assert.equal(fake.dialogs.length, 0);
+        assert.equal(fake.notified.length, 1);
+        assert.match(fake.notified[0][1], /install usbutils/);
+    });

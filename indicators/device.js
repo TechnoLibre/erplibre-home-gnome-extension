@@ -8,7 +8,9 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {inventorySummary} from '../lib/inventory-service.js';
-import {spawnDetached, runProcess} from '../lib/spawn.js';
+import {spawnDetached, runProcess, captureOutput} from '../lib/spawn.js';
+import {requireLsusb} from '../lib/usb.js';
+import {DetailsDialog} from '../ui/details-dialog.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip} from '../lib/badges.js';
 import {projectRootFrom, makeGioReadLink, streamDeckPython}
@@ -23,7 +25,9 @@ function _notify(title, body) {
     try { Main.notify(title, body); } catch (_e) {}
 }
 
-const PIDFILE = `${GLib.get_user_cache_dir()}/erplibre-home/controller.pid`;
+// The controller's pidfile, under the cache directory of the moment.
+const pidfile = () =>
+    `${GLib.get_user_cache_dir()}/erplibre-home/controller.pid`;
 
 // See indicators/controller.js for the rationale of the random suffix.
 const _GTYPE_SUFFIX = Math.floor(Math.random() * 1e9).toString(36);
@@ -32,7 +36,10 @@ export const DeviceIndicator = GObject.registerClass(
 {GTypeName: `SDT_DeviceIndicator_${_GTYPE_SUFFIX}`},
 class DeviceIndicator extends PanelMenu.Button {
     // `inventory` is the extension's InventoryService: the indicator shows
-    // its decks and its status, and never scans USB itself.
+    // its decks and its status, and never scans USB itself. It holds no
+    // timer: the service's USB watch (udev events, else its lsusb poll)
+    // keeps the decks current and signals 'changed', and « Re-scan USB »
+    // asks it for a scan at once. `device-auto-refresh-sec` is not read.
     _init({extension, openPrefs, inventory = null,
         iconName = 'input-tablet-symbolic'} = {}) {
         super._init(0.0, 'Stream Deck Device');
@@ -48,8 +55,6 @@ class DeviceIndicator extends PanelMenu.Button {
         this._sigInventory = inventory?.connect('changed',
             () => this._refresh()) ?? 0;
         this._refresh();
-        this._sigTimer = this._settings.connect(
-            'changed::device-auto-refresh-sec', () => this._resetTimer());
         this._sigBadges = this._settings.connect(
             'changed::enable-icon-badges',
             () => this._refreshBadge());
@@ -60,17 +65,12 @@ class DeviceIndicator extends PanelMenu.Button {
             target: this,
             getText: () => this._tooltipText(),
         });
-        this._resetTimer();
     }
 
     destroy() {
         this._destroyed = true;
-        if (this._timerId) GLib.source_remove(this._timerId);
-        this._timerId = 0;
         for (const id of this._settleIds) GLib.source_remove(id);
         this._settleIds.clear();
-        if (this._sigTimer) this._settings.disconnect(this._sigTimer);
-        this._sigTimer = 0;
         if (this._sigBadges) this._settings.disconnect(this._sigBadges);
         this._sigBadges = 0;
         if (this._sigOrient) this._settings.disconnect(this._sigOrient);
@@ -83,7 +83,7 @@ class DeviceIndicator extends PanelMenu.Button {
 
     _tooltipText() {
         return formatBadgeTooltip([
-            {count: this._cache.length, label: 'devices', alwaysShow: true},
+            {count: this._cache.length, label: _('devices'), alwaysShow: true},
         ]);
     }
 
@@ -94,18 +94,6 @@ class DeviceIndicator extends PanelMenu.Button {
             return;
         }
         this._badged.setBadges([{count: this._cache.length}]);
-    }
-
-    _resetTimer() {
-        if (this._timerId) GLib.source_remove(this._timerId);
-        this._timerId = 0;
-        const sec = this._settings.get_int('device-auto-refresh-sec');
-        if (sec > 0) {
-            this._timerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, sec, () => {
-                this._rescanThenRebuild();
-                return GLib.SOURCE_CONTINUE;
-            });
-        }
     }
 
     // Asks the service for a scan; its 'changed' signal rebuilds the menu
@@ -216,10 +204,16 @@ class DeviceIndicator extends PanelMenu.Button {
             `${dev.product || 'Stream Deck'} (${dev.serial || '?'})`);
 
         const status = new PopupMenu.PopupMenuItem(_('Status'));
-        status.connect('activate', () => _notify(dev.product || 'Stream Deck',
-            `Bus ${dev.bus} Device ${dev.device}\n` +
-            `Vendor: ${dev.vendor_name}\n` +
-            `Serial: ${dev.serial || '?'}`));
+        status.connect('activate', () => new DetailsDialog({
+            title: dev.product || 'Stream Deck',
+            rows: [
+                [_('Product'), dev.product || '?'],
+                [_('Bus'), dev.bus],
+                [_('Device'), dev.device],
+                [_('Vendor'), dev.vendor_name],
+                [_('Serial'), dev.serial || '?'],
+            ],
+        }).open());
         sub.menu.addMenuItem(status);
 
         const open = new PopupMenu.PopupMenuItem(_('Start deck program'));
@@ -231,16 +225,20 @@ class DeviceIndicator extends PanelMenu.Button {
         sub.menu.addMenuItem(restart);
 
         const det = new PopupMenu.PopupMenuItem(_('Show details'));
-        det.connect('activate', async () => {
-            const {default: GLib2} = await import('gi://GLib');
-            const [, stdout] = GLib2.spawn_command_line_sync(
-                `lsusb -s ${dev.bus}:${dev.device} -v`);
-            _notify(dev.product || 'Stream Deck',
-                new TextDecoder().decode(stdout || new Uint8Array())
-                    .slice(0, 800));
-        });
+        det.connect('activate', () => this._showDetails(dev));
         sub.menu.addMenuItem(det);
         return sub;
+    }
+
+    // The whole `lsusb -v` of the deck in a dialog, read without blocking
+    // the shell.
+    async _showDetails(dev) {
+        if (!await requireLsusb(_notify)) return;
+        const out = await captureOutput(['lsusb', '-s',
+            `${dev.bus}:${dev.device}`, '-v']);
+        if (this._destroyed) return;
+        new DetailsDialog({title: dev.product || 'Stream Deck',
+            text: out || _('lsusb gave no details for this device.')}).open();
     }
 
     _projectRoot() {
@@ -353,9 +351,10 @@ class DeviceIndicator extends PanelMenu.Button {
             this._driveUnit(viaUnit, this._projectRoot());
             return;
         }
-        if (GLib.file_test(PIDFILE, GLib.FileTest.EXISTS)) {
+        const pidPath = pidfile();
+        if (GLib.file_test(pidPath, GLib.FileTest.EXISTS)) {
             try {
-                const [ok, contents] = GLib.file_get_contents(PIDFILE);
+                const [ok, contents] = GLib.file_get_contents(pidPath);
                 if (ok) {
                     const pid = parseInt(
                         new TextDecoder().decode(contents).trim(), 10);

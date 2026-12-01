@@ -77,9 +77,10 @@
     <key name="network-use-nmap"         type="b"><default>true</default><summary>Use nmap when available, else nc fallback</summary></key>
     <key name="network-read-ssh-config"  type="b"><default>true</default><summary>Show ~/.ssh/config hosts in network indicator</summary></key>
     <key name="network-auto-refresh-sec" type="i"><default>0</default><summary>Auto-refresh interval seconds; 0 disables</summary></key>
+    <key name="network-open-scan-age-sec" type="i"><default>3600</default><summary>Opening the menu scans only when the last scan is at least this many seconds old; 0 scans on every open</summary></key>
 
     <!-- Device -->
-    <key name="device-auto-refresh-sec"  type="i"><default>0</default><summary>Auto-refresh interval seconds; 0 disables</summary></key>
+    <key name="device-auto-refresh-sec"  type="i"><default>0</default><summary>Unused; kept so that older settings files still import</summary></key>
 
     <!-- Inventory -->
     <key name="inventory-destinations" type="s"><default>"[]"</default><summary>Odoo instances that receive the Stream Deck inventory (JSON array: id, label, url, db, source, instanceId); tokens live in the keyring, never here</summary></key>

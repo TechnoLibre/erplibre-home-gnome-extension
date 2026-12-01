@@ -7,7 +7,29 @@ migrations that are not auto-applied.
 
 ## [Unreleased]
 
+### Deprecated
+- `tools/migrate_legacy.py` is removed in contract 2.0, the first MAJOR
+  once every supported ERPLibre release installs the extension under its
+  current identity; its test, its call in ERPLibre's installer and its
+  CONTRACT.md entry go with it (CONTRACT.md, Versioning).
+
+### Removed
+- The Device page of the preferences, which only listed the decks the
+  device menu already lists, and the device menu's auto-refresh timer:
+  the USB watch of the inventory service (udev events, else its `lsusb`
+  poll) keeps the menu current, and « Re-scan USB » scans at once.
+  `device-auto-refresh-sec` stays in the schema, unused, so that an
+  older settings file still imports.
+
 ### Added
+- Preferences, Sync: a **Browse…** button beside « Sync repo path »
+  opens a folder chooser, on the current `git-sync-path` when it is an
+  existing folder, and writes the chosen folder to `git-sync-path`.
+- Preferences, Pencil › Paths: **Add folders…** opens a folder chooser
+  that accepts several folders; each one not listed yet becomes a path
+  entry labelled by its folder name, as the panel's Add path makes one.
+  The group's description says what Add folders… and the Pencil menu's
+  Add path… each add.
 - Odoo key layouts (contract 1.4, protocol 1.2): the report carries
   `state.deck_catalog`, the output of the deck program's `--catalog`
   (run with the checkout's Stream Deck venv at the start and when the
@@ -68,6 +90,36 @@ migrations that are not auto-applied.
   the same two commands, unchanged without the variables.
 
 ### Changed
+- Network menu: opening it scans only when no scan has run since the
+  extension started, the last one found no network, or it ended at
+  least `network-open-scan-age-sec` ago (new key, default 3600, 0 scans
+  on every open; Network › Options). Otherwise the menu shows the kept
+  hosts under the subnet and time of that scan; « Refresh scan » and the
+  `network-auto-refresh-sec` timer always scan.
+- Pencil: Custom… asks the command in a dialog prefilled with
+  `terminal-claude-cmd`; the ✎ dialog has a Delete button.
+- ERPLibre: a local instance's id is `local:<path>`, stable across scans,
+  and `ListInstances` lists the local instances after the remote ones.
+  Edit instance on a local one keeps it local, with Start server, and
+  its KeePassXC configuration outlives the scans. A wrong master password
+  prompts once more.
+- Network: every range of `network-cidrs` is scanned, opening the menu
+  starts a scan, a range is stopped after 30 s with its hosts kept, an
+  invalid range is skipped with a notice, and no route shows
+  « (no network detected) ». Show details opens a dialog with the
+  latency of the nc probe; sftp:// carries the SSH user.
+- Device: Status and Show details open dialogs, the details whole.
+- A missing keepassxc-cli, keepassxc, xdotool, mpv, nc or lsusb is
+  notified once per session and its action skipped; the terminal is
+  looked for as gnome-terminal, xterm, then kgx.
+- mpv gets `--start` as HH:MM:SS.
+- Preferences: the Device page lists the decks, the Sync page has Sync
+  now, Reset to defaults asks first, About shows the version, the
+  Network page edits the CIDR ranges, Paths, Media and Remote instances
+  list their entries with a delete button, Theming has a Browse button
+  for an SVG.
+- The git sync writes on a change of any exported key; a failed pull
+  aborts the rebase, imports nothing and asks for a manual merge.
 - The controller's Games submenu hides while the games are absent: the
   gallery neither answers nor starts, and no folder of "Start gallery
   server…" holds the Stream Deck venv and the games' gallery server. It
@@ -156,6 +208,12 @@ migrations that are not auto-applied.
   `make erplibre_home_install_extension`.
 
 ### Fixed
+- `schema-version` only moves forward: the legacy migration no longer
+  sets it back to 1, which reran the v1→v2 step at the next enable.
+- The export, the import and the reset cover every gschema key but the
+  inventory ones; an import newer than the extension or unversioned is
+  refused, an older one migrated.
+- An `Include` inside a `Host` block of `~/.ssh/config` is ignored.
 - An install no longer prints twelve `msgfmt --check` warnings that read
   like a failure: the headers of `po/en.po` and `po/fr.po` carry the
   fields gettext expects (Project-Id-Version, PO-Revision-Date,

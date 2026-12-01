@@ -16,7 +16,8 @@
  *   caller writes lands in `record.stdin`. With `{hang: true}` the process
  *   never ends: communicate_utf8_async answers only once its cancellable
  *   is cancelled, with a cancellation error; `force_exit` sets
- *   `record.killed`. Gio.SubprocessLauncher spawns the same way; the
+ *   `record.killed` and ends a pending communicate with the `stdout`
+ *   answered so far and a failed exit. Gio.SubprocessLauncher spawns the same way; the
  *   variables set on it land in `record.env`, which is null for a plain
  *   Gio.Subprocess.new.
  * - GLib file functions and Gio.File read and write the real file system;
@@ -42,8 +43,10 @@
  * - Main.notify records [title, body] in `fake.notified`; the panel records
  *   each addToStatusArea in `fake.panel`; St.Clipboard records in
  *   `fake.clipboard`; each St widget records {type, props} in
- *   `fake.widgets`, and each panel record carries the widget count at its
- *   mount, so the widgets of one indicator are the slice between two;
+ *   `fake.widgets`, keeps the callbacks of its `connect` in `handlers`
+ *   and runs them with `emit(signal)`; each panel record carries the
+ *   widget count at its mount, so the widgets of one indicator are the
+ *   slice between two;
  *   Gio.DBusExportedObject.wrapJSObject records {xml, object} in
  *   `fake.exported`; each Soup message records
  *   {method, uri, headers} in `fake.http`; each ModalDialog subclass
@@ -67,11 +70,14 @@
  *   throw, as a missing typelib does.
  * - GLib.compute_hmac_for_string computes the HMAC with node's crypto;
  *   Gio.Credentials gives `fake.uid` as the process's Unix user.
+ * - Extension.openPreferences counts its calls in `fake.prefsOpened`.
  * - Anything else is loose: any property, call or `new` of it gives another
  *   loose value, so widget-building code runs without being asserted on.
  *
  * `makeSettings(overrides)` gives a Gio.Settings stand-in holding the
- * gschema defaults; a set_* call fires the `changed::<key>` handlers.
+ * gschema defaults; a set_* call fires the `changed::<key>` handlers and
+ * the plain `changed` ones, in the order they were connected; `bind`
+ * records {key, object, property, flags} in `settings.bindings`.
  */
 
 import {registerHooks} from 'node:module';
@@ -171,6 +177,8 @@ export const fake = {
                 h.cb(c, action, device);
     },
     settings: null,
+    // Calls of Extension.openPreferences, the base class's.
+    prefsOpened: 0,
     uid: 1000,
     root: '',
     env: {},
@@ -195,6 +203,7 @@ export const fake = {
         this.udevMissing = false;
         this.moveFails = false;
         this.settings = null;
+        this.prefsOpened = 0;
         this.uid = 1000;
         const {root, env} = freshEnv();
         this.root = root;
@@ -327,6 +336,8 @@ function newSubprocess(argv, flags, env = null) {
         stderr: answer.stderr ?? ''};
     const enc = new TextEncoder();
     const later = (proc, cb) => setImmediate(() => cb?.(proc, null));
+    // The callback of a hanging communicate, until it is answered once.
+    let pending = null;
     const proc = {
         communicate_utf8_async(input, c, cb) {
             record.stdin = input;
@@ -334,8 +345,11 @@ function newSubprocess(argv, flags, env = null) {
                 later(proc, cb);
                 return;
             }
+            pending = cb;
             c?.connect(() => {
+                if (!pending) return;
                 res.cancelled = true;
+                pending = null;
                 later(proc, cb);
             });
         },
@@ -358,7 +372,16 @@ function newSubprocess(argv, flags, env = null) {
         get_exit_status: () => res.exit,
         get_if_exited: () => true,
         get_identifier: () => '4242',
-        force_exit() { record.killed = true; },
+        force_exit() {
+            record.killed = true;
+            // A killed process closes its pipes: the pending communicate
+            // ends with the output written so far, unsuccessfully.
+            if (!pending) return;
+            const cb = pending;
+            pending = null;
+            res.exit = 137;
+            later(proc, cb);
+        },
         send_signal() {},
     };
     return proc;
@@ -582,6 +605,7 @@ function widgetClass(type) {
         constructor(props = {}) {
             this.props = props;
             this._text = props.text ?? '';
+            this.handlers = {};
             fake.widgets.push({type, props, widget: this});
             return new Proxy(this, {
                 get(t, k) {
@@ -593,6 +617,15 @@ function widgetClass(type) {
         }
         get_text() { return this._text; }
         set_text(text) { this._text = text; }
+        connect(signal, cb) {
+            (this.handlers[signal] ??= []).push(cb);
+            return this.handlers[signal].length;
+        }
+        disconnect() {}
+        /** Run the handlers of `signal`, as Clutter does. */
+        emit(signal, ...args) {
+            for (const cb of this.handlers[signal] ?? []) cb(this, ...args);
+        }
     };
 }
 
@@ -900,7 +933,7 @@ class Extension {
         this.path = metadata.path ?? fake.root;
     }
     getSettings() { return fake.settings; }
-    openPreferences() {}
+    openPreferences() { fake.prefsOpened++; }
     gettext(s) { return s; }
 }
 
@@ -1025,6 +1058,7 @@ export function makeSettings(overrides = {}) {
     const values = new Map([...keys].map(([k, v]) => [k, v.value]));
     for (const [k, v] of Object.entries(overrides)) values.set(k, v);
     const handlers = [];
+    const bindings = [];
     let nextId = 0;
     const check = k => {
         if (!keys.has(k)) throw new Error(`gjs-fake: no key ${k}`);
@@ -1032,7 +1066,8 @@ export function makeSettings(overrides = {}) {
     const set = (k, v) => {
         check(k);
         values.set(k, v);
-        for (const h of handlers.filter(x => x.signal === `changed::${k}`))
+        for (const h of handlers.filter(x =>
+            x.signal === `changed::${k}` || x.signal === 'changed'))
             h.cb(settings, k);
         return true;
     };
@@ -1052,6 +1087,10 @@ export function makeSettings(overrides = {}) {
                 get_type_string: () => keys.get(k).type};
         },
         set_value: (k, variant) => set(k, variant.value),
+        bind: (k, object, property, flags) => {
+            check(k);
+            bindings.push({key: k, object, property, flags});
+        },
         reset: k => set(k, keys.get(k).value),
         connect: (signal, cb) => {
             handlers.push({id: ++nextId, signal, cb});
@@ -1062,6 +1101,7 @@ export function makeSettings(overrides = {}) {
             if (i >= 0) handlers.splice(i, 1);
         },
         handlers,
+        bindings,
     };
     return settings;
 }

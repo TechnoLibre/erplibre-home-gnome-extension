@@ -145,8 +145,6 @@ msgstr ""
 msgid "Action failed: "
 msgstr ""
 
-msgid "No terminal found. Install gnome-terminal, kgx or xterm."
-msgstr ""
 
 msgid "(no Stream Deck found)"
 msgstr ""
@@ -229,8 +227,6 @@ msgstr ""
 msgid "Copy IP"
 msgstr ""
 
-msgid "No network detected"
-msgstr ""
 
 msgid "(no media — use + Add media)"
 msgstr ""
@@ -681,8 +677,6 @@ msgstr ""
 msgid "CIDR ranges"
 msgstr ""
 
-msgid "Empty list = auto-detect. Edit via dconf-editor."
-msgstr ""
 
 msgid "Local detection"
 msgstr ""
@@ -821,8 +815,6 @@ msgstr ""
 msgid "KeePassXC entry title"
 msgstr ""
 
-msgid "auto_login_method: selenium | xdotool | none"
-msgstr ""
 
 msgid "Delete"
 msgstr ""
@@ -1155,4 +1147,175 @@ msgid "Odoo asks: keep your settings or use Odoo's? ({keys})"
 msgstr ""
 
 msgid "Stream Deck configuration, revision {n}: {keys}"
+msgstr ""
+
+msgid "(no network detected)"
+msgstr ""
+
+msgid "(the extension does not answer: is it enabled?)"
+msgstr ""
+
+msgid "0 hosts"
+msgstr ""
+
+msgid "0 media"
+msgstr ""
+
+msgid "Add a range (a.b.c.d/n)"
+msgstr ""
+
+msgid "Add remote instance"
+msgstr ""
+
+msgid "Browse…"
+msgstr ""
+
+msgid "Bus"
+msgstr ""
+
+msgid "Bus {bus} · Device {device}"
+msgstr ""
+
+msgid "Choose an SVG icon"
+msgstr ""
+
+msgid "Command to run in {path}"
+msgstr ""
+
+msgid "Edit local instance"
+msgstr ""
+
+msgid "Empty list = auto-detect from the default route."
+msgstr ""
+
+msgid "Hostname"
+msgstr ""
+
+msgid "IP"
+msgstr ""
+
+msgid "Invalid range {cidr}: skipped"
+msgstr ""
+
+msgid "Latency"
+msgstr ""
+
+msgid "No terminal found. Install gnome-terminal, xterm or kgx."
+msgstr ""
+
+msgid "Paths, media, instances and every option go back to their defaults. This cannot be undone."
+msgstr ""
+
+msgid "Ports"
+msgstr ""
+
+msgid "Product"
+msgstr ""
+
+msgid "Pull, import, then commit and push the settings."
+msgstr ""
+
+msgid "Reset every setting?"
+msgstr ""
+
+msgid "SVG images"
+msgstr ""
+
+msgid "Scan of {cidr} stopped after {s} s; the hosts found are kept"
+msgstr ""
+
+msgid "Serial"
+msgstr ""
+
+msgid "Set the sync repo path first."
+msgstr ""
+
+msgid "Settings sync: git pull failed in {repo}. Manual merge required."
+msgstr ""
+
+msgid "Stream Decks"
+msgstr ""
+
+msgid "Sync failed: {err}"
+msgstr ""
+
+msgid "Sync now"
+msgstr ""
+
+msgid "Synced."
+msgstr ""
+
+msgid "Vendor"
+msgstr ""
+
+msgid "Version"
+msgstr ""
+
+msgid "audio"
+msgstr ""
+
+msgid "auto_login_method: selenium | xdotool (experimental) | none"
+msgstr ""
+
+msgid "command"
+msgstr ""
+
+msgid "devices"
+msgstr ""
+
+msgid "down"
+msgstr ""
+
+msgid "git commit or push failed."
+msgstr ""
+
+msgid "git pull failed. Manual merge required."
+msgstr ""
+
+msgid "instances"
+msgstr ""
+
+msgid "lsusb gave no details for this device."
+msgstr ""
+
+msgid "lsusb is missing: install usbutils"
+msgstr ""
+
+msgid "scanned"
+msgstr ""
+
+msgid "ssh hosts"
+msgstr ""
+
+msgid "up"
+msgstr ""
+
+msgid "videos"
+msgstr ""
+
+msgid "xdotool is experimental: it types into whichever window has the focus."
+msgstr ""
+
+msgid "{program} is missing: install it to use this action."
+msgstr ""
+
+msgid "Neither nmap nor nc is installed: the network scan needs one of them."
+msgstr ""
+
+msgid "Add folders…"
+msgstr ""
+
+msgid "Choose folders"
+msgstr ""
+
+msgid "Choose the sync repository"
+msgstr ""
+
+msgid "Scan on menu open after (seconds, 0 = every open)"
+msgstr ""
+
+msgid "Within this time the menu shows the last results; Refresh scan scans at once."
+msgstr ""
+
+msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
 msgstr ""

@@ -41,7 +41,12 @@ class InstanceDialog extends ModalDialog {
             _('KeePassXC entry title'));
         this._addField(box, 'auto_login_method',
             entry?.auto_login_method ?? 'selenium',
-            _('auto_login_method: selenium | xdotool | none'));
+            _('auto_login_method: selenium | xdotool (experimental) | none'));
+        box.add_child(new St.Label({
+            text: _('xdotool is experimental: it types into whichever '
+                + 'window has the focus.'),
+            style: 'opacity: 0.7; font-size: 0.85em;',
+        }));
 
         const buttons = [
             {label: _('Cancel'), action: () => this.close(),

@@ -12,10 +12,12 @@ import {parseList, serializeList, uuid4} from '../lib/settings.js';
 import {buildBrowserArgv, buildTerminalArgv, findTerminal,
     spawnDetached, runProcess, buildSeleniumLoginStep,
     buildXdotoolLoginSteps} from '../lib/spawn.js';
-import {detectLocalInstancesGjs} from '../lib/erplibre-detect.js';
+import {detectLocalInstancesGjs, mergeLocalOverrides}
+    from '../lib/erplibre-detect.js';
 import {projectRootFrom, makeGioReadLink} from '../lib/project-root.js';
 import {callKeepassCli, masterPasswordCache, cacheKey}
     from '../lib/keepass.js';
+import {requireProgram} from '../lib/programs.js';
 import {InstanceDialog} from '../ui/instance-dialog.js';
 import {MasterPwDialog} from '../ui/master-pw-dialog.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
@@ -24,6 +26,10 @@ import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
 import {_} from '../lib/i18n.js';
 
 const PROBE_TTL_MS = 30 * 1000;
+
+// A function: _() translates only once the extension has set gettext.
+const NO_TERMINAL = () =>
+    _('No terminal found. Install gnome-terminal, xterm or kgx.');
 
 function _notify(title, body) {
     try { Main.notify(title, body); } catch (_e) {}
@@ -40,6 +46,9 @@ class ErpLibreIndicator extends PanelMenu.Button {
         this._extension = extension;
         this._openPrefs = openPrefs;
         this._settings = extension.getSettings();
+        // The scanned local instances, then the same completed by their
+        // saved configuration (mergeLocalOverrides).
+        this._detected = [];
         this._localCache = [];
         this._instanceStatus = new Map(); // id -> {state, ts}
         this._badged = makeBadgedIcon({St, Gio, Clutter, iconName});
@@ -48,7 +57,11 @@ class ErpLibreIndicator extends PanelMenu.Button {
             if (isOpen) this._probeAllInstances();
         });
         this._sigInstances = this._settings.connect('changed::instances',
-            () => { this._rebuildMenu(); this._refreshBadge(); });
+            () => {
+                this._mergeLocal();
+                this._rebuildMenu();
+                this._refreshBadge();
+            });
         this._sigPattern = this._settings.connect(
             'changed::erplibre-local-pattern', () => this._rescanThenRebuild());
         this._sigAuto = this._settings.connect(
@@ -83,9 +96,9 @@ class ErpLibreIndicator extends PanelMenu.Button {
         const up = probed.filter(s => s === 'up').length;
         const down = probed.filter(s => s === 'down').length;
         return formatBadgeTooltip([
-            {count: total, label: 'instances', alwaysShow: true},
-            {count: up,    label: 'up'},
-            {count: down,  label: 'down'},
+            {count: total, label: _('instances'), alwaysShow: true},
+            {count: up,    label: _('up')},
+            {count: down,  label: _('down')},
         ]);
     }
 
@@ -114,8 +127,19 @@ class ErpLibreIndicator extends PanelMenu.Button {
         this._badged.setBadges([{count: total, kind}]);
     }
 
+    /** The remote entries of `instances`: the local ones are overrides. */
+    _remotes() {
+        return parseList(this._settings.get_string('instances'))
+            .filter(e => e.type !== 'local');
+    }
+
+    _mergeLocal() {
+        this._localCache = mergeLocalOverrides(this._detected,
+            parseList(this._settings.get_string('instances')));
+    }
+
     _allInstances() {
-        const remotes = parseList(this._settings.get_string('instances'));
+        const remotes = this._remotes();
         return [
             ...(this._localCache || []).map(i => ({...i, _local: true})),
             ...remotes.map(i => ({...i, _local: false})),
@@ -165,18 +189,19 @@ class ErpLibreIndicator extends PanelMenu.Button {
 
     async _rescanThenRebuild() {
         if (this._settings.get_boolean('erplibre-auto-detect')) {
-            this._localCache = await detectLocalInstancesGjs(
+            this._detected = await detectLocalInstancesGjs(
                 this._settings.get_string('erplibre-local-pattern'));
         } else {
-            this._localCache = [];
+            this._detected = [];
         }
+        this._mergeLocal();
         this._rebuildMenu();
         this._refreshBadge();
     }
 
     _rebuildMenu() {
         this.menu.removeAll();
-        const remotes = parseList(this._settings.get_string('instances'));
+        const remotes = this._remotes();
 
         const localHeader = new PopupMenu.PopupMenuItem(_('— Local —'),
             {reactive: false});
@@ -257,6 +282,13 @@ class ErpLibreIndicator extends PanelMenu.Button {
         return sub;
     }
 
+    /** True when `program` is on PATH; else notified once per session. */
+    _require(program) {
+        return requireProgram(program, {notify: _notify, title: 'ERPLibre',
+            hint: _('{program} is missing: install it to use this action.')
+                .replace('{program}', program)});
+    }
+
     _launchBrowser(inst) {
         spawnDetached(buildBrowserArgv(inst.url),
             {notify: _notify, title: 'ERPLibre'});
@@ -264,7 +296,10 @@ class ErpLibreIndicator extends PanelMenu.Button {
 
     async _startServer(inst) {
         const terminal = await findTerminal();
-        if (!terminal) return;
+        if (!terminal) {
+            _notify('ERPLibre', NO_TERMINAL());
+            return;
+        }
         const argv = buildTerminalArgv({
             cwd: inst.local_path,
             command: 'make run',
@@ -276,9 +311,7 @@ class ErpLibreIndicator extends PanelMenu.Button {
     async _launchTodo(inst) {
         const terminal = await findTerminal();
         if (!terminal) {
-            _notify('ERPLibre',
-                _('No terminal found. Install gnome-terminal, kgx '
-                    + 'or xterm.'));
+            _notify('ERPLibre', NO_TERMINAL());
             return;
         }
 
@@ -402,10 +435,17 @@ class ErpLibreIndicator extends PanelMenu.Button {
         dlg.open();
     }
 
-    async _fetchAttr(inst, attribute) {
-        return new Promise(resolve => {
+    /**
+     * Resolves to `attribute` of the instance's KeePassXC entry, or null.
+     * A failed unlock notifies, forgets the cached master password and
+     * prompts once more; a second failure resolves to null. A prompt the
+     * user cancels leaves the promise pending.
+     */
+    async _fetchAttr(inst, attribute, retry = true) {
+        if (!await this._require('keepassxc-cli')) return null;
+        const result = await new Promise(resolve => {
             this._withMasterPw(inst, async (pw, key) => {
-                const result = await callKeepassCli({
+                const value = await callKeepassCli({
                     db: inst.keepass_db,
                     keyfile: inst.keepass_keyfile,
                     yubikey_slot: inst.keepass_yubikey_slot,
@@ -414,13 +454,16 @@ class ErpLibreIndicator extends PanelMenu.Button {
                     attribute,
                     masterPassword: pw,
                 });
-                if (result === null) {
+                if (value === null) {
                     masterPasswordCache.invalidate(key);
                     _notify('ERPLibre', _('KeePassXC unlock failed'));
                 }
-                resolve(result);
+                resolve(value);
             });
         });
+        if (result === null && retry)
+            return this._fetchAttr(inst, attribute, false);
+        return result;
     }
 
     async _copyAttr(inst, attribute) {
@@ -434,7 +477,8 @@ class ErpLibreIndicator extends PanelMenu.Button {
         } catch (_e) {}
     }
 
-    _openInKeepassXC(inst) {
+    async _openInKeepassXC(inst) {
+        if (!await this._require('keepassxc')) return;
         const argv = ['keepassxc', inst.keepass_db];
         if (inst.keepass_keyfile) argv.push('--keyfile', inst.keepass_keyfile);
         spawnDetached(argv, {notify: _notify, title: 'ERPLibre'});
@@ -472,6 +516,7 @@ class ErpLibreIndicator extends PanelMenu.Button {
     }
 
     async _autoLoginXdotool(inst, user, pass) {
+        if (!await this._require('xdotool')) return;
         spawnDetached(buildBrowserArgv(inst.url),
             {notify: _notify, title: 'ERPLibre'});
         // The first step waits for the browser to take the focus.
@@ -483,7 +528,7 @@ class ErpLibreIndicator extends PanelMenu.Button {
 
     _openAddDialog() {
         const dlg = new InstanceDialog({
-            title: 'Add remote instance',
+            title: _('Add remote instance'),
             onConfirm: data => {
                 const list = parseList(this._settings.get_string('instances'));
                 list.push({id: uuid4(), type: 'remote',
@@ -496,22 +541,27 @@ class ErpLibreIndicator extends PanelMenu.Button {
 
     _editEntry(inst, isLocal) {
         if (isLocal) {
-            // Local instances aren't persisted; promote to remote on save.
+            // Saved in `instances` as type local, keyed by its path: the
+            // next scans merge it back (mergeLocalOverrides).
             const dlg = new InstanceDialog({
-                title: 'Edit local override → save as remote',
+                title: _('Edit local instance'),
                 entry: inst,
                 onConfirm: data => {
-                    const list = parseList(this._settings.get_string('instances'));
-                    list.push({id: uuid4(), type: 'remote',
-                        local_path: '', ...data});
-                    this._settings.set_string('instances', serializeList(list));
+                    const list = parseList(
+                        this._settings.get_string('instances'))
+                        .filter(e => !(e.type === 'local' &&
+                            e.local_path === inst.local_path));
+                    list.push({...data, id: inst.id, type: 'local',
+                        local_path: inst.local_path});
+                    this._settings.set_string('instances',
+                        serializeList(list));
                 },
             });
             dlg.open();
             return;
         }
         const dlg = new InstanceDialog({
-            title: 'Edit instance',
+            title: _('Edit instance'),
             entry: inst,
             onConfirm: data => {
                 const list = parseList(this._settings.get_string('instances'));

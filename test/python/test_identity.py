@@ -173,6 +173,18 @@ class TestDbusClients(unittest.TestCase):
         self.assertIn(f"--method {self.iface}.DebugClaudeIndex", src)
         self.assertIn("DebugClaudeIndex", self.methods)
 
+    def test_the_nested_smoke_test_needs_the_enabled_line(self):
+        """enable() logs « [ERPLibreHome] enabled » as its last step: the
+        smoke test fails when the shell's log lacks it."""
+        src = _text(EXT / "test" / "e2e_nested.sh")
+        ext = _text(EXT / "extension.js")
+        self.assertIn("console.log('[ERPLibreHome] enabled');", ext)
+        self.assertRegex(
+            src,
+            r"grep -qF '\[ERPLibreHome\] enabled' \"\$LOG\" \\\n"
+            r"\s+\|\| fail ",
+        )
+
 
 class TestDataDirectories(unittest.TestCase):
     """The extension and the Claude hook read and write the same
@@ -256,17 +268,22 @@ class TestHotReload(unittest.TestCase):
 class TestGitSync(unittest.TestCase):
     def test_export_and_import_go_through_the_git_sync_names(self):
         """lib/git-sync.js holds the file name and the fallback to the
-        former one; the extension spells neither itself."""
-        src = _text(EXT / "extension.js")
-        imports = re.findall(
-            r"import \{([^}]*)\} from './lib/git-sync.js'", src
-        )
-        self.assertEqual(len(imports), 1)
-        names = {name.strip() for name in imports[0].split(",")}
-        self.assertLessEqual({"SYNC_FILE", "syncImportPath"}, names)
-        self.assertIn("Gio.File.new_for_path(`${repo}/${SYNC_FILE}`)", src)
-        self.assertRegex(src, r"const path = syncImportPath\(repo\b")
-        self.assertNotIn(f"{DOMAIN}.json", src)
+        former one, in readSyncFile and writeSyncFile; the extension and
+        the preferences read and write through them and spell neither
+        name themselves."""
+        lib = _text(EXT / "lib" / "git-sync.js")
+        self.assertIn("Gio.File.new_for_path(`${repo}/${SYNC_FILE}`)", lib)
+        self.assertRegex(lib, r"const path = syncImportPath\(repo\b")
+        for name in ("extension.js", "prefs.js"):
+            src = _text(EXT / name)
+            imports = re.findall(
+                r"import \{([^}]*)\}\s*from './lib/git-sync.js'", src
+            )
+            self.assertEqual(len(imports), 1, name)
+            names = {n.strip() for n in imports[0].split(",")}
+            self.assertLessEqual({"readSyncFile", "writeSyncFile"}, names)
+            self.assertNotIn(f"{DOMAIN}.json", src)
+            self.assertNotIn("SYNC_FILE", src)
 
 
 # Style classes GNOME Shell defines; the extension reuses them as they are.
