@@ -112,7 +112,9 @@ Run after each `gnome-extensions enable` cycle.
 - [ ] Status item → dialog with product, bus, device, vendor, serial
 - [ ] Start deck program → with the deck service unit, `systemctl --user start erplibre-home-streamdeck.service` runs the program the settings name, and a notification says why when its condition skips it (no deck, `DECK_PROGRAM=none`); without the unit, erplibre_controller.py runs (verify `pgrep -af erplibre_controller`)
 - [ ] Pidfile `~/.cache/erplibre-home/controller.pid` exists after launch
-- [ ] Restart deck → controller exits + relaunches (PID changes; on SIGTERM the controller resets its decks and removes its pidfile before exiting)
+- [ ] Restart deck program (top level of the menu, also with no deck listed) → controller exits + relaunches (PID changes; on SIGTERM the controller resets its decks and removes its pidfile before exiting); with the unit stopped, the entry reads Start deck program
+- [ ] Reload deck code (hot reload), shown only while the unit runs → the tiler reloads in the same process (`systemctl --user show -p MainPID erplibre-home-streamdeck.service` unchanged); a program started before hot reload existed, or the controller, is restarted instead, with a notice; the notice that follows says « Deck code reloaded », and a syntax error put in a deck `.py` file gives « Hot reload refused, old code kept: … » instead
+- [ ] Reload GNOME extension (hot reload) → the extension comes back under an `erplibre-home-reload-*` UUID, as `make erplibre_home_reload` does
 - [ ] Show details → dialog with the whole `lsusb -v` output; without lsusb, one notification asks to install usbutils
 
 ## Odoo inventory

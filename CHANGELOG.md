@@ -30,6 +30,25 @@ migrations that are not auto-applied.
   entry labelled by its folder name, as the panel's Add path makes one.
   The group's description says what Add folders… and the Pencil menu's
   Add path… each add.
+- The device indicator's menu holds the deck program's entries at its
+  top level, with or without a deck listed: **Restart deck program**
+  (**Start deck program** when no program can be restarted, or when the
+  unit is stopped), **Reload deck code (hot reload)** and **Reload GNOME
+  extension (hot reload)**. The deck code reload sends SIGHUP to the
+  unit's main process (`systemctl --user kill --kill-who=main -s HUP`,
+  which needs no `ExecReload` in the unit), and shows only while the
+  unit runs. A program that does not catch SIGHUP would die of it, and
+  `Restart=on-failure` does not start a program ended by SIGHUP: the
+  entry reads `SigCgt` in `/proc/<MainPID>/status`, and restarts the unit
+  instead, with a notice, for such a program and for the controller,
+  which catches SIGHUP without reloading. After the signal, the unit's
+  journal gives the program's answer in a notice: code reloaded, reload
+  refused with the old code kept (and why), reloaded code that failed to
+  start, or no answer. A unit state that cannot be read reloads nothing
+  and says so. The extension reload runs the
+  `HotReload` of the D-Bus interface. The unit's state is read each time
+  the menu opens. A deck's submenu keeps **Status** and **Show
+  details**; its **Start deck program** and **Restart deck** are gone.
 - The workspace layout keeps running while the screen is locked.
   `metadata.json` lists the `unlock-dialog` session mode, so GNOME Shell
   no longer disables the extension at the lock. Entering the lock screen

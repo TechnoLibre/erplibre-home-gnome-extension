@@ -32,7 +32,7 @@ fonctions Stream Deck : voir [Dans ERPLibre](#dans-erplibre).
 | media       | `video-x-generic-symbolic`    | Liste vidéo / audio ouverte via navigateur, `mpv --start=<position>`, VLC ou Spotify |
 | erplibre    | `network-server-symbolic`     | Instances ERPLibre locales + distantes ; login Selenium / xdotool via KeepassXC |
 | network     | `network-wired-symbolic`      | Découverte SSH (`nmap -p22` ou `nc` en repli) + hôtes de `~/.ssh/config`      |
-| device      | `input-tablet-symbolic`       | Liste des Stream Deck USB Elgato, démarrage / redémarrage du daemon contrôleur |
+| device      | `input-tablet-symbolic`       | Liste des Stream Deck USB Elgato ; démarrage / redémarrage du programme du deck, rechargement à chaud de son code et de cette extension |
 | workspaces  | aucune (texte)                | Nom de l'espace de travail actif, en couleur ; les espaces en tuiles disposées comme Mutter les dispose (rangée, colonne ou grille), un clic pour changer ; renommer l'un ou tous (les noms de GNOME), couleur (automatique dans l'ordre des espaces, celle du thème, la palette ou une couleur personnalisée par un sélecteur de couleur), lien vers les préférences |
 | terminals   | `utilities-terminal-symbolic` | Fenêtres de terminal par écran (connecteur, moniteur, GPU qui le pilote), shells avec dossier, commande et mémoire ; nouveau terminal, afficher, fermer après confirmation ; enregistrer et restaurer des dispositions nommées des fenêtres de terminal |
 

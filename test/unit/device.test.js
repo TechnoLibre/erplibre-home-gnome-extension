@@ -100,13 +100,16 @@ test('the indicator holds no timer, whatever device-auto-refresh-sec says',
         assert.equal(inv.rescans, 1, 'Re-scan USB still asks for one');
     });
 
-test('without the unit, Restart kills the pidfile PID, relaunches in 500 ms',
+test('without the unit, Restart deck program kills the pidfile PID, '
+    + 'relaunches in 500 ms',
     async () => {
         const dir = join(fake.env.XDG_CACHE_HOME, 'erplibre-home');
         mkdirSync(dir, {recursive: true});
         writeFileSync(join(dir, 'controller.pid'), '4321\n');
         const ind = device(inventory(fixtureDecks()));
-        item(ind.menu, 'Restart deck').activate();
+        // The entry sits at the top level, its label set after creation.
+        ind.menu.items.find(i => i.label?.text === 'Restart deck program')
+            .activate();
         await settle();
         assert.deepEqual(fake.spawned.map(s => s.argv), [['kill', '4321']]);
         const relaunch = fake.timeouts.filter(t => t.ms === 500);

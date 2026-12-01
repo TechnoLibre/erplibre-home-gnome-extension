@@ -192,8 +192,41 @@ msgstr "no visual Stream Deck is plugged in"
 msgid "its start condition is not met (DECK_PROGRAM=none, no venv or no Stream Deck plugged in)"
 msgstr "its start condition is not met (DECK_PROGRAM=none, no venv or no Stream Deck plugged in)"
 
-msgid "Restart deck"
-msgstr "Restart deck"
+msgid "Restart deck program"
+msgstr "Restart deck program"
+
+msgid "Reload deck code (hot reload)"
+msgstr "Reload deck code (hot reload)"
+
+msgid "Reload GNOME extension (hot reload)"
+msgstr "Reload GNOME extension (hot reload)"
+
+msgid "The deck program is not running: nothing to reload"
+msgstr "The deck program is not running: nothing to reload"
+
+msgid "The running deck program has no hot reload: it is restarted instead"
+msgstr "The running deck program has no hot reload: it is restarted instead"
+
+msgid "The extension could not be hot reloaded"
+msgstr "The extension could not be hot reloaded"
+
+msgid "The state of the deck program could not be read: nothing was reloaded"
+msgstr "The state of the deck program could not be read: nothing was reloaded"
+
+msgid "Deck code reloaded"
+msgstr "Deck code reloaded"
+
+msgid "Hot reload refused, old code kept:"
+msgstr "Hot reload refused, old code kept:"
+
+msgid "Hot reload refused again, files unchanged since the last refusal: old code kept"
+msgstr "Hot reload refused again, files unchanged since the last refusal: old code kept"
+
+msgid "The reloaded deck code failed to start: deck dark until the source is fixed, see the unit journal"
+msgstr "The reloaded deck code failed to start: deck dark until the source is fixed, see the unit journal"
+
+msgid "No answer from the deck program to the hot reload: see the unit journal"
+msgstr "No answer from the deck program to the hot reload: see the unit journal"
 
 msgid "Show details"
 msgstr "Show details"

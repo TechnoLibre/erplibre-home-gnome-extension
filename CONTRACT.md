@@ -283,7 +283,17 @@ check it.
    - the systemd user unit `erplibre-home-streamdeck.service`, in
      `$XDG_CONFIG_HOME/systemd/user/`, runs the deck program; its exit
      codes 2 (deck held by another program) and 3 (no deck with keys that
-     show images) are final, not restarted;
+     show images) are final, not restarted; the device indicator's hot
+     reload of the deck code sends SIGHUP to the unit's main process
+     (`systemctl --user kill --kill-who=main -s HUP`) only when that
+     process catches SIGHUP (`SigCgt` of `/proc/<pid>/status`) and the
+     deck lock does not name `controller` under its pid, and restarts the
+     unit otherwise; after the signal it reads the unit's journal for
+     the deck program's hot reload lines, `SIGHUP, reloading`,
+     `SIGHUP: hot reload refused, old code kept: <problem>`,
+     `SIGHUP: same files as the refused reload` and `start after a hot
+     reload failed`, and a change to their wording leaves the notice at
+     "no answer";
    - the messages name `make erplibre_home_streamdeck_install` as the
      install command;
    - `$XDG_CONFIG_HOME/erplibre-home/streamdeck.conf`, read by

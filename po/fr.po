@@ -192,8 +192,41 @@ msgstr "aucun Stream Deck à écran n'est branché"
 msgid "its start condition is not met (DECK_PROGRAM=none, no venv or no Stream Deck plugged in)"
 msgstr "sa condition de démarrage n'est pas remplie (DECK_PROGRAM=none, venv absent ou aucun Stream Deck branché)"
 
-msgid "Restart deck"
-msgstr "Redémarrer le deck"
+msgid "Restart deck program"
+msgstr "Redémarrer le programme du deck"
+
+msgid "Reload deck code (hot reload)"
+msgstr "Recharger le code du deck (à chaud)"
+
+msgid "Reload GNOME extension (hot reload)"
+msgstr "Recharger l'extension GNOME (à chaud)"
+
+msgid "The deck program is not running: nothing to reload"
+msgstr "Le programme du deck ne tourne pas : rien à recharger"
+
+msgid "The running deck program has no hot reload: it is restarted instead"
+msgstr "Le programme du deck en cours n'a pas de rechargement à chaud : il est redémarré à la place"
+
+msgid "The extension could not be hot reloaded"
+msgstr "L'extension n'a pas pu être rechargée à chaud"
+
+msgid "The state of the deck program could not be read: nothing was reloaded"
+msgstr "L'état du programme du deck n'a pas pu être lu : rien n'a été rechargé"
+
+msgid "Deck code reloaded"
+msgstr "Code du deck rechargé"
+
+msgid "Hot reload refused, old code kept:"
+msgstr "Rechargement à chaud refusé, l'ancien code est conservé :"
+
+msgid "Hot reload refused again, files unchanged since the last refusal: old code kept"
+msgstr "Rechargement à chaud de nouveau refusé, fichiers inchangés depuis le dernier refus : l'ancien code est conservé"
+
+msgid "The reloaded deck code failed to start: deck dark until the source is fixed, see the unit journal"
+msgstr "Le code du deck rechargé n'a pas démarré : deck éteint jusqu'à la correction de la source, voir le journal de l'unité"
+
+msgid "No answer from the deck program to the hot reload: see the unit journal"
+msgstr "Aucune réponse du programme du deck au rechargement à chaud : voir le journal de l'unité"
 
 msgid "Show details"
 msgstr "Afficher les détails"

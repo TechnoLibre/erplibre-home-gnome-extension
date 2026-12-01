@@ -202,6 +202,20 @@ Each indicator class registers a per-process random `GTypeName`
 suffix so the second load does not collide with GObject's
 process-wide type table.
 
+The device indicator's **Reload GNOME extension (hot reload)** calls the
+same `HotReload` method on the extension object, from an idle source:
+the swap destroys the menu whose activate handler asks for it. Its
+**Reload deck code (hot reload)** sends SIGHUP to the deck unit's main
+process only when `deckReloadPlan()` (`lib/deck-service.js`) finds a
+SIGHUP handler in that process's `SigCgt` mask and no controller in the
+deck lock; otherwise it restarts the unit, since a program without the
+handler dies of the signal and `Restart=on-failure` does not start a
+program ended by SIGHUP. systemctl kill exits 0 whatever the program
+does with the signal, so the indicator reads the unit's journal since
+the signal at the times of `DECK_RELOAD_READ_AT_MS` and
+`deckReloadOutcome()` turns the program's hot reload lines into the
+notice: reloaded, refused with the old code kept, or failed to start.
+
 ## Settings + migrations
 
 - `Gio.Settings(schema_id='org.gnome.shell.extensions.erplibre-home')`.
