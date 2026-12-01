@@ -1332,6 +1332,117 @@ msgstr ""
 msgid "Terminals"
 msgstr ""
 
+msgid "New terminal"
+msgstr ""
+
+msgid "Sort shells by memory"
+msgstr ""
+
+msgid "Home folder"
+msgstr ""
+
+msgid "ERPLibre project"
+msgstr ""
+
+msgid "Reading…"
+msgstr ""
+
+msgid "No terminal window"
+msgstr ""
+
+msgid "The GPU named drives the screen; a window may be rendered by another GPU."
+msgstr ""
+
+msgid "Shells"
+msgstr ""
+
+msgid "The terminal does not tell which tab is in which window."
+msgstr ""
+
+msgid "No shell could be read"
+msgstr ""
+
+msgid "Private (anonymous) memory; the cache of the shells is not in the total."
+msgstr ""
+
+msgid "≈ approximate: the shell has no scope of its own, so the private memory of its processes is added up, pages shared since a fork more than once."
+msgstr ""
+
+msgid "Focus"
+msgstr ""
+
+msgid "Close window…"
+msgstr ""
+
+msgid "Focus its terminal"
+msgstr ""
+
+msgid "Close shell…"
+msgstr ""
+
+msgid "Close this terminal window?"
+msgstr ""
+
+msgid "“{title}” closes with all its tabs and what runs in them."
+msgstr ""
+
+msgid "Close window"
+msgstr ""
+
+msgid "Close this shell?"
+msgstr ""
+
+msgid "The shell receives SIGHUP, as when its tab closes; what runs in it ends with it."
+msgstr ""
+
+msgid "Close shell"
+msgstr ""
+
+msgid "The shell has already ended; nothing was closed."
+msgstr ""
+
+msgid "The window has already closed; nothing was closed."
+msgstr ""
+
+msgid "Unknown screen"
+msgstr ""
+
+msgid "Screen {n}"
+msgstr ""
+
+msgid "GPU: unknown"
+msgstr ""
+
+msgid "several cards match"
+msgstr ""
+
+msgid "unknown"
+msgstr ""
+
+msgid "Screen driven by: {gpu}"
+msgstr ""
+
+msgid "Workspace {n}"
+msgstr ""
+
+msgid "memory unknown"
+msgstr ""
+
+msgid "(+{cache} cache)"
+msgstr ""
+
+msgid "idle"
+msgstr ""
+
+msgid "running: {cmd}"
+msgstr ""
+
+msgid "{name} process: {mem}, shared by its {n} window(s)"
+msgstr ""
+
+msgid "Total: {all} (shells {shells} + terminal processes {apps})"
+msgstr ""
+
 msgid "Close"
 msgstr ""
 

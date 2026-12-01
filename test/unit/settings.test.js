@@ -86,13 +86,13 @@ test('parseObject reads a JSON object and nothing else', () => {
 test('the default top-bar order', () => {
     assert.deepEqual(schemaDefaults().get('button-order').value,
         ['summary', 'device', 'network', 'erplibre', 'media', 'pencil',
-            'controller']);
+            'terminals', 'controller']);
 });
 
-test('the six indicators are enabled by default', () => {
+test('the indicators are enabled by default, summary aside', () => {
     const keys = schemaDefaults();
     for (const id of ['controller', 'pencil', 'media', 'erplibre',
-        'network', 'device']) {
+        'network', 'device', 'terminals']) {
         assert.equal(keys.get(`enable-${id}`).type, 'b', id);
         assert.equal(keys.get(`enable-${id}`).value, true, id);
     }
@@ -143,8 +143,10 @@ test('panel-icon-spacing: 4 px by default, 0 to 12, kept per machine',
 test('the terminal keys: defaults, kept out of the git sync', () => {
     const keys = schemaDefaults();
     assert.deepEqual(keys.get('terminal-app'), {type: 's', value: 'auto'});
+    assert.deepEqual(keys.get('terminals-sort'),
+        {type: 's', value: 'monitor'});
     // The terminal installed differs from one machine to the next.
-    for (const k of ['terminal-app'])
+    for (const k of ['terminal-app', 'terminals-sort'])
         assert.ok(!SCHEMA_KEYS.includes(k), k);
 });
 
@@ -227,7 +229,8 @@ test('the legacy migration never lowers schema-version', async () => {
 // the terminal installed and the room left in the top bar differ from one
 // machine to the next.
 const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
-    'inventory-apply-request', 'terminal-app', 'panel-icon-spacing'];
+    'inventory-apply-request', 'terminal-app', 'panel-icon-spacing',
+    'terminals-sort'];
 
 test('SCHEMA_KEYS is every gschema key but the local ones', () => {
     const expected = [...schemaDefaults().keys()]

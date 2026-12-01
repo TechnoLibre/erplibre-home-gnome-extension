@@ -12,10 +12,11 @@
     <key name="enable-network"    type="b"><default>true</default><summary>Enable network indicator</summary></key>
     <key name="enable-device"     type="b"><default>true</default><summary>Enable device indicator</summary></key>
     <key name="enable-summary"    type="b"><default>false</default><summary>Enable text-only summary indicator (compact "3↑ 1●" line in the top bar)</summary></key>
+    <key name="enable-terminals"  type="b"><default>true</default><summary>Enable terminals indicator (terminal windows, their screens, GPUs, shells and memory)</summary></key>
 
     <!-- Top-bar ordering -->
     <key name="button-order" type="as">
-      <default>['summary','device','network','erplibre','media','pencil','controller']</default>
+      <default>['summary','device','network','erplibre','media','pencil','terminals','controller']</default>
       <summary>Order of indicators left to right in the top bar</summary>
     </key>
     <key name="panel-box" type="s">
@@ -38,6 +39,14 @@
       </choices>
       <default>"auto"</default>
       <summary>Terminal every "open in terminal" action starts: auto (the first of ptyxis, gnome-terminal, xterm, kgx found), or a named one, used when installed</summary>
+    </key>
+    <key name="terminals-sort" type="s">
+      <choices>
+        <choice value="monitor"/>
+        <choice value="memory"/>
+      </choices>
+      <default>"monitor"</default>
+      <summary>Order of the shells in the terminals indicator: monitor (grouped by terminal process) or memory (largest first)</summary>
     </key>
 
     <!-- Catalogues (JSON serialised) -->

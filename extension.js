@@ -44,6 +44,9 @@ import {indicatorDescriptor as deviceDescriptor}
     from './indicators/device.js';
 import {indicatorDescriptor as summaryDescriptor}
     from './indicators/summary.js';
+import {indicatorDescriptor as terminalsDescriptor}
+    from './indicators/terminals.js';
+import {describeWindow} from './lib/terminal-app.js';
 
 const TRACKER_UUID = 'tracker@aliakseiz.github.com';
 const MAIN_UUID = 'erplibre-home@technolibre.ca';
@@ -255,6 +258,7 @@ export default class ERPLibreHomeExtension extends Extension {
         this.#registry.register(networkDescriptor);
         this.#registry.register(deviceDescriptor);
         this.#registry.register(summaryDescriptor);
+        this.#registry.register(terminalsDescriptor);
         // Future indicators register themselves here via subsequent plans.
 
         this._buildIndicators();
@@ -1120,6 +1124,16 @@ export default class ERPLibreHomeExtension extends Extension {
             }
         } catch (_e) {}
         return out;
+    }
+
+    /**
+     * The windows of _collectAllWindows that belong to a terminal of
+     * lib/terminal-app.js (ptyxis, gnome-terminal, kgx), for the
+     * terminals indicator.
+     */
+    _terminalWindows() {
+        return this._collectAllWindows()
+            .filter(w => describeWindow(w).app !== null);
     }
 
     _stackingIndexMap(windows) {

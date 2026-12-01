@@ -1379,6 +1379,117 @@ msgstr "Ajouter des dossiers… en ajoute plusieurs d'un coup, nommés d'après 
 msgid "Terminals"
 msgstr "Terminaux"
 
+msgid "New terminal"
+msgstr "Nouveau terminal"
+
+msgid "Sort shells by memory"
+msgstr "Trier les shells par mémoire"
+
+msgid "Home folder"
+msgstr "Dossier personnel"
+
+msgid "ERPLibre project"
+msgstr "Projet ERPLibre"
+
+msgid "Reading…"
+msgstr "Lecture…"
+
+msgid "No terminal window"
+msgstr "Aucune fenêtre de terminal"
+
+msgid "The GPU named drives the screen; a window may be rendered by another GPU."
+msgstr "Le GPU nommé pilote l'écran ; une fenêtre peut être rendue par un autre GPU."
+
+msgid "Shells"
+msgstr "Shells"
+
+msgid "The terminal does not tell which tab is in which window."
+msgstr "Le terminal n'indique pas quel onglet est dans quelle fenêtre."
+
+msgid "No shell could be read"
+msgstr "Aucun shell n'a pu être lu"
+
+msgid "Private (anonymous) memory; the cache of the shells is not in the total."
+msgstr "Mémoire privée (anonyme) ; le cache des shells n'est pas dans le total."
+
+msgid "≈ approximate: the shell has no scope of its own, so the private memory of its processes is added up, pages shared since a fork more than once."
+msgstr "≈ approximatif : le shell n'a pas de scope à lui, la mémoire privée de ses processus est additionnée, les pages partagées depuis un fork plus d'une fois."
+
+msgid "Focus"
+msgstr "Afficher"
+
+msgid "Close window…"
+msgstr "Fermer la fenêtre…"
+
+msgid "Focus its terminal"
+msgstr "Afficher son terminal"
+
+msgid "Close shell…"
+msgstr "Fermer le shell…"
+
+msgid "Close this terminal window?"
+msgstr "Fermer cette fenêtre de terminal ?"
+
+msgid "“{title}” closes with all its tabs and what runs in them."
+msgstr "« {title} » se ferme avec tous ses onglets et ce qui s'y exécute."
+
+msgid "Close window"
+msgstr "Fermer la fenêtre"
+
+msgid "Close this shell?"
+msgstr "Fermer ce shell ?"
+
+msgid "The shell receives SIGHUP, as when its tab closes; what runs in it ends with it."
+msgstr "Le shell reçoit SIGHUP, comme à la fermeture de son onglet ; ce qui s'y exécute se termine avec lui."
+
+msgid "Close shell"
+msgstr "Fermer le shell"
+
+msgid "The shell has already ended; nothing was closed."
+msgstr "Le shell est déjà terminé ; rien n'a été fermé."
+
+msgid "The window has already closed; nothing was closed."
+msgstr "La fenêtre est déjà fermée ; rien n'a été fermé."
+
+msgid "Unknown screen"
+msgstr "Écran inconnu"
+
+msgid "Screen {n}"
+msgstr "Écran {n}"
+
+msgid "GPU: unknown"
+msgstr "GPU : inconnu"
+
+msgid "several cards match"
+msgstr "plusieurs cartes correspondent"
+
+msgid "unknown"
+msgstr "inconnu"
+
+msgid "Screen driven by: {gpu}"
+msgstr "Écran piloté par : {gpu}"
+
+msgid "Workspace {n}"
+msgstr "Espace de travail {n}"
+
+msgid "memory unknown"
+msgstr "mémoire inconnue"
+
+msgid "(+{cache} cache)"
+msgstr "(+{cache} de cache)"
+
+msgid "idle"
+msgstr "inactif"
+
+msgid "running: {cmd}"
+msgstr "en cours : {cmd}"
+
+msgid "{name} process: {mem}, shared by its {n} window(s)"
+msgstr "Processus {name} : {mem}, partagé par ses {n} fenêtre(s)"
+
+msgid "Total: {all} (shells {shells} + terminal processes {apps})"
+msgstr "Total : {all} (shells {shells} + processus des terminaux {apps})"
+
 msgid "Close"
 msgstr "Fermer"
 

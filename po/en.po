@@ -1375,6 +1375,117 @@ msgstr "Add folders… adds several at once, labelled by their names; Add path�
 msgid "Terminals"
 msgstr "Terminals"
 
+msgid "New terminal"
+msgstr "New terminal"
+
+msgid "Sort shells by memory"
+msgstr "Sort shells by memory"
+
+msgid "Home folder"
+msgstr "Home folder"
+
+msgid "ERPLibre project"
+msgstr "ERPLibre project"
+
+msgid "Reading…"
+msgstr "Reading…"
+
+msgid "No terminal window"
+msgstr "No terminal window"
+
+msgid "The GPU named drives the screen; a window may be rendered by another GPU."
+msgstr "The GPU named drives the screen; a window may be rendered by another GPU."
+
+msgid "Shells"
+msgstr "Shells"
+
+msgid "The terminal does not tell which tab is in which window."
+msgstr "The terminal does not tell which tab is in which window."
+
+msgid "No shell could be read"
+msgstr "No shell could be read"
+
+msgid "Private (anonymous) memory; the cache of the shells is not in the total."
+msgstr "Private (anonymous) memory; the cache of the shells is not in the total."
+
+msgid "≈ approximate: the shell has no scope of its own, so the private memory of its processes is added up, pages shared since a fork more than once."
+msgstr "≈ approximate: the shell has no scope of its own, so the private memory of its processes is added up, pages shared since a fork more than once."
+
+msgid "Focus"
+msgstr "Focus"
+
+msgid "Close window…"
+msgstr "Close window…"
+
+msgid "Focus its terminal"
+msgstr "Focus its terminal"
+
+msgid "Close shell…"
+msgstr "Close shell…"
+
+msgid "Close this terminal window?"
+msgstr "Close this terminal window?"
+
+msgid "“{title}” closes with all its tabs and what runs in them."
+msgstr "“{title}” closes with all its tabs and what runs in them."
+
+msgid "Close window"
+msgstr "Close window"
+
+msgid "Close this shell?"
+msgstr "Close this shell?"
+
+msgid "The shell receives SIGHUP, as when its tab closes; what runs in it ends with it."
+msgstr "The shell receives SIGHUP, as when its tab closes; what runs in it ends with it."
+
+msgid "Close shell"
+msgstr "Close shell"
+
+msgid "The shell has already ended; nothing was closed."
+msgstr "The shell has already ended; nothing was closed."
+
+msgid "The window has already closed; nothing was closed."
+msgstr "The window has already closed; nothing was closed."
+
+msgid "Unknown screen"
+msgstr "Unknown screen"
+
+msgid "Screen {n}"
+msgstr "Screen {n}"
+
+msgid "GPU: unknown"
+msgstr "GPU: unknown"
+
+msgid "several cards match"
+msgstr "several cards match"
+
+msgid "unknown"
+msgstr "unknown"
+
+msgid "Screen driven by: {gpu}"
+msgstr "Screen driven by: {gpu}"
+
+msgid "Workspace {n}"
+msgstr "Workspace {n}"
+
+msgid "memory unknown"
+msgstr "memory unknown"
+
+msgid "(+{cache} cache)"
+msgstr "(+{cache} cache)"
+
+msgid "idle"
+msgstr "idle"
+
+msgid "running: {cmd}"
+msgstr "running: {cmd}"
+
+msgid "{name} process: {mem}, shared by its {n} window(s)"
+msgstr "{name} process: {mem}, shared by its {n} window(s)"
+
+msgid "Total: {all} (shells {shells} + terminal processes {apps})"
+msgstr "Total: {all} (shells {shells} + terminal processes {apps})"
+
 msgid "Close"
 msgstr "Close"
 

@@ -25,7 +25,7 @@ import {TERMINAL_APP_CHOICES} from './lib/terminal-app.js';
 // Labels resolved at fillPreferencesWindow() time so _() is wired.
 const INDICATOR_IDS = [
     'controller', 'pencil', 'media', 'erplibre', 'network', 'device',
-    'summary',
+    'summary', 'terminals',
 ];
 
 export default class ERPLibreHomePrefs extends ExtensionPreferences {
@@ -50,6 +50,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             network:    _('Network'),
             device:     _('Device'),
             summary:    _('Summary'),
+            terminals:  _('Terminals'),
         };
         for (const id of INDICATOR_IDS) {
             const row = new Adw.SwitchRow({
@@ -497,7 +498,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
 
     _refreshOrderList(list, settings) {
         const known = new Set(['controller','pencil','media','erplibre',
-            'network','device','summary']);
+            'network','device','summary','terminals']);
         let order = settings.get_strv('button-order')
             .filter(id => known.has(id));
         for (const id of known)
@@ -642,6 +643,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             ['erplibre',   'network-server-symbolic'],
             ['network',    'network-wired-symbolic'],
             ['device',     'input-tablet-symbolic'],
+            ['terminals',  'utilities-terminal-symbolic'],
         ];
 
         for (const [id, defaultIcon] of indicators) {

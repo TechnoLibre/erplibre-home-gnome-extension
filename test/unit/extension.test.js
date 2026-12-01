@@ -223,7 +223,7 @@ test('a failed pull leaves enable whole', async () => {
     const repo = join(fake.root, 'sync');
     fake.onSpawn = argv => (argv[0] === 'git' ? {exit: 1} : {});
     await enabled({'enable-git-sync': true, 'git-sync-path': repo});
-    assert.equal(fake.panel.length, 6);
+    assert.equal(fake.panel.length, 7);
     assert.ok(fake.spawned.some(s => s.argv[0] === 'git'));
 });
 
@@ -262,6 +262,30 @@ test('a button mounted after a spacing change gets the new spacing',
         fake.settings.set_boolean('enable-summary', true);
         assert.equal(mounted('summary').get_style(),
             '-natural-hpadding: 0px; -minimum-hpadding: 0px;');
+    });
+
+test('the terminals indicator mounts before the controller and follows '
+    + 'its toggle', async () => {
+    await enabled();
+    const roles = fake.panel.map(p => p.role.split('-').pop());
+    assert.equal(roles.indexOf('terminals'), roles.indexOf('controller') - 1);
+    const ind = mounted('terminals');
+    fake.settings.set_boolean('enable-terminals', false);
+    assert.ok(ind.destroyed);
+});
+
+test('_terminalWindows keeps the windows of ptyxis, gnome-terminal and kgx',
+    async () => {
+        await enabled();
+        const win = (wmClass, appId = null) => ({
+            get_wm_class: () => wmClass,
+            get_gtk_application_id: () => appId,
+        });
+        const all = [win('org.gnome.Ptyxis'), win('firefox'),
+            win('Gnome-terminal', 'org.gnome.Terminal'),
+            win('org.gnome.Console'), win('code')];
+        ext._collectAllWindows = () => all;
+        assert.deepEqual(ext._terminalWindows(), [all[0], all[2], all[3]]);
     });
 
 test('enable pulls nothing when the sync is off', async () => {
@@ -530,7 +554,7 @@ test('enable-<id> and button-order apply live, without re-enable',
 
         fake.panel = [];
         const order = ['controller', 'pencil', 'media', 'erplibre',
-            'network', 'device', 'summary'];
+            'network', 'device', 'terminals', 'summary'];
         fake.settings.set_strv('button-order', order);
         assert.deepEqual(panelIds(), order.filter(id => id !== 'summary'));
         fake.panel = [];
@@ -556,7 +580,7 @@ test('disable destroys every indicator and leaves nothing running',
             'network-auto-refresh-sec': 60, 'device-auto-refresh-sec': 30});
         const settings = fake.settings;
         const indicators = fake.panel.map(p => p.indicator);
-        assert.equal(indicators.length, 6);
+        assert.equal(indicators.length, 7);
         mounted('network')._startScan();
         await settle();
         const nmap = fake.spawned.find(s => s.argv[0] === 'nmap');

@@ -39,7 +39,7 @@ function find(root, kind, text) {
 }
 
 const IDS = ['controller', 'pencil', 'media', 'erplibre', 'network',
-    'device', 'summary'];
+    'device', 'terminals', 'summary'];
 
 test('the Buttons page has one SwitchRow per indicator, bound', () => {
     const {Buttons} = fill();
@@ -191,7 +191,7 @@ test('Theming: a Browse button sets an SVG as the icon', () => {
     const {Theming} = fill();
     const browse = tree(Theming).filter(w => w.kind === 'Gtk.Button' &&
         texts(w).includes('Browse…'));
-    assert.equal(browse.length, 6, 'one per indicator');
+    assert.equal(browse.length, 7, 'one per indicator');
     const before = made.length;
     browse[1].emit('clicked');
     const chooser = made.slice(before).find(w =>

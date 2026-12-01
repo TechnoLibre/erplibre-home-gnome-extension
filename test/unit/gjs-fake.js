@@ -856,6 +856,11 @@ class MenuItem {
     connect(signal, cb) { this.handlers[signal] = cb; return 1; }
     disconnect() {}
     activate() { this.handlers.activate?.(this); }
+    /** A switch item's toggle(): flips its state and emits 'toggled'. */
+    toggle() {
+        this.state = !(this.state ?? this.params === true);
+        this.handlers.toggled?.(this, this.state);
+    }
     add_child() {}
     insert_child_at_index() {}
     setOrnament() {}

@@ -30,9 +30,22 @@ migrations that are not auto-applied.
   entry labelled by its folder name, as the panel's Add path makes one.
   The group's description says what Add folders… and the Pencil menu's
   Add path… each add.
+- Terminals indicator (`terminals`, on by default, before `controller` in
+  the default `button-order`; its badge counts the ptyxis, gnome-terminal
+  and kgx windows). Its menu opens a new terminal window in the home
+  folder, the ERPLibre checkout or a recent folder; lists the windows by
+  screen, with the connector, the monitor name and the GPU driving that
+  screen (from `/sys/class/drm` and pci.ids; the GPU rendering a window
+  may be another one), each window labelled with its workspace's name
+  (GNOME's `workspace-names`, "Workspace N" when unnamed); lists the shells with their folder, foreground
+  command and memory, by terminal process or by memory
+  (`terminals-sort`); shows each terminal process's own memory, shared
+  by its windows, and a total. A window can be focused or closed, a
+  shell focused (its terminal's last window) or sent SIGHUP; each close
+  asks for confirmation first. Nothing is read while the menu is closed.
 - `terminal-app` (`auto`, `ptyxis`, `gnome-terminal`, `kgx`): the
   terminal of every "open in terminal" action (controller, ERPLibre,
-  network, pencil). `auto` and the fallback now try ptyxis first, then
+  network, pencil, terminals). `auto` and the fallback now try ptyxis first, then
   gnome-terminal, xterm and kgx, so these actions work on a host that
   has only ptyxis. The key stays out of the git sync.
 - Odoo key layouts (contract 1.4, protocol 1.2): the report carries
