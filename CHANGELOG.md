@@ -30,6 +30,16 @@ migrations that are not auto-applied.
   entry labelled by its folder name, as the panel's Add path makes one.
   The group's description says what Add folders… and the Pencil menu's
   Add path… each add.
+- Contract 1.7, for the Stream Deck's workspace page.
+  `GetWorkspaces() -> s` answers JSON with the active index, the count,
+  each workspace's name, colour (`#rrggbb`, empty for the theme's),
+  top-bar label and cell in
+  Mutter's grid, the layout (`mode`, `fixed`, resolved `rows` and
+  `columns`, `vertical`) and `dynamic`. `RenameWorkspace(i) -> b` opens
+  the workspaces indicator's rename dialog for a workspace (`-1`: the
+  active one), one at a time, and answers before the user types;
+  `ActivateWorkspace(i) -> b` switches workspace. Both answer false for
+  an index out of range.
 - Contract 1.6, for the Stream Deck's surveillance and doctor pages.
   `TrackerStatus() -> s` and `AddTrackerTimerWithReason() -> s` answer
   JSON with `ok` and the reason of a failure (`tracker_absent`,

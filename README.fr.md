@@ -414,6 +414,19 @@ Pour les pages de surveillance et de docteur du Stream Deck (contrat 1.6) :
   en texte brut, 64 Kio et 200 entrées au plus ; CONTRACT.md en donne
   le format.
 
+Pour la page des espaces de travail du Stream Deck (contrat 1.7) :
+
+- `GetWorkspaces() -> s` : un JSON avec l'index actif, le nombre,
+  et pour chaque espace de travail son nom, sa couleur (`#rrggbb`, vide
+  pour celle du thème), son étiquette de la barre supérieure et sa case dans la
+  grille de Mutter, la disposition et si les espaces sont dynamiques.
+- `RenameWorkspace(i index) -> b` : ouvre la fenêtre de renommage de
+  l'indicateur des espaces de travail pour cet espace, `-1` pour l'actif,
+  et répond aussitôt.
+- `ActivateWorkspace(i index) -> b` : bascule vers cet espace de travail.
+
+Les deux répondent faux pour un index hors limites.
+
 ## KeepassXC
 
 Par instance ERPLibre : `keepass_db`, `keepass_keyfile` (optionnel), `keepass_yubikey_slot` / `keepass_yubikey_serial` (optionnel), `keepass_entry`. Le mot de passe maître est gardé en mémoire 5 minutes après le déverrouillage.

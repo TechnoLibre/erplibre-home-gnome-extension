@@ -140,6 +140,113 @@ test('ShowProbeLog opens one window and Copy puts the log on the clipboard',
         assert.equal(fake.dialogs.length, before + 2);
     });
 
+test('the workspace methods are exported with their signatures', async () => {
+    // Contract 1.7: the deck's workspace page.
+    await enabled();
+    assertSignatures({
+        GetWorkspaces: {in: '', out: 's'},
+        RenameWorkspace: {in: 'i', out: 'b'},
+        ActivateWorkspace: {in: 'i', out: 'b'},
+    });
+});
+
+/** The extension enabled with `wm` as the Shell's workspace manager. */
+async function withWorkspaces(wm, overrides = {}) {
+    globalThis.global = {workspace_manager: wm, get_current_time: () => 0,
+        display: {get_current_time_roundtrip: () => 4242}};
+    return enabled(overrides);
+}
+
+test('GetWorkspaces answers the names, colours and labels the panel shows',
+    async () => {
+        const wm = workspaceManager({count: 4, active: 3});
+        try {
+            await withWorkspaces(wm, {'workspace-layout': 'grid',
+                'workspace-colors': ['#62A0EA', 'none']});
+            fake.schemas['org.gnome.desktop.wm.preferences'].set_strv(
+                'workspace-names', ['Mail', 'Code']);
+            const snap = JSON.parse(ext.GetWorkspaces());
+            assert.equal(snap.active, 3);
+            assert.equal(snap.count, 4);
+            assert.equal(snap.dynamic, true);
+            assert.deepEqual(snap.layout, {mode: 'grid', fixed: 'rows',
+                rows: 2, columns: 2, vertical: true});
+            assert.deepEqual(snap.workspaces.map(w => [w.name, w.color]),
+                [['Mail', '#62a0ea'], ['Code', ''],
+                    ['Workspace 3', '#f8e45c'], ['Workspace 4', '#ffa348']]);
+            assert.equal(snap.workspaces[3].label, 'Workspace 4');
+            assert.deepEqual([snap.workspaces[2].row, snap.workspaces[2].col],
+                [0, 1]);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('GetWorkspaces answers {} without a workspace manager', async () => {
+    await enabled();
+    assert.equal(ext.GetWorkspaces(), '{}');
+});
+
+test('RenameWorkspace opens the indicator dialog, -1 for the active one',
+    async () => {
+        const wm = workspaceManager({count: 3, active: 1});
+        try {
+            await withWorkspaces(wm);
+            const prefs = fake.schemas['org.gnome.desktop.wm.preferences'];
+            prefs.set_strv('workspace-names', ['Mail', 'Code']);
+            const before = fake.dialogs.length;
+            assert.equal(ext.RenameWorkspace(-1), true);
+            const first = fake.dialogs.at(-1);
+            assert.equal(fake.dialogs.length, before + 1);
+            assert.ok(first.opened);
+            const entry = fake.widgets.filter(w => w.type === 'Entry').at(-1);
+            assert.equal(entry.props.text, 'Code');
+            // A second call replaces the open dialog.
+            assert.equal(ext.RenameWorkspace(2), true);
+            assert.equal(first.closed, true);
+            const second = fake.dialogs.at(-1);
+            fake.widgets.filter(w => w.type === 'Entry').at(-1)
+                .widget.set_text(' Docs ');
+            // The active workspace changes before Save: the index given
+            // is the one renamed.
+            wm.set_active(0);
+            second.buttons.find(b => b.default).action();
+            assert.deepEqual(prefs.get_strv('workspace-names'),
+                ['Mail', 'Code', 'Docs']);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('RenameWorkspace refuses an index out of range', async () => {
+    const wm = workspaceManager({count: 2});
+    try {
+        await withWorkspaces(wm);
+        const before = fake.dialogs.length;
+        for (const i of [2, -2, 36])
+            assert.equal(ext.RenameWorkspace(i), false, String(i));
+        assert.equal(fake.dialogs.length, before);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('ActivateWorkspace switches with the display\'s current time',
+    async () => {
+        const wm = workspaceManager({count: 3});
+        try {
+            await withWorkspaces(wm);
+            assert.equal(ext.ActivateWorkspace(2), true);
+            assert.equal(wm.active, 2);
+            assert.deepEqual(wm.activations, [4242]);
+            assert.equal(ext.ActivateWorkspace(3), false);
+            assert.equal(ext.ActivateWorkspace(-2), false);
+            assert.equal(wm.active, 2);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
 test('a refused probe payload opens nothing', async () => {
     await enabled();
     const before = fake.dialogs.length;

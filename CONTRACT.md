@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.6**
+**Contract version: 1.7**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -86,6 +86,9 @@ check it.
    | `AddTrackerTimerWithReason` | | `s` |
    | `ShowProbeLog` | `ss` | `b` |
    | `ShowAlertHistory` | `s` | `b` |
+   | `GetWorkspaces` | | `s` |
+   | `RenameWorkspace` | `i` | `b` |
+   | `ActivateWorkspace` | `i` | `b` |
 
    The interface's other methods serve the extension's own menus and
    tests and may change freely.
@@ -123,6 +126,26 @@ check it.
    200 newest at most, as plain text: markup shows as typed, control
    characters are dropped, `detail` keeps its line breaks.
 
+   `GetWorkspaces()` answers the workspaces as the workspaces indicator
+   shows them: `{"active": <index>, "count": <integer>, "workspaces":
+   [<workspace>], "layout": {"mode", "fixed", "rows", "columns",
+   "vertical"}, "dynamic": <bool>}`, `{}` when the Shell gives no
+   workspace manager. A `<workspace>` is `{"index", "name", "color",
+   "label", "row", "col"}`: `name` the shown name (the stored one, else
+   the translated « Workspace N »), `color` the `#rrggbb` it is drawn in
+   or empty for the theme's colour, `label` the name as the top bar
+   would show it on that workspace (cut to 32 characters),
+   `row` and `col` its cell in Mutter's grid, from 0. `mode` is
+   `horizontal`, `vertical` or `grid`; `fixed` is `rows` or `columns` in
+   the grid, empty otherwise; `rows` and `columns` are resolved for the
+   count; `vertical` is true when the grid fills column by column;
+   `dynamic` is GNOME's `dynamic-workspaces`. Indexes count from 0.
+   `RenameWorkspace(index)` opens the indicator's rename dialog for that
+   workspace, -1 for the active one, and answers at once, before the
+   user types; a new dialog replaces the open one. `ActivateWorkspace(
+   index)` switches to that workspace. Both answer false, and do
+   nothing, for an index out of range; `RenameWorkspace` also when the
+   dialog cannot open.
 4. **Hot reload.** The copies `HotReload` loads are named
    `erplibre-home-reload-*@technolibre.ca` in the user's extensions
    directory; ERPLibre's clean-up removes that prefix.
@@ -544,6 +567,10 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.7:** the deck's workspace page: `GetWorkspaces` reads the
+  workspaces, their names, colours, labels and cells, `RenameWorkspace`
+  opens the rename dialog and `ActivateWorkspace` switches workspace.
 
 - **1.6:** the deck doctor: `TrackerStatus` and
   `AddTrackerTimerWithReason` give the Tracker's failure reason,

@@ -153,6 +153,12 @@ Used by:
   payload (size, entry count, probe id pattern, control characters) into
   plain text, and `ui/probe-log-dialog.js` shows it in a ModalDialog,
   one at a time, its labels with markup off,
+- the deck's workspace page (`GetWorkspaces`, `RenameWorkspace`,
+  `ActivateWorkspace`). `lib/workspace-snapshot.js` builds the answer of
+  `GetWorkspaces` from the same keys, names and layout the workspaces
+  indicator reads; `RenameWorkspace`
+  opens the indicator's own rename dialog (`openWorkspaceRename`), one
+  at a time, and returns before the user types,
 - developers (`HotReload`, `DebugClaudeIndex`, `ListWindows`).
 
 ## Hot reload

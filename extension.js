@@ -45,8 +45,13 @@ import {indicatorDescriptor as deviceDescriptor}
     from './indicators/device.js';
 import {indicatorDescriptor as summaryDescriptor}
     from './indicators/summary.js';
-import {indicatorDescriptor as workspacesDescriptor}
+import {indicatorDescriptor as workspacesDescriptor, openWorkspaceRename}
     from './indicators/workspaces.js';
+import {COLORS_KEY, NAMES_KEY, WM_PREFS_SCHEMA, systemSettings}
+    from './lib/workspaces.js';
+import {GRID_FIXED_KEY, LAYOUT_KEY}
+    from './lib/workspace-layout.js';
+import {workspacesSnapshot} from './lib/workspace-snapshot.js';
 import {indicatorDescriptor as terminalsDescriptor}
     from './indicators/terminals.js';
 import {describeWindow} from './lib/terminal-app.js';
@@ -109,6 +114,15 @@ const IFACE_XML = `
       <arg type="b" direction="out" name="ok"/>
     </method>
     <method name="ListWindows"><arg type="s" direction="out" name="json"/></method>
+    <method name="GetWorkspaces"><arg type="s" direction="out" name="json"/></method>
+    <method name="RenameWorkspace">
+      <arg type="i" direction="in" name="index"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
+    <method name="ActivateWorkspace">
+      <arg type="i" direction="in" name="index"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
     <method name="ApplyLayout">
       <arg type="s" direction="in" name="json"/>
       <arg type="i" direction="out" name="matched"/>
@@ -391,6 +405,9 @@ export default class ERPLibreHomeExtension extends Extension {
         this.#indicators.clear();
         this._virtualKeyboard = null;
         this._probeLogDialog = null;
+        this._renameDialog = null;
+        this._wmPrefs = undefined;
+        this._mutterPrefs = undefined;
         try { this.#claudeState?.stop(); } catch (_e) {}
         this.#claudeState = null;
         try { this.#configSource?.destroy(); } catch (_e) {}
@@ -756,6 +773,119 @@ export default class ERPLibreHomeExtension extends Extension {
         this._probeLogDialog = null;
         try { dialog.destroy(); } catch (_e) {}
         return false;
+    }
+
+    // ---------- Workspaces (Stream Deck workspace page) ----------
+
+    /**
+     * The Gio.Settings of GNOME's workspace names and of Mutter, made on
+     * first use and kept until disable(); null when the schema is not
+     * installed.
+     */
+    _gnomeSettings() {
+        if (this._wmPrefs === undefined)
+            this._wmPrefs = systemSettings(Gio, WM_PREFS_SCHEMA);
+        if (this._mutterPrefs === undefined)
+            this._mutterPrefs = systemSettings(Gio, 'org.gnome.mutter');
+        return {wmPrefs: this._wmPrefs, mutter: this._mutterPrefs};
+    }
+
+    /** The workspace manager's number of workspaces, at least 1. */
+    _workspaceCount(wsMgr) {
+        return Math.max(1, wsMgr?.get_n_workspaces?.()
+            ?? wsMgr?.n_workspaces ?? 1);
+    }
+
+    /**
+     * `index` as a workspace index of the workspace manager, -1 standing
+     * for the active one; null when it is out of range.
+     */
+    _workspaceIndex(index) {
+        const wsMgr = global.workspace_manager;
+        if (!wsMgr || !Number.isInteger(index)) return null;
+        const i = index === -1 ? wsMgr.get_active_workspace_index() : index;
+        return i >= 0 && i < this._workspaceCount(wsMgr) ? i : null;
+    }
+
+    /**
+     * The workspaces as JSON (lib/workspace-snapshot.js
+     * `workspacesSnapshot`): what the workspaces indicator shows, read
+     * from the same keys and the same workspace manager. '{}' when the
+     * Shell gives no workspace manager or a read throws.
+     */
+    GetWorkspaces() {
+        try {
+            const wsMgr = global.workspace_manager;
+            if (!wsMgr) return '{}';
+            const {wmPrefs, mutter} = this._gnomeSettings();
+            const s = this.#settings;
+            return JSON.stringify(workspacesSnapshot({
+                names: wmPrefs?.get_strv(NAMES_KEY) ?? [],
+                colors: s.get_strv(COLORS_KEY),
+                active: wsMgr.get_active_workspace_index(),
+                count: this._workspaceCount(wsMgr),
+                mode: s.get_string(LAYOUT_KEY),
+                fixed: s.get_string(GRID_FIXED_KEY),
+                layout: {rows: wsMgr.layout_rows ?? 1,
+                    columns: wsMgr.layout_columns ?? -1},
+                dynamic: mutter?.get_boolean('dynamic-workspaces') === true,
+            }));
+        } catch (e) {
+            console.log(`[ERPLibreHome] GetWorkspaces: ${e.message}`);
+            return '{}';
+        }
+    }
+
+    /**
+     * Opens the rename dialog of the workspaces indicator for workspace
+     * `index` (-1: the active one) and answers at once, before the user
+     * types: the dialog lives on in the Shell. One dialog at a time: a
+     * new one replaces the open one. False for an index out of range,
+     * without GNOME's workspace names schema, or when the Shell cannot
+     * open the dialog.
+     */
+    RenameWorkspace(index) {
+        const i = this._workspaceIndex(index);
+        if (i === null) return false;
+        try { this._renameDialog?.close(); } catch (_e) {}
+        this._renameDialog = null;
+        try {
+            const dialog = openWorkspaceRename(
+                this._gnomeSettings().wmPrefs, i);
+            if (!dialog) return false;
+            this._renameDialog = dialog;
+            dialog.connect('closed', () => {
+                if (this._renameDialog === dialog)
+                    this._renameDialog = null;
+            });
+            return true;
+        } catch (e) {
+            console.log(`[ERPLibreHome] RenameWorkspace: ${e.message}`);
+            return false;
+        }
+    }
+
+    /**
+     * Switches to workspace `index` (-1: the active one, which changes
+     * nothing). The timestamp is the display's current time
+     * (get_current_time_roundtrip): a D-Bus call carries no input event
+     * whose time get_current_time could give. False for an index out of
+     * range.
+     */
+    ActivateWorkspace(index) {
+        const i = this._workspaceIndex(index);
+        if (i === null) return false;
+        try {
+            const ws = global.workspace_manager.get_workspace_by_index(i);
+            if (!ws) return false;
+            const time = global.display?.get_current_time_roundtrip?.()
+                ?? global.get_current_time?.() ?? 0;
+            ws.activate(time);
+            return true;
+        } catch (e) {
+            console.log(`[ERPLibreHome] ActivateWorkspace: ${e.message}`);
+            return false;
+        }
     }
 
     // ---------- D-Bus method extensions ----------

@@ -535,6 +535,19 @@ For the Stream Deck's surveillance and doctor pages (contract 1.6):
   and **Close**. The payload is shown as plain text, 64 KiB and 200
   entries at most; CONTRACT.md gives its format.
 
+For the Stream Deck's workspace page (contract 1.7):
+
+- `GetWorkspaces() -> s`: JSON with the active index, the count, each
+  workspace's name, colour (`#rrggbb`, empty for the theme's), top-bar
+  label and cell in
+  Mutter's grid, the layout and whether workspaces are dynamic.
+- `RenameWorkspace(i index) -> b`: opens the workspaces indicator's
+  rename dialog for that workspace, `-1` for the active one, and answers
+  at once.
+- `ActivateWorkspace(i index) -> b`: switches to that workspace.
+
+Both answer false for an index out of range.
+
 ## KeepassXC
 
 Per ERPLibre instance: `keepass_db`, `keepass_keyfile` (optional), `keepass_yubikey_slot` / `keepass_yubikey_serial` (optional), `keepass_entry`. Master password is held in memory for 5 minutes after a successful unlock.
@@ -847,6 +860,19 @@ Pour les pages de surveillance et de docteur du Stream Deck (contrat 1.6) :
   **Copier** (vers le presse-papiers) et **Fermer**. La charge s'affiche
   en texte brut, 64 Kio et 200 entrées au plus ; CONTRACT.md en donne
   le format.
+
+Pour la page des espaces de travail du Stream Deck (contrat 1.7) :
+
+- `GetWorkspaces() -> s` : un JSON avec l'index actif, le nombre,
+  et pour chaque espace de travail son nom, sa couleur (`#rrggbb`, vide
+  pour celle du thème), son étiquette de la barre supérieure et sa case dans la
+  grille de Mutter, la disposition et si les espaces sont dynamiques.
+- `RenameWorkspace(i index) -> b` : ouvre la fenêtre de renommage de
+  l'indicateur des espaces de travail pour cet espace, `-1` pour l'actif,
+  et répond aussitôt.
+- `ActivateWorkspace(i index) -> b` : bascule vers cet espace de travail.
+
+Les deux répondent faux pour un index hors limites.
 
 ## KeepassXC
 
