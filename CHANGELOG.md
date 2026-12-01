@@ -30,6 +30,22 @@ migrations that are not auto-applied.
   entry labelled by its folder name, as the panel's Add path makes one.
   The group's description says what Add folders… and the Pencil menu's
   Add path… each add.
+- The workspace layout keeps running while the screen is locked.
+  `metadata.json` lists the `unlock-dialog` session mode, so GNOME Shell
+  no longer disables the extension at the lock. Entering the lock screen
+  stops everything the user sees or calls: the indicators and their
+  menus, every open dialog of the extension, whether a menu or D-Bus
+  opened it (closed without running its action), the notification source, the D-Bus object (calls
+  fail as while the extension is disabled), the git sync, the Claude
+  state watch and the inventory service; the unlock starts them again.
+  Mutter's layout, the grid switch animation and the grid's dynamic
+  workspace policy stay, so an empty workspace in the middle of a grid
+  is no longer removed while locked. `keep-active-when-locked` (`b`,
+  default true, out of the git sync) turns that off: GNOME's layout and
+  policy then run until the unlock, as before. Workspace layout →
+  **Keep the workspace layout while the screen is locked**, shown
+  outside the left-to-right layout; the dynamic-workspaces note says
+  which rule runs while locked. The key applies at once.
 - Contract 1.7, for the Stream Deck's workspace page.
   `GetWorkspaces() -> s` answers JSON with the active index, the count,
   each workspace's name, colour (`#rrggbb`, empty for the theme's),
@@ -131,7 +147,8 @@ migrations that are not auto-applied.
   prepend at the first workspace, a drop between overview thumbnails).
   GNOME's emptiness rules, pause and minimum are kept; a tracker of
   another shape leaves GNOME's policy in place and logs once. Workspaces
-  still change place while the screen is locked (GNOME's check runs), on the fallback to
+  still change place while the screen is locked with
+  `keep-active-when-locked` off (GNOME's check runs), on the fallback to
   GNOME's check and on a Shell without `insertWorkspace`; a fixed number
   avoids it.
 - Terminals indicator (`terminals`, on by default, before `controller` in

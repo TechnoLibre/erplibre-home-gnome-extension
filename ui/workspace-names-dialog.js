@@ -3,6 +3,7 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import {ModalDialog} from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import {_} from '../lib/i18n.js';
+import {trackDialog} from './open-dialogs.js';
 import {verticalBoxProps} from '../lib/shell-compat.js';
 
 // See indicators/controller.js for the rationale of the random suffix.
@@ -19,6 +20,7 @@ export const WorkspaceNamesDialog = GObject.registerClass(
 class WorkspaceNamesDialog extends ModalDialog {
     _init({title = _('Rename workspaces'), rows = [], onConfirm} = {}) {
         super._init({styleClass: 'erplibre-home-dialog'});
+        trackDialog(this);
         this._onConfirm = onConfirm;
 
         const box = new St.BoxLayout({...verticalBoxProps(St, Clutter),

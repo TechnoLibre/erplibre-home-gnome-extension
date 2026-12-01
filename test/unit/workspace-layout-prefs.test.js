@@ -195,6 +195,50 @@ test('the line switch writes its key and follows it', () => {
     assert.equal(row.get_active(), false);
 });
 
+const KEEP_TITLE = 'Keep the workspace layout while the screen is locked';
+
+test('the lock switch writes keep-active-when-locked, on by default', () => {
+    const g = group();
+    const row = find(g, 'Adw.SwitchRow', KEEP_TITLE);
+    assert.equal(row.get_active(), true);
+    assert.match(row.props.subtitle, /^On: .* Off: /);
+    assert.match(row.props.subtitle, /nothing of the extension shows on the lock screen/);
+    assert.match(row.props.subtitle, /remove an empty workspace in the middle/);
+    row.set_active(false);
+    assert.equal(settings.get_boolean('keep-active-when-locked'), false);
+    settings.set_boolean('keep-active-when-locked', true);
+    assert.equal(row.get_active(), true);
+    // After the line switch, before the dynamic note.
+    const line = find(g, 'Adw.SwitchRow', 'Show the row number');
+    assert.equal(g.children.indexOf(row), g.children.indexOf(line) + 1);
+});
+
+test('the lock switch shows for the vertical layout and the grid only',
+    () => {
+        const g = group();
+        const row = find(g, 'Adw.SwitchRow', KEEP_TITLE);
+        assert.ok(row.visible);
+        settings.set_string('workspace-layout', 'vertical');
+        assert.ok(row.visible);
+        settings.set_string('workspace-layout', 'horizontal');
+        assert.ok(!row.visible);
+    });
+
+test('the dynamic note says which rule runs while locked, after the key',
+    () => {
+        const g = group();
+        const note = find(g, 'Adw.ActionRow', 'Dynamic workspaces are on');
+        assert.match(note.props.subtitle,
+            /inserts none\. While the screen is locked, the extension keeps this rule\. A fixed number/);
+        settings.set_boolean('keep-active-when-locked', false);
+        assert.match(note.props.subtitle,
+            /inserts none\. While the screen is locked, GNOME's own rule applies\. A fixed number/);
+        settings.set_string('workspace-grid-fixed', 'columns');
+        assert.match(note.props.subtitle,
+            /While the screen is locked, GNOME's own rule applies\./);
+        assert.ok(!note.props.subtitle.includes('{lock}'));
+    });
+
 test('the group lets go of the settings when it is destroyed', () => {
     const before = settings.handlers.length;
     const g = group();
@@ -247,6 +291,8 @@ test('every string of the layout group has its French translation', () => {
         'Afficher le numéro de ligne');
     assert.equal(fr.get('Show the column number'),
         'Afficher le numéro de colonne');
+    assert.equal(fr.get(KEEP_TITLE),
+        'Garder la disposition pendant le verrouillage');
     // The note's placeholder survives the translation.
     for (const [id, text] of fr)
         if (id.includes('{lock}')) assert.ok(text.includes('{lock}'), id);

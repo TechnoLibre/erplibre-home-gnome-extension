@@ -6,7 +6,11 @@ import {fake, makeSettings, settle, udevDevice, answer, workspaceManager}
     from './gjs-fake.js';
 
 // After gjs-fake.js: extension.js imports gi:// modules statically.
-const {default: ERPLibreHomeExtension} = await import('../../extension.js');
+const {default: ERPLibreHomeExtension, sessionLocked} =
+    await import('../../extension.js');
+const Main = await import('resource:///org/gnome/shell/ui/main.js');
+const {openDialogCount} = await import('../../ui/open-dialogs.js');
+const GI = globalThis.__gjsFake.gi;
 
 let ext = null;
 
@@ -15,6 +19,7 @@ beforeEach(() => fake.reset());
 afterEach(() => {
     try { ext?.disable(); } catch (_e) {}
     ext = null;
+    delete Main.wm._workspaceTracker;
 });
 
 async function enabled(overrides = {}) {
@@ -842,5 +847,259 @@ test('a change of any synced key schedules the sync write', async () => {
         fake.settings.set_int(key, 2);
         assert.equal(fake.timeouts.slice(before)
             .filter(t => t.ms === 5000).length, 0, key);
+    }
+});
+
+// ------------------------------------------------- screen lock
+
+/**
+ * A Shell for the lock tests: a workspace manager of `count` workspaces
+ * as `global.workspace_manager`, and GNOME Shell's WorkspaceTracker cut
+ * down to what GridDynamicWorkspaces reads, its own _checkWorkspaces
+ * counting its runs in `gnomeRuns`. `gnomeCheck` is that original
+ * member, there to tell whether the grid's policy is installed.
+ */
+function lockShell({count = 4} = {}) {
+    const wm = workspaceManager({count});
+    class Tracker {
+        constructor() {
+            this._checkWorkspacesId = 0;
+            this._pauseWorkspaceCheck = false;
+            this.gnomeRuns = 0;
+        }
+
+        get _workspaces() {
+            return wm.workspaces;
+        }
+
+        _checkWorkspaces() {
+            this.gnomeRuns++;
+            this._checkWorkspacesId = 0;
+            return false;
+        }
+
+        _queueCheckWorkspaces() {}
+    }
+    globalThis.global = {
+        workspace_manager: wm,
+        get_window_actors: () => [],
+        get_current_time: () => 0,
+        compositor: {get_laters: () => ({remove() {}})},
+    };
+    GI.Meta.prefs_get_dynamic_workspaces = () =>
+        fake.schemas['org.gnome.mutter'].get_boolean('dynamic-workspaces');
+    GI.Shell.WindowTracker = {get_default: () => ({
+        get_startup_sequences: () => []})};
+    const tracker = new Tracker();
+    Main.wm._workspaceTracker = tracker;
+    return {wm, tracker, Tracker,
+        gnomeCheck: Tracker.prototype._checkWorkspaces};
+}
+
+// Mutter's own layout, written back when the extension's layout stops.
+const GNOME_LAYOUT = [0, false, 1, -1];
+// The default grid with 4 workspaces: 2 fixed rows, column by column.
+const GRID_LAYOUT = [0, true, 2, 2];
+
+function lock() {
+    fake.sessionMode.setMode('unlock-dialog');
+}
+
+function unlock() {
+    fake.sessionMode.setMode('user');
+}
+
+test('sessionLocked reads the lock screen from the session mode', () => {
+    assert.equal(sessionLocked({currentMode: 'unlock-dialog'}), true);
+    assert.equal(sessionLocked({currentMode: 'x', isLocked: true}), true);
+    assert.equal(sessionLocked({currentMode: 'user', isLocked: false}),
+        false);
+    // A mode derived from 'user', as GNOME Classic's, is unlocked.
+    assert.equal(sessionLocked({currentMode: 'classic', parentMode: 'user',
+        isLocked: false}), false);
+    assert.equal(sessionLocked(null), false);
+});
+
+test('metadata.json keeps the extension enabled on the lock screen', () => {
+    const metadata = JSON.parse(readFileSync(new URL('../../metadata.json',
+        import.meta.url), 'utf8'));
+    assert.deepEqual(metadata['session-modes'], ['user', 'unlock-dialog']);
+});
+
+test('the lock keeps the grid and stops the panel and D-Bus, by default',
+    async () => {
+        const {wm, tracker, Tracker, gnomeCheck} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid'});
+            assert.equal(fake.settings.get_boolean('keep-active-when-locked'),
+                true);
+            const indicators = fake.panel.map(p => p.indicator);
+            assert.ok(indicators.length > 0);
+            assert.equal(fake.exported[0].exported, true);
+            assert.equal(ext.ShowAlertHistory('{"entries": []}'), true);
+            const dialog = fake.dialogs.at(-1);
+
+            lock();
+            assert.equal(ext.userActive, false);
+            assert.ok(indicators.every(i => i.destroyed));
+            assert.equal(fake.exported[0].exported, false);
+            assert.equal(dialog.closed, true);
+            // The grid stays: Mutter's layout and the grid's policy.
+            assert.equal(ext.layoutActive, true);
+            assert.deepEqual(wm.overrides.at(-1), GRID_LAYOUT);
+            assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            tracker._checkWorkspaces();
+            assert.equal(tracker.gnomeRuns, 0);
+            // An indicator toggled while locked mounts nothing.
+            const mounts = fake.panel.length;
+            fake.settings.set_boolean('enable-workspaces', false);
+            fake.settings.set_boolean('enable-workspaces', true);
+            assert.equal(fake.panel.length, mounts);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('the lock closes a dialog opened from a panel menu, its action unrun',
+    async () => {
+        const {wm} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid'});
+            const before = fake.dialogs.length;
+            mounted('workspaces')._startRenameAll();
+            assert.equal(fake.dialogs.length, before + 1);
+            const dialog = fake.dialogs.at(-1);
+            assert.equal(dialog.constructor.name, 'WorkspaceNamesDialog');
+            assert.ok(openDialogCount() >= 1);
+            const names = wm.overrides.length;
+
+            lock();
+            assert.equal(dialog.closed, true);
+            assert.equal(openDialogCount(), 0);
+            // Closing is not confirming: no name was written.
+            assert.deepEqual(fake.schemas['org.gnome.desktop.wm.preferences']
+                .get_strv('workspace-names'), []);
+            assert.equal(wm.overrides.length, names);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('the unlock rebuilds the panel and D-Bus, the grid untouched',
+    async () => {
+        const {wm, Tracker, gnomeCheck} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid'});
+            const mounted = fake.panel.length;
+            lock();
+            const writes = wm.overrides.length;
+            unlock();
+            assert.equal(ext.userActive, true);
+            assert.equal(fake.panel.length, 2 * mounted);
+            assert.ok(fake.panel.slice(mounted).every(p =>
+                !p.indicator.destroyed));
+            assert.equal(fake.exported.length, 2);
+            assert.equal(fake.exported[1].exported, true);
+            // The layout never stopped: nothing written again.
+            assert.equal(wm.overrides.length, writes);
+            assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('with keep-active-when-locked off the lock stops the grid as well',
+    async () => {
+        const {wm, tracker, Tracker, gnomeCheck} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid',
+                'keep-active-when-locked': false});
+            assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            lock();
+            assert.equal(ext.userActive, false);
+            assert.equal(ext.layoutActive, false);
+            assert.equal(fake.exported[0].exported, false);
+            // GNOME's layout and GNOME's own policy while locked.
+            assert.deepEqual(wm.overrides.at(-1), GNOME_LAYOUT);
+            assert.equal(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            tracker._checkWorkspaces();
+            assert.equal(tracker.gnomeRuns, 1);
+            unlock();
+            assert.equal(ext.userActive, true);
+            assert.equal(ext.layoutActive, true);
+            assert.deepEqual(wm.overrides.at(-1), GRID_LAYOUT);
+            assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('keep-active-when-locked applies live, the lock screen staying bare',
+    async () => {
+        const {wm, Tracker, gnomeCheck} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid'});
+            // Unlocked, the key changes nothing.
+            fake.settings.set_boolean('keep-active-when-locked', false);
+            assert.equal(ext.layoutActive, true);
+            assert.equal(ext.userActive, true);
+            fake.settings.set_boolean('keep-active-when-locked', true);
+
+            lock();
+            const mounts = fake.panel.length;
+            const exports = fake.exported.length;
+            fake.settings.set_boolean('keep-active-when-locked', false);
+            assert.equal(ext.layoutActive, false);
+            assert.deepEqual(wm.overrides.at(-1), GNOME_LAYOUT);
+            assert.equal(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            fake.settings.set_boolean('keep-active-when-locked', true);
+            assert.equal(ext.layoutActive, true);
+            assert.deepEqual(wm.overrides.at(-1), GRID_LAYOUT);
+            assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            // Neither change brought the panel or D-Bus back.
+            assert.equal(ext.userActive, false);
+            assert.equal(fake.panel.length, mounts);
+            assert.equal(fake.exported.length, exports);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('disable while locked stops everything and lets go of the session',
+    async () => {
+        const {wm, Tracker, gnomeCheck} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid'});
+            lock();
+            ext.disable();
+            ext = null;
+            assert.deepEqual(wm.overrides.at(-1), GNOME_LAYOUT);
+            assert.equal(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            assert.equal(fake.sessionMode.handlers.length, 0);
+            assert.equal(fake.settings.handlers.length, 0);
+            // An unlock after disable rebuilds nothing.
+            const mounts = fake.panel.length;
+            unlock();
+            assert.equal(fake.panel.length, mounts);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('enable on the lock screen starts the grid only', async () => {
+    const {wm, Tracker, gnomeCheck} = lockShell();
+    try {
+        lock();
+        await enabled({'workspace-layout': 'grid'});
+        assert.equal(fake.panel.length, 0);
+        assert.equal(fake.exported.length, 0);
+        assert.equal(ext.layoutActive, true);
+        assert.deepEqual(wm.overrides.at(-1), GRID_LAYOUT);
+        assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+        unlock();
+        assert.ok(fake.panel.length > 0);
+        assert.equal(fake.exported.at(-1).exported, true);
+    } finally {
+        delete globalThis.global;
     }
 });

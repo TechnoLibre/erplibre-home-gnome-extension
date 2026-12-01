@@ -8,6 +8,7 @@ import {buildMediaLabel, normaliseKind, formatLastPlayed,
     sortEntries, filterEntries, groupBy, formatProgress, isSpotifyUrl}
     from '../lib/media-helpers.js';
 import {_} from '../lib/i18n.js';
+import {trackDialog} from './open-dialogs.js';
 import {verticalBoxProps} from '../lib/shell-compat.js';
 
 // See indicators/controller.js for the rationale of the random suffix.
@@ -40,6 +41,7 @@ export const MediaLibraryDialog = GObject.registerClass(
 class MediaLibraryDialog extends ModalDialog {
     _init({settings, onLaunch, onEdit, onDelete} = {}) {
         super._init({styleClass: 'erplibre-home-dialog'});
+        trackDialog(this);
         this._settings = settings;
         this._onLaunch = onLaunch;
         this._onEdit = onEdit;

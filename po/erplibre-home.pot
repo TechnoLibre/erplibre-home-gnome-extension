@@ -1704,7 +1704,16 @@ msgstr ""
 msgid "Each workspace's name starts with its column, as in « C2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
 msgstr ""
 
+msgid "While the screen is locked, the extension keeps this rule."
+msgstr ""
+
 msgid "While the screen is locked, GNOME's own rule applies."
+msgstr ""
+
+msgid "Keep the workspace layout while the screen is locked"
+msgstr ""
+
+msgid "On: the layout and its workspaces stay as they are while the screen is locked, and nothing of the extension shows on the lock screen. Off: GNOME's own layout and rule run while the screen is locked; with dynamic workspaces in a grid, GNOME may remove an empty workspace in the middle and move the windows that follow to other cells."
 msgstr ""
 
 msgid "R{n} · {name}"

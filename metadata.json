@@ -3,6 +3,7 @@
   "name": "ERPLibre Home",
   "description": "ERPLibre for personal environment",
   "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "session-modes": ["user", "unlock-dialog"],
   "version": 1,
   "url": "https://github.com/TechnoLibre/erplibre-home-gnome-extension",
   "gettext-domain": "erplibre-home",

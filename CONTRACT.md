@@ -93,6 +93,12 @@ check it.
    The interface's other methods serve the extension's own menus and
    tests and may change freely.
 
+   The object is exported while the extension is enabled and the screen
+   is unlocked. On the lock screen it is not, even though the extension
+   stays enabled there (`session-modes` lists `unlock-dialog`): every
+   call fails as it does while the extension is disabled, and the object
+   is exported again at the unlock.
+
    The Tracker methods drive the third-party extension
    `tracker@aliakseiz.github.com`. `ListTrackerTimers`, `AddTrackerTimer`
    and `ResetAllTrackerTimers` answer `[]`, empty text and false on any
@@ -509,8 +515,8 @@ no path, no environment variable, no command, no plugin to turn on.
 every 900 s otherwise, or every `heartbeat_s` of the last reply; one at a
 time per destination. A call is abandoned after 10 s and counts as
 offline: its events wait in the queue of the destination, which keeps
-1000 events or 30 days, the oldest dropping first. The extension is
-disabled at each screen lock, logout or GNOME Shell restart: at its next
+1000 events or 30 days, the oldest dropping first. The inventory service
+stops at each screen lock, logout or GNOME Shell restart: at its next
 start it compares the decks and the deck service with those it last saw,
 and reports a difference as events dated at that start. A destination
 whose token leaves the keyring queues nothing more; still without one

@@ -69,6 +69,10 @@
       <default>false</default>
       <summary>In the grid layout, start each workspace's name with its line along the fixed side: its row (R2) when workspace-grid-fixed is rows, its column (C2) when it is columns. Applies to the workspaces indicator's top-bar label (the active workspace), its menu tiles, the label of each workspace in GetWorkspaces and the Stream Deck keys</summary>
     </key>
+    <key name="keep-active-when-locked" type="b">
+      <default>true</default>
+      <summary>Keep the workspace layout, the grid switch animation and the grid's dynamic workspace policy running while the screen is locked; nothing else of the extension runs there. False: they stop at the lock and GNOME's own policy runs until the unlock, which in a grid on dynamic workspaces may remove an empty workspace in the middle and move the windows that follow to other cells</summary>
+    </key>
 
     <!-- Terminals: per machine, never part of the git sync -->
     <key name="terminal-app" type="s">

@@ -3,6 +3,7 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import {ModalDialog} from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import {_} from '../lib/i18n.js';
+import {trackDialog} from './open-dialogs.js';
 import {verticalBoxProps} from '../lib/shell-compat.js';
 import {entryHeadline, payloadText} from '../lib/probe-log.js';
 
@@ -60,6 +61,7 @@ export const ProbeLogDialog = GObject.registerClass(
 class ProbeLogDialog extends ModalDialog {
     _init({value} = {}) {
         super._init({styleClass: 'erplibre-home-dialog'});
+        trackDialog(this);
         this._value = value;
         this._words = stateWords();
 

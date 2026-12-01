@@ -26,7 +26,7 @@ import {COLORS_KEY, NAMES_KEY, NO_COLOR, WM_PREFS_SCHEMA, autoColor,
     withName} from './lib/workspaces.js';
 import {GRID_COLUMNS_KEY, GRID_COLUMNS_MAX, GRID_COLUMNS_MIN,
     GRID_FIXED_KEY, GRID_FIXED_MODES, GRID_ROWS_KEY, GRID_ROWS_MAX,
-    GRID_ROWS_MIN, GRID_SHOW_LINE_KEY, LAYOUT_KEY,
+    GRID_ROWS_MIN, GRID_SHOW_LINE_KEY, KEEP_WHEN_LOCKED_KEY, LAYOUT_KEY,
     LAYOUT_MODES, layoutPrefsState,
     normalizeFixed, normalizeMode, useFixedGrid}
     from './lib/workspace-layout.js';
@@ -571,9 +571,10 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
      * `workspace-grid-show-line` (each workspace's name starts with its
      * row or column on the top-bar label, the menu tiles and the Stream
      * Deck keys; titled after the fixed side),
-     * and the number of workspaces (layoutPrefsState); the
-     * dynamic-workspaces note says that GNOME's own rule runs while the
-     * screen is locked. GNOME's own settings,
+     * a switch for `keep-active-when-locked` outside the horizontal
+     * layout, and the number of workspaces (layoutPrefsState); the
+     * dynamic-workspaces note says which rule runs while the screen is
+     * locked, after that key. GNOME's own settings,
      * dynamic-workspaces of org.gnome.mutter and num-workspaces of
      * org.gnome.desktop.wm.preferences, are written by the two buttons
      * only, on a click. The rows follow the keys while the window is
@@ -654,10 +655,25 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         const lineRow = new Adw.SwitchRow();
         group.add(lineRow);
 
-        // The note's {lock}: GNOME Shell disables the extension while the
-        // screen is locked, so GNOME's own rule runs there.
-        const lockNote = _('While the screen is locked, GNOME\'s own rule '
-            + 'applies.');
+        // The note's {lock}: what runs while the screen is locked, after
+        // KEEP_WHEN_LOCKED_KEY.
+        const lockNotes = {
+            kept: _('While the screen is locked, the extension keeps this '
+                + 'rule.'),
+            gnome: _('While the screen is locked, GNOME\'s own rule '
+                + 'applies.'),
+        };
+        const keepRow = new Adw.SwitchRow({
+            title: _('Keep the workspace layout while the screen is locked'),
+            subtitle: _('On: the layout and its workspaces stay as they are '
+                + 'while the screen is locked, and nothing of the extension '
+                + 'shows on the lock screen. Off: GNOME\'s own layout and '
+                + 'rule run while the screen is locked; with dynamic '
+                + 'workspaces in a grid, GNOME may remove an empty '
+                + 'workspace in the middle and move the windows that '
+                + 'follow to other cells.'),
+        });
+        group.add(keepRow);
 
         const mutter = systemSettings(Gio, 'org.gnome.mutter');
         const wmPrefs = systemSettings(Gio, WM_PREFS_SCHEMA);
@@ -710,8 +726,12 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             const showLine = settings.get_boolean(GRID_SHOW_LINE_KEY);
             if (lineRow.get_active() !== showLine)
                 lineRow.set_active(showLine);
+            const keep = settings.get_boolean(KEEP_WHEN_LOCKED_KEY);
+            if (keepRow.get_active() !== keep) keepRow.set_active(keep);
+            keepRow.set_visible(mode !== 'horizontal');
             fixedRow.set_visible(st.showFixed);
-            fixedRow.set_subtitle(fill(s.note, {lock: lockNote}));
+            fixedRow.set_subtitle(fill(s.note,
+                {lock: keep ? lockNotes.kept : lockNotes.gnome}));
             fixedBtn.set_label(fill(
                 _('Use {rows} × {cols} fixed workspaces'),
                 {rows: st.rows, cols: st.columns}));
@@ -740,6 +760,11 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             if (settings.get_boolean(GRID_SHOW_LINE_KEY) !== value)
                 settings.set_boolean(GRID_SHOW_LINE_KEY, value);
         });
+        keepRow.connect('notify::active', () => {
+            const value = keepRow.get_active();
+            if (settings.get_boolean(KEEP_WHEN_LOCKED_KEY) !== value)
+                settings.set_boolean(KEEP_WHEN_LOCKED_KEY, value);
+        });
         fixedBtn.connect('clicked', () => {
             const st = state();
             useFixedGrid(wmPrefs, mutter, st.rows, st.columns);
@@ -750,7 +775,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         const sigs = [
             [settings, settings.connect(`changed::${LAYOUT_KEY}`, sync)],
             ...[GRID_FIXED_KEY, GRID_ROWS_KEY, GRID_COLUMNS_KEY,
-                GRID_SHOW_LINE_KEY].map(key =>
+                GRID_SHOW_LINE_KEY, KEEP_WHEN_LOCKED_KEY].map(key =>
                 [settings, settings.connect(`changed::${key}`, sync)]),
         ];
         if (mutter) {

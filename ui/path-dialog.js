@@ -5,6 +5,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {ModalDialog} from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import {_} from '../lib/i18n.js';
+import {trackDialog} from './open-dialogs.js';
 import {verticalBoxProps} from '../lib/shell-compat.js';
 
 // See indicators/controller.js for the rationale of the random suffix.
@@ -18,6 +19,7 @@ class PathDialog extends ModalDialog {
     _init({title = _('Add path'), entry = null, recentPaths = [],
         onConfirm, onDelete = null}) {
         super._init({styleClass: 'erplibre-home-dialog'});
+        trackDialog(this);
         this._onConfirm = onConfirm;
 
         const box = new St.BoxLayout({...verticalBoxProps(St, Clutter), style: 'spacing: 8px;'});

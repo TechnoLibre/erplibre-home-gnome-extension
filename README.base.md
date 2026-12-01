@@ -279,7 +279,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; `terminals-sort` (`s`: `monitor`, `memory`) — order of the shells in the terminals menu; both stay out of the git sync
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — the saved layouts of terminal windows; `terminal-layout-autorestore` (`s`) — the name of the layout restored at login, empty = none; both stay out of the git sync
 - `workspace-colors` (`as`, by workspace index) — the colour of each workspace in the workspaces indicator: `#rrggbb`, `none` for the theme's colour, empty (or missing, or invalid) for the automatic colour, the palette taken in workspace order (workspace 1 gets the first colour); stays out of the git sync. The names are not a key of this extension: they are GNOME's `workspace-names` of `org.gnome.desktop.wm.preferences`, shared with the overview and the Workspace Indicator extension
-- `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`), `workspace-grid-show-line` (`b`, default `false`: in a grid, each workspace's name starts with its row or column on the top-bar label, the menu tiles and the Stream Deck keys) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all five stay out of the git sync
+- `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`), `workspace-grid-show-line` (`b`, default `false`: in a grid, each workspace's name starts with its row or column on the top-bar label, the menu tiles and the Stream Deck keys), `keep-active-when-locked` (`b`, default `true`: the layout keeps running while the screen is locked) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all six stay out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
 - `panel-icon-spacing` (`i`, 0 to 12, default `4`) — padding in pixels on each side of this extension's top-bar buttons (the theme uses 12); lower brings the icons closer; set from Buttons → Top bar → Icon spacing, applied live; stays out of the git sync
@@ -332,8 +332,8 @@ file.
 While Odoo is down or slow, the events wait in a queue per destination
 (1000 events or 30 days) and reach Odoo with the time they happened: GNOME
 Shell never waits for Odoo. A deck plugged or unplugged while the
-extension is off (screen locked, session closed) is reported at its next
-start, dated then. The wire protocol is in
+inventory is stopped (screen locked, session closed) is reported at its
+next start, dated then. The wire protocol is in
 [CONTRACT.md](CONTRACT.md), section « Odoo inventory ».
 
 ### Odoo configuration
@@ -501,7 +501,8 @@ workspace insertion in a grid: moving a window left from the first
 workspace (Ctrl+Shift+Alt+Left) leaves it there, and a window dropped
 between two overview thumbnails goes to the workspace after the gap.
 Workspaces can still change place in three cases: while the screen is
-locked, GNOME's own policy removes empty workspaces in the middle; a GNOME
+locked with **Keep the workspace layout while the screen is locked**
+off, GNOME's own policy removes empty workspaces in the middle; a GNOME
 release whose workspace tracker no
 longer matches keeps GNOME's policy, and one without the insertion call
 keeps GNOME's insertion, each said in the log; a check that fails runs
@@ -511,6 +512,19 @@ workspaces**, which switches GNOME to a fixed number of workspaces, and
 buttons are the only places that write GNOME's own settings
 (`dynamic-workspaces`, `num-workspaces`); enabling or disabling the
 extension never does. Disabling it writes GNOME's layout back.
+
+**Keep the workspace layout while the screen is locked**, on by default
+and shown outside the left-to-right layout, keeps the layout, the grid's
+switch animation and its dynamic workspace policy running on the lock
+screen: the grid and its workspaces are as they were at the unlock.
+Nothing else of the extension runs there: the top-bar buttons, their
+menus, the dialogs, the notifications and the D-Bus interface stop at
+the lock and come back at the unlock, so the Stream Deck's calls fail
+while the screen is locked, as they do while the extension is disabled.
+Off, the layout stops at the lock: GNOME's layout and its own policy run
+until the unlock, which with dynamic workspaces in a grid may remove an
+empty workspace in the middle and move the windows that follow to other
+cells.
 
 ## D-Bus
 
@@ -602,7 +616,7 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `terminal-app` (`s` : `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — le terminal que lance chaque action « ouvrir dans un terminal » ; `auto` prend le premier de ptyxis, gnome-terminal, xterm, kgx, et un terminal nommé absent revient à `auto` ; `terminals-sort` (`s` : `monitor`, `memory`) — ordre des shells dans le menu des terminaux ; les deux restent hors de la synchronisation git
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — les dispositions enregistrées des fenêtres de terminal ; `terminal-layout-autorestore` (`s`) — le nom de la disposition restaurée à l'ouverture de session, vide = aucune ; les deux restent hors de la synchronisation git
 - `workspace-colors` (`as`, par index d'espace de travail) — la couleur de chaque espace de travail dans l'indicateur workspaces : `#rrggbb`, `none` pour la couleur du thème, vide (ou absente, ou invalide) pour la couleur automatique, la palette prise dans l'ordre des espaces (l'espace 1 reçoit la première couleur) ; reste hors de la synchronisation git. Les noms ne sont pas une clé de cette extension : ce sont les `workspace-names` de GNOME, dans `org.gnome.desktop.wm.preferences`, partagés avec la vue d'ensemble et l'extension Workspace Indicator
-- `workspace-layout` (`s` : `horizontal`, `vertical`, `grid`, défaut `horizontal`), `workspace-grid-fixed` (`s` : `rows`, `columns`, défaut `rows` : le côté de la grille qui est fixé), `workspace-grid-rows` et `workspace-grid-columns` (`i`, 2 à 8, défaut `2`), `workspace-grid-show-line` (`b`, défaut `false` : en grille, le nom de chaque espace commence par sa ligne ou sa colonne sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck) — la disposition des espaces de travail, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; les cinq restent hors de la synchronisation git
+- `workspace-layout` (`s` : `horizontal`, `vertical`, `grid`, défaut `horizontal`), `workspace-grid-fixed` (`s` : `rows`, `columns`, défaut `rows` : le côté de la grille qui est fixé), `workspace-grid-rows` et `workspace-grid-columns` (`i`, 2 à 8, défaut `2`), `workspace-grid-show-line` (`b`, défaut `false` : en grille, le nom de chaque espace commence par sa ligne ou sa colonne sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck), `keep-active-when-locked` (`b`, défaut `true` : la disposition continue pendant le verrouillage de l'écran) — la disposition des espaces de travail, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; les six restent hors de la synchronisation git
 - `button-order` (`as`) — ordre gauche → droite
 - `panel-box` (`s`, défaut `left`) — `left` (côté droit de la zone gauche, juste avant l'horloge centrale), `center` ou `right`
 - `panel-icon-spacing` (`i`, 0 à 12, défaut `4`) — marge en pixels de chaque côté des boutons de cette extension dans la barre du haut (le thème en met 12) ; plus bas rapproche les icônes ; réglée dans Buttons → Barre du haut → Espacement des icônes, appliquée à chaud ; reste hors de la synchronisation git
@@ -655,7 +669,7 @@ même, puis supprime la destination et son fichier d'état.
 Quand Odoo est arrêté ou lent, les événements attendent dans une file par
 destination (1000 événements ou 30 jours) et arrivent dans Odoo avec
 l'heure où ils ont eu lieu : GNOME Shell n'attend jamais Odoo. Un deck
-branché ou débranché pendant que l'extension est arrêtée (écran verrouillé,
+branché ou débranché pendant que l'inventaire est arrêté (écran verrouillé,
 session fermée) est signalé à son démarrage suivant, daté de ce moment. Le
 protocole est dans [CONTRACT.md](CONTRACT.md), section « Odoo inventory ».
 
@@ -838,7 +852,8 @@ l'insertion d'espaces de GNOME en grille : déplacer une fenêtre vers la
 gauche depuis le premier espace (Ctrl+Maj+Alt+Gauche) la laisse là, et
 une fenêtre déposée entre deux vignettes de la vue d'ensemble va dans
 l'espace qui suit l'écart. Des espaces peuvent encore changer de place
-dans trois cas : écran verrouillé, la règle de GNOME retire les espaces vides
+dans trois cas : écran verrouillé avec **Garder la disposition pendant
+le verrouillage** désactivé, la règle de GNOME retire les espaces vides
 du milieu ; une version de GNOME
 dont le suivi des espaces ne correspond plus garde la règle de GNOME, et
 une version sans l'appel d'insertion garde l'insertion de GNOME, chacune
@@ -850,6 +865,20 @@ boutons sont les
 seuls endroits qui écrivent les réglages de GNOME (`dynamic-workspaces`,
 `num-workspaces`) ; activer ou désactiver l'extension ne le fait jamais.
 La désactiver remet la disposition de GNOME.
+
+**Garder la disposition pendant le verrouillage**, activé par défaut et
+affiché hors de la disposition de gauche à droite, garde la disposition,
+l'animation du changement de la grille et sa règle des espaces
+dynamiques sur l'écran de verrouillage : la grille et ses espaces sont
+au déverrouillage tels qu'avant. Rien d'autre de l'extension n'y tourne :
+les boutons de la barre supérieure, leurs menus, les fenêtres de
+dialogue, les notifications et l'interface D-Bus s'arrêtent au
+verrouillage et reviennent au déverrouillage ; les appels du Stream Deck
+échouent donc écran verrouillé, comme quand l'extension est désactivée.
+Désactivé, la disposition s'arrête au verrouillage : la disposition et
+la règle de GNOME s'appliquent jusqu'au déverrouillage, ce qui, avec des
+espaces dynamiques en grille, peut retirer un espace vide du milieu et
+déplacer les fenêtres qui suivent dans d'autres cases.
 
 ## D-Bus
 

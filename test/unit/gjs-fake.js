@@ -47,8 +47,9 @@
  *   and runs them with `emit(signal)`; each panel record carries the
  *   widget count at its mount, so the widgets of one indicator are the
  *   slice between two;
- *   Gio.DBusExportedObject.wrapJSObject records {xml, object} in
- *   `fake.exported`; each Soup message records
+ *   Gio.DBusExportedObject.wrapJSObject records {xml, object, exported}
+ *   in `fake.exported`, `exported` true between export() and
+ *   unexport(); each Soup message records
  *   {method, uri, headers} in `fake.http`; each ModalDialog subclass
  *   instance lands in `fake.dialogs`. A MessageTray.Notification added to
  *   its source lands in `fake.notifications`, with its `actions` ({label,
@@ -77,6 +78,8 @@
  *   monitor `fake.monitor` ({index, x, y, width, height}). An St widget's
  *   connect() keeps its handlers and emit(signal) runs them.
  * - Meta.DisplayCorner and Meta.MotionDirection hold Mutter's values.
+ * - Main.sessionMode is `fake.sessionMode`: setMode('unlock-dialog') locks
+ *   the screen and setMode('user') unlocks it, each emitting 'updated'.
  * - Anything else is loose: any property, call or `new` of it gives another
  *   loose value, so widget-building code runs without being asserted on.
  *
@@ -166,6 +169,45 @@ function removeRoot(root) {
     if (root) fs.rmSync(root, {recursive: true, force: true});
 }
 
+/**
+ * Main.sessionMode of GNOME Shell, cut down to what extension.js reads:
+ * `currentMode`, `parentMode`, `isLocked`, and the 'updated' signal
+ * (connect/disconnect keep `handlers`). setMode(mode) sets the mode,
+ * `isLocked` true for 'unlock-dialog' only, then emits 'updated' as the
+ * Shell does after each mode change. reset() goes back to 'user' and
+ * drops the handlers.
+ */
+function makeSessionMode() {
+    let nextId = 0;
+    const mode = {
+        currentMode: 'user',
+        parentMode: null,
+        isLocked: false,
+        handlers: [],
+        connect(signal, cb) {
+            mode.handlers.push({id: ++nextId, signal, cb});
+            return nextId;
+        },
+        disconnect(id) {
+            const i = mode.handlers.findIndex(h => h.id === id);
+            if (i >= 0) mode.handlers.splice(i, 1);
+        },
+        setMode(name) {
+            mode.currentMode = name;
+            mode.isLocked = name === 'unlock-dialog';
+            for (const h of mode.handlers.filter(x => x.signal === 'updated'))
+                h.cb(mode);
+        },
+        reset() {
+            mode.currentMode = 'user';
+            mode.parentMode = null;
+            mode.isLocked = false;
+            mode.handlers = [];
+        },
+    };
+    return mode;
+}
+
 export const fake = {
     spawned: [],
     onSpawn: () => ({}),
@@ -199,6 +241,7 @@ export const fake = {
     // Calls of Extension.openPreferences, the base class's.
     prefsOpened: 0,
     schemas: {},
+    sessionMode: makeSessionMode(),
     uid: 1000,
     root: '',
     env: {},
@@ -225,6 +268,7 @@ export const fake = {
         this.moveFails = false;
         this.settings = null;
         this.prefsOpened = 0;
+        this.sessionMode.reset();
         this.schemas = defaultSystemSchemas();
         this.uid = 1000;
         const {root, env} = freshEnv();
@@ -650,8 +694,13 @@ const Gio = looseObject({
     DBus: looseObject({session: loose()}),
     DBusExportedObject: {
         wrapJSObject(xml, object) {
-            fake.exported.push({xml, object});
-            return {export: () => 1, unexport() {}, emit_signal() {}};
+            const record = {xml, object, exported: false};
+            fake.exported.push(record);
+            return {
+                export: () => { record.exported = true; return 1; },
+                unexport() { record.exported = false; },
+                emit_signal() {},
+            };
         },
     },
 });
@@ -1097,6 +1146,7 @@ const RESOURCES = {
         messageTray: loose(),
         overview: loose(),
         wm: loose(),
+        sessionMode: fake.sessionMode,
         activateWindow() {},
     },
     'resource:///org/gnome/shell/ui/panelMenu.js': {Button},

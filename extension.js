@@ -3,7 +3,10 @@
  *
  * Registry-based: each panel button is an indicator module under
  * indicators/. extension.js wires the D-Bus interface, instantiates
- * indicators based on GSettings, and reacts to live toggles.
+ * indicators based on GSettings, and reacts to live toggles. The
+ * workspace layout runs apart from them: it may keep running while the
+ * screen is locked, where nothing else of the extension does
+ * (_syncSession).
  */
 
 import Clutter from 'gi://Clutter';
@@ -29,6 +32,7 @@ import {listMpvEntriesSync, sendMpvCommand} from './lib/mpv-state.js';
 import {runSchemaMigrations} from './lib/migrations.js';
 import {PANEL_SPACING_KEY, applyPanelSpacing} from './lib/panel-style.js';
 import {WorkspaceLayoutController} from './lib/workspace-layout-shell.js';
+import {KEEP_WHEN_LOCKED_KEY} from './lib/workspace-layout.js';
 import {windowMaximizeFlags, unmaximizeWindow, maximizeWindow, defaultSeat}
     from './lib/shell-compat.js';
 import {indicatorDescriptor as controllerDescriptor}
@@ -59,6 +63,7 @@ import {TRACKER_UUID, trackerIndicator, trackerStatus, addTrackerTimer,
     timerRecord} from './lib/tracker-status.js';
 import {parsePayload} from './lib/probe-log.js';
 import {ProbeLogDialog} from './ui/probe-log-dialog.js';
+import {closeOpenDialogs} from './ui/open-dialogs.js';
 
 const MAIN_UUID = 'erplibre-home@technolibre.ca';
 const RELOAD_UUID_PREFIX = 'erplibre-home-reload-';
@@ -68,6 +73,17 @@ const EXTENSION_TYPE_PER_USER = 2;
 // export carries but the migration bookkeeping, which each machine runs.
 const SYNCED_KEYS = new Set(SCHEMA_KEYS.filter(k =>
     k !== 'schema-version' && k !== 'migration-done'));
+
+/**
+ * Whether `sessionMode` (Main.sessionMode) is the lock screen: its
+ * `isLocked` flag, or the `unlock-dialog` mode itself. A missing
+ * session mode counts as unlocked.
+ */
+export function sessionLocked(sessionMode) {
+    if (!sessionMode) return false;
+    return sessionMode.isLocked === true
+        || sessionMode.currentMode === 'unlock-dialog';
+}
 
 const IFACE_XML = `
 <node>
@@ -223,13 +239,11 @@ export default class ERPLibreHomeExtension extends Extension {
     #inventory = null;
     #configSource = null;
     #workspaceLayout = null;
+    #userActive = false;
+    #sessionModeId = 0;
+    #keepLockedId = 0;
 
     enable() {
-        this.#dbus = Gio.DBusExportedObject.wrapJSObject(IFACE_XML, this);
-        this.#registrationId = this.#dbus.export(
-            Gio.DBus.session,
-            '/org/gnome/Shell/Extensions/ERPLibreHome');
-
         this.#settings = this.getSettings();
         setGettext((s) => this.gettext ? this.gettext(s) : s);
         // Sync schema migrations must run BEFORE indicators load
@@ -240,6 +254,62 @@ export default class ERPLibreHomeExtension extends Extension {
             console.log(`[ERPLibreHome] schema: ${m}`));
         runMigrationGjs(this.#settings).catch(e =>
             console.log(`[ERPLibreHome] migration failed: ${e.message}`));
+
+        this.#keepLockedId = this.#settings.connect(
+            `changed::${KEEP_WHEN_LOCKED_KEY}`, () => this._syncSession());
+        this.#sessionModeId = Main.sessionMode?.connect?.('updated',
+            () => this._syncSession()) ?? 0;
+        this._syncSession();
+        console.log('[ERPLibreHome] enabled');
+    }
+
+    /**
+     * Brings the two parts of the extension to what the session mode
+     * and `keep-active-when-locked` ask for. The user part (_startUser:
+     * D-Bus interface, indicators and their menus, notifications, git
+     * sync, Claude state watch, inventory service) runs only while the
+     * screen is unlocked. The layout part (_startLayout: Mutter's
+     * workspace layout, the grid switch animation, the grid's dynamic
+     * workspace policy) runs while unlocked, and while locked when the
+     * key is true. A part already in the asked state is left as it is,
+     * so a session change that keeps the lock state rebuilds nothing.
+     */
+    _syncSession() {
+        if (!this.#settings) return;
+        const locked = sessionLocked(Main.sessionMode);
+        let keep = true;
+        try {
+            keep = this.#settings.get_boolean(KEEP_WHEN_LOCKED_KEY);
+        } catch (_e) {}
+        const wantUser = !locked;
+        const wantLayout = !locked || keep;
+        if (!wantUser && this.#userActive) this._stopUser();
+        if (!wantLayout && this.#workspaceLayout) this._stopLayout();
+        if (wantUser && !this.#userActive) this._startUser();
+        if (wantLayout && !this.#workspaceLayout) this._startLayout();
+    }
+
+    /** Whether the user part runs: false while the screen is locked. */
+    get userActive() {
+        return this.#userActive;
+    }
+
+    /** Whether the workspace layout controller runs. */
+    get layoutActive() {
+        return this.#workspaceLayout !== null;
+    }
+
+    /**
+     * Starts everything the user sees or calls: the D-Bus interface, the
+     * git sync, the Claude state watch and its notifications, the
+     * inventory service and the panel indicators.
+     */
+    _startUser() {
+        this.#userActive = true;
+        this.#dbus = Gio.DBusExportedObject.wrapJSObject(IFACE_XML, this);
+        this.#registrationId = this.#dbus.export(
+            Gio.DBus.session,
+            '/org/gnome/Shell/Extensions/ERPLibreHome');
 
         this._syncDebounce = new Debouncer({delayMs: 5000,
             scheduler: (fn, ms) =>
@@ -315,9 +385,44 @@ export default class ERPLibreHomeExtension extends Extension {
             `changed::${PANEL_SPACING_KEY}`,
             () => this._applySpacingToAll());
         this.#signalIds.push(spacingSig);
+    }
 
-        this._startLayout();
-        console.log('[ERPLibreHome] enabled');
+    /**
+     * Stops what _startUser started. The D-Bus object goes first, so no
+     * call reaches a half-stopped extension; the indicators, their menus
+     * and every open dialog of the extension close, whether a menu or
+     * D-Bus opened it (ui/open-dialogs.js); the notification source
+     * is withdrawn; a pending git sync write runs now.
+     */
+    _stopUser() {
+        this.#userActive = false;
+        if (this.#dbus) {
+            this.#dbus.unexport();
+            this.#dbus = null;
+        }
+        for (const id of this.#signalIds) this.#settings?.disconnect(id);
+        this.#signalIds = [];
+        try { this._syncDebounce?.flush(); } catch (_e) {}
+        this._syncDebounce = null;
+        for (const ind of this.#indicators.values()) {
+            try { ind.destroy(); } catch (e) {
+                console.log(`[ERPLibreHome] destroy ${e.message}`);
+            }
+        }
+        this.#indicators.clear();
+        this._virtualKeyboard = null;
+        closeOpenDialogs();
+        this._probeLogDialog = null;
+        this._renameDialog = null;
+        this._wmPrefs = undefined;
+        this._mutterPrefs = undefined;
+        try { this.#claudeState?.stop(); } catch (_e) {}
+        this.#claudeState = null;
+        try { this.#configSource?.destroy(); } catch (_e) {}
+        this.#configSource = null;
+        try { this.#inventory?.stop(); } catch (_e) {}
+        this.#inventory = null;
+        this.#registry = null;
     }
 
     /**
@@ -388,33 +493,33 @@ export default class ERPLibreHomeExtension extends Extension {
         super.openPreferences();
     }
 
+    /**
+     * Stops both parts, whatever the session mode.
+     *
+     * metadata.json lists the `unlock-dialog` session mode, so GNOME Shell
+     * keeps the extension enabled while the screen is locked instead of
+     * calling disable() there. The extension uses it to keep the
+     * workspace layout and the grid's dynamic workspace policy running
+     * (`keep-active-when-locked`, true by default): disabled at the lock,
+     * GNOME's own policy would remove the empty workspaces in the middle
+     * of the grid and move the windows that follow to other cells.
+     * Nothing of the extension is shown or reachable on the lock screen:
+     * entering it stops the user part (_syncSession), the panel
+     * indicators, their menus and dialogs, the notifications and the
+     * D-Bus interface included; the extension adds no keybinding.
+     */
     disable() {
-        if (this.#dbus) {
-            this.#dbus.unexport();
-            this.#dbus = null;
+        if (this.#sessionModeId) {
+            try {
+                Main.sessionMode.disconnect(this.#sessionModeId);
+            } catch (_e) {}
+            this.#sessionModeId = 0;
         }
-        for (const id of this.#signalIds) this.#settings?.disconnect(id);
-        this.#signalIds = [];
-        try { this._syncDebounce?.flush(); } catch (_e) {}
-        this._syncDebounce = null;
-        for (const ind of this.#indicators.values()) {
-            try { ind.destroy(); } catch (e) {
-                console.log(`[ERPLibreHome] destroy ${e.message}`);
-            }
+        if (this.#keepLockedId) {
+            this.#settings?.disconnect(this.#keepLockedId);
+            this.#keepLockedId = 0;
         }
-        this.#indicators.clear();
-        this._virtualKeyboard = null;
-        this._probeLogDialog = null;
-        this._renameDialog = null;
-        this._wmPrefs = undefined;
-        this._mutterPrefs = undefined;
-        try { this.#claudeState?.stop(); } catch (_e) {}
-        this.#claudeState = null;
-        try { this.#configSource?.destroy(); } catch (_e) {}
-        this.#configSource = null;
-        try { this.#inventory?.stop(); } catch (_e) {}
-        this.#inventory = null;
-        this.#registry = null;
+        this._stopUser();
         this._stopLayout();
         this.#settings = null;
         console.log('[ERPLibreHome] disabled');

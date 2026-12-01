@@ -137,7 +137,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; `terminals-sort` (`s`: `monitor`, `memory`) — order of the shells in the terminals menu; both stay out of the git sync
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — the saved layouts of terminal windows; `terminal-layout-autorestore` (`s`) — the name of the layout restored at login, empty = none; both stay out of the git sync
 - `workspace-colors` (`as`, by workspace index) — the colour of each workspace in the workspaces indicator: `#rrggbb`, `none` for the theme's colour, empty (or missing, or invalid) for the automatic colour, the palette taken in workspace order (workspace 1 gets the first colour); stays out of the git sync. The names are not a key of this extension: they are GNOME's `workspace-names` of `org.gnome.desktop.wm.preferences`, shared with the overview and the Workspace Indicator extension
-- `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`), `workspace-grid-show-line` (`b`, default `false`: in a grid, each workspace's name starts with its row or column on the top-bar label, the menu tiles and the Stream Deck keys) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all five stay out of the git sync
+- `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`), `workspace-grid-show-line` (`b`, default `false`: in a grid, each workspace's name starts with its row or column on the top-bar label, the menu tiles and the Stream Deck keys), `keep-active-when-locked` (`b`, default `true`: the layout keeps running while the screen is locked) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all six stay out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
 - `panel-icon-spacing` (`i`, 0 to 12, default `4`) — padding in pixels on each side of this extension's top-bar buttons (the theme uses 12); lower brings the icons closer; set from Buttons → Top bar → Icon spacing, applied live; stays out of the git sync
@@ -190,8 +190,8 @@ file.
 While Odoo is down or slow, the events wait in a queue per destination
 (1000 events or 30 days) and reach Odoo with the time they happened: GNOME
 Shell never waits for Odoo. A deck plugged or unplugged while the
-extension is off (screen locked, session closed) is reported at its next
-start, dated then. The wire protocol is in
+inventory is stopped (screen locked, session closed) is reported at its
+next start, dated then. The wire protocol is in
 [CONTRACT.md](CONTRACT.md), section « Odoo inventory ».
 
 ### Odoo configuration
@@ -359,7 +359,8 @@ workspace insertion in a grid: moving a window left from the first
 workspace (Ctrl+Shift+Alt+Left) leaves it there, and a window dropped
 between two overview thumbnails goes to the workspace after the gap.
 Workspaces can still change place in three cases: while the screen is
-locked, GNOME's own policy removes empty workspaces in the middle; a GNOME
+locked with **Keep the workspace layout while the screen is locked**
+off, GNOME's own policy removes empty workspaces in the middle; a GNOME
 release whose workspace tracker no
 longer matches keeps GNOME's policy, and one without the insertion call
 keeps GNOME's insertion, each said in the log; a check that fails runs
@@ -369,6 +370,19 @@ workspaces**, which switches GNOME to a fixed number of workspaces, and
 buttons are the only places that write GNOME's own settings
 (`dynamic-workspaces`, `num-workspaces`); enabling or disabling the
 extension never does. Disabling it writes GNOME's layout back.
+
+**Keep the workspace layout while the screen is locked**, on by default
+and shown outside the left-to-right layout, keeps the layout, the grid's
+switch animation and its dynamic workspace policy running on the lock
+screen: the grid and its workspaces are as they were at the unlock.
+Nothing else of the extension runs there: the top-bar buttons, their
+menus, the dialogs, the notifications and the D-Bus interface stop at
+the lock and come back at the unlock, so the Stream Deck's calls fail
+while the screen is locked, as they do while the extension is disabled.
+Off, the layout stops at the lock: GNOME's layout and its own policy run
+until the unlock, which with dynamic workspaces in a grid may remove an
+empty workspace in the middle and move the windows that follow to other
+cells.
 
 ## D-Bus
 

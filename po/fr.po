@@ -1750,8 +1750,17 @@ msgstr "Afficher le numéro de colonne"
 msgid "Each workspace's name starts with its column, as in « C2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
 msgstr "Le nom de chaque espace de travail commence par sa colonne, comme dans « C2 · Espace de travail 5 » : sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck."
 
+msgid "While the screen is locked, the extension keeps this rule."
+msgstr "Écran verrouillé, l'extension garde cette règle."
+
 msgid "While the screen is locked, GNOME's own rule applies."
 msgstr "Écran verrouillé, la règle de GNOME s'applique."
+
+msgid "Keep the workspace layout while the screen is locked"
+msgstr "Garder la disposition pendant le verrouillage"
+
+msgid "On: the layout and its workspaces stay as they are while the screen is locked, and nothing of the extension shows on the lock screen. Off: GNOME's own layout and rule run while the screen is locked; with dynamic workspaces in a grid, GNOME may remove an empty workspace in the middle and move the windows that follow to other cells."
+msgstr "Activé : la disposition et ses espaces de travail restent tels quels pendant le verrouillage, et rien de l'extension n'apparaît sur l'écran de verrouillage. Désactivé : la disposition et la règle de GNOME s'appliquent pendant le verrouillage ; avec des espaces de travail dynamiques en grille, GNOME peut retirer un espace vide du milieu et déplacer les fenêtres qui suivent dans d'autres cases."
 
 msgid "R{n} · {name}"
 msgstr "L{n} · {name}"
