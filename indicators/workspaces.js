@@ -15,10 +15,10 @@ import {COLORS_KEY, NAMES_KEY, NO_COLOR, WM_PREFS_SCHEMA, WORKSPACE_PALETTE,
     normalizeColor, storedColor, storedName, swatchStyle, systemSettings,
     tileStyle, truncateLabel, truncateTileLabel, withColor, withName}
     from '../lib/workspaces.js';
-import {GRID_COLUMNS_KEY, GRID_FIXED_KEY, GRID_ROWS_KEY, GRID_SHOW_LINE_KEY,
-    LAYOUT_KEY, fixedLine, layoutVertical, menuCells}
-    from '../lib/workspace-layout.js';
-import {withLinePrefix} from '../lib/workspace-snapshot.js';
+import {GRID_COLUMNS_KEY, GRID_FIXED_KEY, GRID_ROWS_KEY,
+    GRID_SHOW_COLUMN_KEY, GRID_SHOW_LINE_KEY, LAYOUT_KEY, layoutVertical,
+    menuCells} from '../lib/workspace-layout.js';
+import {prefixOf, withCellPrefix} from '../lib/workspace-snapshot.js';
 import {captureOutput} from '../lib/spawn.js';
 import {fill} from '../lib/terminal-model.js';
 
@@ -53,21 +53,22 @@ const _WM_SIGNALS = ['active-workspace-changed', 'workspace-added',
  * workspace's colour. Names live in `workspace-names` of
  * org.gnome.desktop.wm.preferences, shared with GNOME; colours in this
  * extension's `workspace-colors` (lib/workspaces.js). In the grid layout
- * with `workspace-grid-show-line` on, the name is preceded by the line of
- * the active workspace along the fixed side (fixedLine): « R2 · » for its
- * row when the rows are fixed, « C2 · » for its column when the columns
- * are fixed.
+ * the name is preceded by the active workspace's row with
+ * `workspace-grid-show-line` on (« R2 · »), its column with
+ * `workspace-grid-show-column` on (« C3 · »), both with both on
+ * (« R2C3 · »), whatever side is fixed (prefixOf).
  *
  * The menu draws every workspace of the workspace manager as a tile laid
  * out as Mutter lays them out (a row, a column or a grid, see
- * menuCells): its name, preceded by its own line under the same key,
+ * menuCells): its name, preceded by its own row and column under the
+ * same keys,
  * framed in its colour, the active one filled;
  * clicking a tile switches there. Then come the actions: rename the
  * active workspace, rename all of them in one dialog, pick the active
  * workspace's colour, open the preferences. The label and the tiles
  * follow the workspace manager's signals, its layout, both keys and the
- * layout keys (the mode, the fixed side and its size, the line prefix);
- * destroy() disconnects them all.
+ * layout keys (the mode, the fixed side and its size, the row and
+ * column prefix); destroy() disconnects them all.
  *
  * The colour sub-menu offers, in this order: automatic (the palette in
  * workspace order), the theme's colour, the palette, and Custom…, which
@@ -111,7 +112,7 @@ class WorkspacesIndicator extends PanelMenu.Button {
         watch(this._settings, `changed::${COLORS_KEY}`);
         watch(this._settings, `changed::${LAYOUT_KEY}`);
         for (const key of [GRID_FIXED_KEY, GRID_ROWS_KEY, GRID_COLUMNS_KEY,
-            GRID_SHOW_LINE_KEY])
+            GRID_SHOW_LINE_KEY, GRID_SHOW_COLUMN_KEY])
             watch(this._settings, `changed::${key}`);
         watch(this._wmPrefs, `changed::${NAMES_KEY}`);
         watch(this._mutter, 'changed::dynamic-workspaces');
@@ -175,30 +176,34 @@ class WorkspacesIndicator extends PanelMenu.Button {
         const colors = this._colors();
         const active = this._activeIndex();
         const color = colorFor(colors, active);
-        const lineOf = this._lineOf();
-        this._label.set_text(withLinePrefix(
-            truncateLabel(nameFor(names, active)), lineOf(active)));
+        const prefix = this._prefixOf();
+        this._label.set_text(withCellPrefix(
+            truncateLabel(nameFor(names, active)), prefix(active)));
         this._label.set_style(labelStyle(color));
-        this._fillTiles(names, colors, active, lineOf);
+        this._fillTiles(names, colors, active, prefix);
         this._fillColorItems(storedColor(colors, active), active);
     }
 
     /**
-     * A function of a workspace index giving its line along the fixed
-     * side (fixedLine), the `at` withLinePrefix takes, when the layout
-     * is a grid and `workspace-grid-show-line` is on; one giving null
-     * otherwise. The keys and Mutter's layout are read once, here, for
-     * the label and every tile of one refresh. Callers put the prefix
-     * before the already truncated name, so it always shows.
+     * A function of a workspace index giving the prefix of its name
+     * (prefixOf), the `place` withCellPrefix takes: its row, its column or
+     * both when the layout is a grid and `workspace-grid-show-line` or
+     * `workspace-grid-show-column` is on; '' otherwise. The keys and
+     * Mutter's layout are read once, here, for the label and every tile
+     * of one refresh. Callers put the prefix before the already
+     * truncated name, so it always shows.
      */
-    _lineOf() {
-        const none = () => null;
+    _prefixOf() {
+        const none = () => '';
         try {
-            if (!this._settings?.get_boolean(GRID_SHOW_LINE_KEY)) return none;
-            const args = {mode: this._settings.get_string(LAYOUT_KEY),
-                fixed: this._settings.get_string(GRID_FIXED_KEY),
-                layout: this._layout(), count: this._count()};
-            return index => fixedLine({...args, index});
+            const s = this._settings;
+            if (!s) return none;
+            const showRow = s.get_boolean(GRID_SHOW_LINE_KEY);
+            const showColumn = s.get_boolean(GRID_SHOW_COLUMN_KEY);
+            if (!showRow && !showColumn) return none;
+            return prefixOf({mode: s.get_string(LAYOUT_KEY),
+                fixed: s.get_string(GRID_FIXED_KEY), layout: this._layout(),
+                count: this._count(), showRow, showColumn});
         } catch (_e) {
             return none;
         }
@@ -282,11 +287,11 @@ class WorkspacesIndicator extends PanelMenu.Button {
      * the number of workspaces or their placement changes, and updated in
      * place otherwise: clicking a tile switches workspace, which calls
      * this while that tile is still emitting 'clicked'. Each tile shows
-     * its name cut to MAX_TILE_LABEL, preceded by its own line when
-     * `lineOf` (_lineOf) gives one; the screen reader gets the whole
-     * name with the same prefix.
+     * its name cut to MAX_TILE_LABEL, preceded by its own row and column
+     * when `prefix` (_prefixOf) gives them; the screen reader gets the
+     * whole name with the same prefix.
      */
-    _fillTiles(names, colors, active, lineOf = () => null) {
+    _fillTiles(names, colors, active, prefix = () => '') {
         const item = this._tilesItem;
         if (!item) return;
         const count = this._count();
@@ -316,9 +321,9 @@ class WorkspacesIndicator extends PanelMenu.Button {
         }
         for (const {index, button, label} of this._tiles) {
             const name = nameFor(names, index);
-            const at = lineOf(index);
-            label.set_text(withLinePrefix(truncateTileLabel(name), at));
-            button.accessible_name = withLinePrefix(name, at);
+            const place = prefix(index);
+            label.set_text(withCellPrefix(truncateTileLabel(name), place));
+            button.accessible_name = withCellPrefix(name, place);
             button.set_style(tileStyle(colorFor(colors, index),
                 index === active));
             button.opacity = this._isSpare(index, count) ? _SPARE_OPACITY

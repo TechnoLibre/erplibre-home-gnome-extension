@@ -138,7 +138,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — the saved layouts of terminal windows; `terminal-layout-autorestore` (`s`) — the name of the layout restored at login, empty = none; both stay out of the git sync
 - `terminal-labels` (`s`, JSON `{"version": 1, "entries": [...]}`) — the names and colours given to terminal windows, see [Terminal names and colours](#terminal-names-and-colours); stays out of the git sync
 - `workspace-colors` (`as`, by workspace index) — the colour of each workspace in the workspaces indicator: `#rrggbb`, `none` for the theme's colour, empty (or missing, or invalid) for the automatic colour, the palette taken in workspace order (workspace 1 gets the first colour); stays out of the git sync. The names are not a key of this extension: they are GNOME's `workspace-names` of `org.gnome.desktop.wm.preferences`, shared with the overview and the Workspace Indicator extension
-- `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`), `workspace-grid-show-line` (`b`, default `false`: in a grid, each workspace's name starts with its row or column on the top-bar label, the menu tiles and the Stream Deck keys), `keep-active-when-locked` (`b`, default `true`: the layout keeps running while the screen is locked) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all six stay out of the git sync
+- `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`), `workspace-grid-show-line` and `workspace-grid-show-column` (`b`, default `false`: in a grid, each workspace's name starts with its row, its column or both on the top-bar label, the menu tiles and the Stream Deck keys), `keep-active-when-locked` (`b`, default `true`: the layout keeps running while the screen is locked) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all seven stay out of the git sync
 - `auto-reload-on-commit` (`b`, default `false`), `auto-reload-run-tests` (`b`, default `false`), `auto-reload-clean` (`b`, default `true`) — the automatic hot reload on a new commit, see [Automatic hot reload](#automatic-hot-reload); all three stay out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
@@ -329,18 +329,18 @@ bottom then the next column on the right: with 2 rows, 6 workspaces read
 1 3 5 over 2 4 6. Fixed columns fill it row by row: with 2 columns,
 1 2 over 3 4 over 5 6.
 
-**Show the row number** (**Show the column number** when the columns are
-fixed), off by default, starts each workspace's name with its line
-along the fixed side, counted from 1: its row with fixed rows
-(`R2 · Workspace 5`), its column with fixed columns
-(`C2 · Workspace 5`). The prefix shows on the indicator's top-bar label
-(the active workspace), on each tile of its menu (that tile's own line)
-and in `label` of `GetWorkspaces`, which the Stream Deck's workspaces
-page shows on its keys. The number is the line Mutter places the
-workspace on, the one Ctrl+Alt+arrows walks: in a grid wider than 8
-columns, which the menu draws in bands of 8 stacked top to bottom, it is
-that row, not the tile's row in the menu. The prefix goes before the cut
-name, so it always shows.
+**Show the row number** and **Show the column number**, both off by
+default and whatever side is fixed, start each workspace's name with
+its row (`R2 · Workspace 5`), its column (`C3 · Workspace 5`) or, both
+on, its row and column (`R2C3 · Workspace 5`), counted from 1. The
+prefix shows on the indicator's top-bar label (the active workspace),
+on each tile of its menu (that tile's own cell) and in `label` of
+`GetWorkspaces`, which the Stream Deck's workspaces page shows on its
+keys. The numbers are the cell Mutter places the workspace in, the one
+Ctrl+Alt+arrows walks: in a grid wider than 8 columns, which the menu
+draws in bands of 8 stacked top to bottom, the row is Mutter's, not the
+tile's row in the menu. The prefix goes before the cut name, so it
+always shows.
 
 | Layout        | Ctrl+Alt+arrows | Switch animation        | Overview, touchpad swipe |
 |---------------|-----------------|-------------------------|--------------------------|
@@ -441,8 +441,10 @@ For the Stream Deck's workspace page (contract 1.7):
 
 - `GetWorkspaces() -> s`: JSON with the active index, the count, each
   workspace's name, colour (`#rrggbb`, empty for the theme's), top-bar
-  label (with the row or column prefix when it is on) and cell in
-  Mutter's grid, the layout and whether workspaces are dynamic.
+  label (with the row and column prefix the switches ask for), cell in
+  Mutter's grid and place (`R2C3` in a grid, `C3` in a row, `R3` in a
+  column, whatever the switches), the layout and whether workspaces are
+  dynamic.
 - `RenameWorkspace(i index) -> b`: opens the workspaces indicator's
   rename dialog for that workspace, `-1` for the active one, and answers
   at once.

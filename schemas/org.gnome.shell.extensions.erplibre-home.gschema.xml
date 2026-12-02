@@ -67,7 +67,11 @@
     </key>
     <key name="workspace-grid-show-line" type="b">
       <default>false</default>
-      <summary>In the grid layout, start each workspace's name with its line along the fixed side: its row (R2) when workspace-grid-fixed is rows, its column (C2) when it is columns. Applies to the workspaces indicator's top-bar label (the active workspace), its menu tiles, the label of each workspace in GetWorkspaces and the Stream Deck keys</summary>
+      <summary>In the grid layout, start each workspace's name with its row number (R2), whatever side workspace-grid-fixed sets; with workspace-grid-show-column also on, its row and column (R2C3). Applies to the workspaces indicator's top-bar label (the active workspace), its menu tiles, the label of each workspace in GetWorkspaces and the Stream Deck keys</summary>
+    </key>
+    <key name="workspace-grid-show-column" type="b">
+      <default>false</default>
+      <summary>In the grid layout, start each workspace's name with its column number (C3), whatever side workspace-grid-fixed sets; with workspace-grid-show-line also on, its row and column (R2C3). Applies where workspace-grid-show-line does</summary>
     </key>
     <key name="keep-active-when-locked" type="b">
       <default>true</default>

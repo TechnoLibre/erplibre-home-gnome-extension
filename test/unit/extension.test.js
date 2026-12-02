@@ -376,6 +376,22 @@ test('GetWorkspaces answers the names, colours and labels the panel shows',
             assert.equal(snap.workspaces[3].label, 'R2 · Workspace 4');
             assert.deepEqual([snap.workspaces[2].row, snap.workspaces[2].col],
                 [0, 1]);
+            assert.deepEqual(snap.workspaces.map(w => w.place),
+                ['R1C1', 'R2C1', 'R1C2', 'R2C2']);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('GetWorkspaces reads the column switch, its place stays the cell',
+    async () => {
+        const wm = workspaceManager({count: 4, active: 0});
+        try {
+            await withWorkspaces(wm, {'workspace-layout': 'grid',
+                'workspace-grid-show-column': true});
+            const snap = JSON.parse(ext.GetWorkspaces());
+            assert.equal(snap.workspaces[3].label, 'C2 · Workspace 4');
+            assert.equal(snap.workspaces[3].place, 'R2C2');
         } finally {
             delete globalThis.global;
         }

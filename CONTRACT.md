@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.11**
+**Contract version: 1.12**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -164,14 +164,19 @@ check it.
    [<workspace>], "layout": {"mode", "fixed", "rows", "columns",
    "vertical"}, "dynamic": <bool>}`, `{}` when the Shell gives no
    workspace manager. A `<workspace>` is `{"index", "name", "color",
-   "label", "row", "col"}`: `name` the shown name (the stored one, else
-   the translated « Workspace N »), `color` the `#rrggbb` it is drawn in
-   or empty for the theme's colour, `label` the name as the top bar
-   would show it on that workspace (cut to 32 characters, preceded in a
-   grid with `workspace-grid-show-line` on by that workspace's own line
-   along the fixed side, « R2 · » or « C2 · », translated; the name
+   "label", "row", "col", "place"}`: `name` the shown name (the stored
+   one, else the translated « Workspace N »), `color` the `#rrggbb` it is
+   drawn in or empty for the theme's colour, `label` the name as the top
+   bar would show it on that workspace (cut to 32 characters, preceded in
+   a grid by that workspace's own row with `workspace-grid-show-line` on,
+   « R2 · », its column with `workspace-grid-show-column` on, « C3 · »,
+   or both, « R2C3 · », whatever side is fixed, translated; the name
    alone otherwise),
-   `row` and `col` its cell in Mutter's grid, from 0. `mode` is
+   `row` and `col` its cell in Mutter's grid, from 0, in every mode, and
+   `place` that cell as a short translated text whatever the two
+   switches: « R2C3 » (row 2, column 3, from 1) in the grid, « C3 » in
+   the horizontal layout, « R3 » in the vertical one (French « L2C3 »,
+   « C3 », « L3 »). `mode` is
    `horizontal`, `vertical` or `grid`; `fixed` is `rows` or `columns` in
    the grid, empty otherwise; `rows` and `columns` are resolved for the
    count; `vertical` is true when the grid fills column by column;
@@ -689,6 +694,12 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.12:** the workspace's cell by name: the local key
+  `workspace-grid-show-column` prefixes each name with its column, as
+  `workspace-grid-show-line` now does with its row whatever side is
+  fixed, both giving « R2C3 · »; `GetWorkspaces` answers each
+  workspace's `place`.
 
 - **1.11:** the automatic hot reload on a new commit of the checkout:
   the local keys `auto-reload-on-commit`, `auto-reload-run-tests` and

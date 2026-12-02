@@ -143,7 +143,7 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — les dispositions enregistrées des fenêtres de terminal ; `terminal-layout-autorestore` (`s`) — le nom de la disposition restaurée à l'ouverture de session, vide = aucune ; les deux restent hors de la synchronisation git
 - `terminal-labels` (`s`, JSON `{"version": 1, "entries": [...]}`) — les noms et les couleurs donnés aux fenêtres de terminal, voir [Noms et couleurs des terminaux](#noms-et-couleurs-des-terminaux) ; reste hors de la synchronisation git
 - `workspace-colors` (`as`, par index d'espace de travail) — la couleur de chaque espace de travail dans l'indicateur workspaces : `#rrggbb`, `none` pour la couleur du thème, vide (ou absente, ou invalide) pour la couleur automatique, la palette prise dans l'ordre des espaces (l'espace 1 reçoit la première couleur) ; reste hors de la synchronisation git. Les noms ne sont pas une clé de cette extension : ce sont les `workspace-names` de GNOME, dans `org.gnome.desktop.wm.preferences`, partagés avec la vue d'ensemble et l'extension Workspace Indicator
-- `workspace-layout` (`s` : `horizontal`, `vertical`, `grid`, défaut `horizontal`), `workspace-grid-fixed` (`s` : `rows`, `columns`, défaut `rows` : le côté de la grille qui est fixé), `workspace-grid-rows` et `workspace-grid-columns` (`i`, 2 à 8, défaut `2`), `workspace-grid-show-line` (`b`, défaut `false` : en grille, le nom de chaque espace commence par sa ligne ou sa colonne sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck), `keep-active-when-locked` (`b`, défaut `true` : la disposition continue pendant le verrouillage de l'écran) — la disposition des espaces de travail, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; les six restent hors de la synchronisation git
+- `workspace-layout` (`s` : `horizontal`, `vertical`, `grid`, défaut `horizontal`), `workspace-grid-fixed` (`s` : `rows`, `columns`, défaut `rows` : le côté de la grille qui est fixé), `workspace-grid-rows` et `workspace-grid-columns` (`i`, 2 à 8, défaut `2`), `workspace-grid-show-line` et `workspace-grid-show-column` (`b`, défaut `false` : en grille, le nom de chaque espace commence par sa ligne, sa colonne ou les deux sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck), `keep-active-when-locked` (`b`, défaut `true` : la disposition continue pendant le verrouillage de l'écran) — la disposition des espaces de travail, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; les sept restent hors de la synchronisation git
 - `auto-reload-on-commit` (`b`, défaut `false`), `auto-reload-run-tests` (`b`, défaut `false`), `auto-reload-clean` (`b`, défaut `true`) — le rechargement à chaud automatique à chaque nouveau commit, voir [Rechargement à chaud automatique](#rechargement-à-chaud-automatique) ; les trois restent hors de la synchronisation git
 - `button-order` (`as`) — ordre gauche → droite
 - `panel-box` (`s`, défaut `left`) — `left` (côté droit de la zone gauche, juste avant l'horloge centrale), `center` ou `right`
@@ -346,19 +346,19 @@ colonne par colonne, de haut en bas puis la colonne suivante à droite :
 avec 2 lignes, 6 espaces se lisent 1 3 5 sur 2 4 6. Des colonnes fixes la
 remplissent ligne par ligne : avec 2 colonnes, 1 2 sur 3 4 sur 5 6.
 
-**Afficher le numéro de ligne** (**Afficher le numéro de colonne** quand
-les colonnes sont fixées), désactivé par défaut, fait commencer le nom
-de chaque espace par sa ligne le long du côté fixé, comptée à partir de
-1 : sa ligne avec des lignes fixes (`L2 · Espace de travail 5`), sa
-colonne avec des colonnes fixes (`C2 · Espace de travail 5`). Le préfixe
-paraît sur l'étiquette de l'indicateur dans la barre supérieure (l'espace
-actif), sur chaque tuile de son menu (la ligne de cette tuile) et dans
-`label` de `GetWorkspaces`, que la page des espaces du Stream Deck
-affiche sur ses touches. Le numéro est la ligne où Mutter place l'espace,
-celle que parcourt Ctrl+Alt+flèches : dans une grille de plus de 8
-colonnes, que le menu dessine en bandes de 8 empilées de haut en bas,
-c'est cette ligne, et non celle de la tuile dans le menu. Le préfixe
-précède le nom coupé, il paraît donc toujours.
+**Afficher le numéro de ligne** et **Afficher le numéro de colonne**,
+désactivés par défaut et quel que soit le côté fixé, font commencer le
+nom de chaque espace par sa ligne (`L2 · Espace de travail 5`), sa
+colonne (`C3 · Espace de travail 5`) ou, les deux activés, sa ligne et
+sa colonne (`L2C3 · Espace de travail 5`), comptées à partir de 1. Le
+préfixe paraît sur l'étiquette de l'indicateur dans la barre supérieure
+(l'espace actif), sur chaque tuile de son menu (la case de cette tuile)
+et dans `label` de `GetWorkspaces`, que la page des espaces du Stream
+Deck affiche sur ses touches. Les numéros sont la case où Mutter place
+l'espace, celle que parcourt Ctrl+Alt+flèches : dans une grille de plus
+de 8 colonnes, que le menu dessine en bandes de 8 empilées de haut en
+bas, la ligne est celle de Mutter, et non celle de la tuile dans le
+menu. Le préfixe précède le nom coupé, il paraît donc toujours.
 
 | Disposition        | Ctrl+Alt+flèches | Animation du changement   | Vue d'ensemble, balayage du pavé |
 |--------------------|------------------|---------------------------|----------------------------------|
@@ -466,8 +466,10 @@ Pour la page des espaces de travail du Stream Deck (contrat 1.7) :
 - `GetWorkspaces() -> s` : un JSON avec l'index actif, le nombre,
   et pour chaque espace de travail son nom, sa couleur (`#rrggbb`, vide
   pour celle du thème), son étiquette de la barre supérieure (avec le
-  préfixe de ligne ou de colonne s'il est activé) et sa case dans la
-  grille de Mutter, la disposition et si les espaces sont dynamiques.
+  préfixe de ligne et de colonne que demandent les interrupteurs), sa
+  case dans la grille de Mutter et sa place (`L2C3` en grille, `C3` en
+  rangée, `L3` en colonne, quels que soient les interrupteurs), la
+  disposition et si les espaces sont dynamiques.
 - `RenameWorkspace(i index) -> b` : ouvre la fenêtre de renommage de
   l'indicateur des espaces de travail pour cet espace, `-1` pour l'actif,
   et répond aussitôt.
