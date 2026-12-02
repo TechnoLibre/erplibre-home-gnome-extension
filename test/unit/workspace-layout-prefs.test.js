@@ -168,31 +168,42 @@ test('outside the grid the fixed side and its size are hidden', () => {
     assert.ok(find(g, 'Adw.ComboRow', 'Fix').visible);
 });
 
-test('the line switch is titled after the fixed side, grid only', () => {
+test('the row and column switches keep their titles, grid only', () => {
     const g = group();
-    const row = find(g, 'Adw.SwitchRow', 'Show the row number');
-    assert.equal(row.props.title, 'Show the row number');
-    assert.match(row.props.subtitle, /« R2 · Workspace 5 »/);
-    assert.ok(row.visible);
-    assert.equal(row.get_active(), false);
+    const line = find(g, 'Adw.SwitchRow', 'Show the row number');
+    const column = find(g, 'Adw.SwitchRow', 'Show the column number');
+    assert.match(line.props.subtitle, /« R2 · Workspace 5 »/);
+    assert.match(column.props.subtitle, /« C2 · Workspace 5 »/);
+    for (const row of [line, column]) {
+        assert.ok(row.visible);
+        assert.equal(row.get_active(), false);
+    }
+    // The fixed side changes neither switch.
     settings.set_string('workspace-grid-fixed', 'columns');
-    assert.equal(row.props.title, 'Show the column number');
-    assert.match(row.props.subtitle, /« C2 · Workspace 5 »/);
+    assert.equal(line.props.title, 'Show the row number');
+    assert.equal(column.props.title, 'Show the column number');
     settings.set_string('workspace-layout', 'horizontal');
-    assert.ok(!row.visible);
+    assert.ok(!line.visible && !column.visible);
     settings.set_string('workspace-layout', 'grid');
-    assert.ok(row.visible);
-    // The fifth row, after the spin row.
-    assert.equal(g.children.indexOf(row), 3);
+    assert.ok(line.visible && column.visible);
+    // After the spin row, the row switch first.
+    assert.equal(g.children.indexOf(line), 3);
+    assert.equal(g.children.indexOf(column), 4);
 });
 
-test('the line switch writes its key and follows it', () => {
+test('each prefix switch writes its own key and follows it', () => {
     const g = group();
-    const row = find(g, 'Adw.SwitchRow', 'Show the row number');
-    row.set_active(true);
-    assert.equal(settings.get_boolean('workspace-grid-show-line'), true);
-    settings.set_boolean('workspace-grid-show-line', false);
-    assert.equal(row.get_active(), false);
+    for (const [title, key] of [
+        ['Show the row number', 'workspace-grid-show-line'],
+        ['Show the column number', 'workspace-grid-show-column']]) {
+        const row = find(g, 'Adw.SwitchRow', title);
+        row.set_active(true);
+        assert.equal(settings.get_boolean(key), true, key);
+        settings.set_boolean(key, false);
+        assert.equal(row.get_active(), false, key);
+    }
+    find(g, 'Adw.SwitchRow', 'Show the column number').set_active(true);
+    assert.equal(settings.get_boolean('workspace-grid-show-line'), false);
 });
 
 const KEEP_TITLE = 'Keep the workspace layout while the screen is locked';
@@ -208,8 +219,8 @@ test('the lock switch writes keep-active-when-locked, on by default', () => {
     assert.equal(settings.get_boolean('keep-active-when-locked'), false);
     settings.set_boolean('keep-active-when-locked', true);
     assert.equal(row.get_active(), true);
-    // After the line switch, before the dynamic note.
-    const line = find(g, 'Adw.SwitchRow', 'Show the row number');
+    // After the prefix switches, before the dynamic note.
+    const line = find(g, 'Adw.SwitchRow', 'Show the column number');
     assert.equal(g.children.indexOf(row), g.children.indexOf(line) + 1);
 });
 
@@ -298,19 +309,22 @@ test('every string of the layout group has its French translation', () => {
         if (id.includes('{lock}')) assert.ok(text.includes('{lock}'), id);
 });
 
-test('the line prefix of the top-bar label is translated', () => {
+test('the row and column prefix of the top-bar label is translated', () => {
     const fr = catalog('po/fr.po');
     const en = catalog('po/en.po');
     const pot = catalog('po/erplibre-home.pot');
     const src = fs.readFileSync(new URL('../../lib/workspace-snapshot.js',
         import.meta.url), 'utf8');
     const ids = msgids(src);
-    for (const id of ['R{n} · {name}', 'C{n} · {name}']) {
+    for (const id of ['R{row}C{column}', 'R{row}', 'C{column}']) {
         assert.ok(ids.includes(id), `label: ${id}`);
         assert.equal(en.get(id), id, `en: ${id}`);
         assert.ok(pot.has(id), `pot: ${id}`);
     }
     // A row is a « ligne » in French; a column stays C.
-    assert.equal(fr.get('R{n} · {name}'), 'L{n} · {name}');
-    assert.equal(fr.get('C{n} · {name}'), 'C{n} · {name}');
+    assert.equal(fr.get('R{row}C{column}'), 'L{row}C{column}');
+    assert.equal(fr.get('R{row}'), 'L{row}');
+    assert.equal(fr.get('C{column}'), 'C{column}');
+    for (const id of ['R{n} · {name}', 'C{n} · {name}'])
+        assert.ok(!pot.has(id), `gone: ${id}`);
 });

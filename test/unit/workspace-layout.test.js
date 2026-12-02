@@ -11,11 +11,11 @@ import {DEFAULT_LAYOUT, GRID_COLUMNS_DEFAULT, GRID_COLUMNS_MAX,
     LAYOUT_MODES, MAX_WORKSPACES, MENU_COLUMN_MAX, MENU_GRID_COLUMNS_MAX,
     MENU_ROW_MAX,
     cellOf, clampColumns, clampRows, containerAt, directionOffset, fixedGrid,
-    fixedGridRows, fixedLine, gridRows, gridShape, gridSpec, gridWorkspacePlan,
+    fixedGridRows, gridRows, gridShape, gridSpec, gridWorkspacePlan,
     layoutPrefsState, layoutVertical, menuCells, neighborIndex,
     normalizeFixed, normalizeMode, overrideArgs, pairOffset, progressAt,
     resolveLayout, sameArgs,
-    useFixedGrid}
+    useFixedGrid, workspaceCell}
     from '../../lib/workspace-layout.js';
 import {PrototypePatches} from '../../lib/prototype-patch.js';
 import {SCHEMA_KEYS} from '../../lib/settings.js';
@@ -312,70 +312,72 @@ test('containerAt and progressAt are inverses along the pair', () => {
     assert.equal(progressAt({x: 5, y: 5}, {x: 0, y: 0}), 0);
 });
 
-/** fixedLine's line of each of `count` workspaces, index 0 first. */
-function lines(fixed, layout, count) {
-    return Array.from({length: count}, (_v, index) => fixedLine(
-        {mode: 'grid', fixed, layout, index, count})?.line);
+/** workspaceCell's cells of `count` workspaces, as [row, column]. */
+function cells(mode, fixed, layout, count) {
+    return Array.from({length: count}, (_v, index) => {
+        const c = workspaceCell({mode, fixed, layout, index, count});
+        return [c.row, c.column];
+    });
 }
 
-test('fixedLine: fixed rows give the row, filled column by column', () => {
+test('workspaceCell: fixed rows, filled column by column, from 1', () => {
     // 2 rows, 6 workspaces: 3 columns, as gridShape writes them.
-    assert.deepEqual(lines('rows', {rows: 2, columns: 3}, 6),
-        [1, 2, 1, 2, 1, 2]);
-    assert.deepEqual(fixedLine({mode: 'grid', fixed: 'rows',
-        layout: {rows: 3, columns: 2}, index: 4, count: 6}),
-    {fixed: 'rows', line: 2});
+    assert.deepEqual(cells('grid', 'rows', {rows: 2, columns: 3}, 6),
+        [[1, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 3]]);
 });
 
-test('fixedLine: a grid banded in the menu keeps Mutter\'s row', () => {
+test('workspaceCell: a grid banded in the menu keeps Mutter\'s cell', () => {
     // 2 fixed rows, 20 workspaces: Mutter holds 10 columns, the menu cuts
     // them into bands of MENU_GRID_COLUMNS_MAX. Workspace 17 is on Mutter's
     // first row, on the third row of the menu.
     const layout = {rows: 2, columns: 10};
-    assert.deepEqual(fixedLine({mode: 'grid', fixed: 'rows', layout,
-        index: 16, count: 20}), {fixed: 'rows', line: 1});
+    assert.deepEqual(workspaceCell({mode: 'grid', fixed: 'rows', layout,
+        index: 16, count: 20}), {row: 1, column: 9});
     const tile = menuCells({...layout, vertical: true}, 20)[16];
     assert.equal(MENU_GRID_COLUMNS_MAX, 8);
     assert.deepEqual([tile.row, tile.col], [2, 0]);
     assert.equal(cellOf(16, {...layout, vertical: true}).row + 1, 1);
 });
 
-test('fixedLine: fixed columns give the column, filled row by row', () => {
-    assert.deepEqual(lines('columns', {rows: 3, columns: 2}, 6),
-        [1, 2, 1, 2, 1, 2]);
-    assert.deepEqual(fixedLine({mode: 'grid', fixed: 'columns',
-        layout: {rows: 2, columns: 3}, index: 4, count: 6}),
-    {fixed: 'columns', line: 2});
+test('workspaceCell: fixed columns, filled row by row', () => {
+    assert.deepEqual(cells('grid', 'columns', {rows: 3, columns: 2}, 6),
+        [[1, 1], [1, 2], [2, 1], [2, 2], [3, 1], [3, 2]]);
 });
 
-test('fixedLine: a ragged grid keeps the line of each cell', () => {
+test('workspaceCell: a ragged grid keeps the cell of each workspace', () => {
     // 3 fixed rows, 7 workspaces: the last column holds one workspace.
-    assert.deepEqual(lines('rows', {rows: 3, columns: 3}, 7),
-        [1, 2, 3, 1, 2, 3, 1]);
+    assert.deepEqual(cells('grid', 'rows', {rows: 3, columns: 3}, 7)[6],
+        [1, 3]);
     // 3 fixed columns, 7 workspaces: the last row holds one workspace.
-    assert.deepEqual(lines('columns', {rows: 3, columns: 3}, 7),
-        [1, 2, 3, 1, 2, 3, 1]);
+    assert.deepEqual(cells('grid', 'columns', {rows: 3, columns: 3}, 7)[6],
+        [3, 1]);
     // A count the layout has not followed yet extends its last line.
-    assert.equal(fixedLine({mode: 'grid', fixed: 'rows',
-        layout: {rows: 2, columns: 2}, index: 5, count: 6}).line, 2);
-    assert.equal(fixedLine({mode: 'grid', fixed: 'columns',
-        layout: {rows: 2, columns: 2}, index: 4, count: 4}).line, 1);
+    assert.deepEqual(workspaceCell({mode: 'grid', fixed: 'rows',
+        layout: {rows: 2, columns: 2}, index: 5, count: 6}),
+    {row: 2, column: 3});
+    assert.deepEqual(workspaceCell({mode: 'grid', fixed: 'columns',
+        layout: {rows: 2, columns: 2}, index: 4, count: 4}),
+    {row: 3, column: 1});
 });
 
-test('fixedLine: an unknown side is the default, rows', () => {
-    assert.deepEqual(fixedLine({mode: 'grid', fixed: 'diagonal',
+test('workspaceCell: an unknown side is the default, rows', () => {
+    assert.deepEqual(workspaceCell({mode: 'grid', fixed: 'diagonal',
         layout: {rows: 2, columns: 2}, index: 1, count: 4}),
-    {fixed: 'rows', line: 2});
+    {row: 2, column: 1});
 });
 
-test('fixedLine: null outside the grid or for a bad index', () => {
-    for (const mode of ['horizontal', 'vertical', 'spiral', undefined])
-        assert.equal(fixedLine({mode, fixed: 'rows',
-            layout: {rows: 2, columns: 2}, index: 1, count: 4}), null);
+test('workspaceCell: a row along a row, a column down a column', () => {
+    assert.deepEqual(cells('horizontal', 'rows', {rows: 1, columns: -1}, 3),
+        [[1, 1], [1, 2], [1, 3]]);
+    assert.deepEqual(cells('vertical', 'rows', {rows: -1, columns: 1}, 3),
+        [[1, 1], [2, 1], [3, 1]]);
+});
+
+test('workspaceCell: null for a bad index', () => {
     for (const index of [-1, 1.5, null, undefined])
-        assert.equal(fixedLine({mode: 'grid', fixed: 'rows',
+        assert.equal(workspaceCell({mode: 'grid', fixed: 'rows',
             layout: {rows: 2, columns: 2}, index, count: 4}), null);
-    assert.equal(fixedLine(), null);
+    assert.equal(workspaceCell(), null);
 });
 
 test('menuCells: a grid as Mutter holds it', () => {
@@ -466,10 +468,12 @@ test('the layout keys: defaults, range, kept per machine', () => {
         {type: 'i', value: GRID_ROWS_DEFAULT});
     assert.deepEqual(keys.get('workspace-grid-show-line'),
         {type: 'b', value: false});
+    assert.deepEqual(keys.get('workspace-grid-show-column'),
+        {type: 'b', value: false});
     // The grid goes with this machine's number of workspaces.
     for (const k of ['workspace-layout', 'workspace-grid-fixed',
         'workspace-grid-rows', 'workspace-grid-columns',
-        'workspace-grid-show-line'])
+        'workspace-grid-show-line', 'workspace-grid-show-column'])
         assert.ok(!SCHEMA_KEYS.includes(k), k);
 });
 

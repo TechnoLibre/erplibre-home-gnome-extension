@@ -26,8 +26,8 @@ import {COLORS_KEY, NAMES_KEY, NO_COLOR, WM_PREFS_SCHEMA, autoColor,
     withName} from './lib/workspaces.js';
 import {GRID_COLUMNS_KEY, GRID_COLUMNS_MAX, GRID_COLUMNS_MIN,
     GRID_FIXED_KEY, GRID_FIXED_MODES, GRID_ROWS_KEY, GRID_ROWS_MAX,
-    GRID_ROWS_MIN, GRID_SHOW_LINE_KEY, KEEP_WHEN_LOCKED_KEY, LAYOUT_KEY,
-    LAYOUT_MODES, layoutPrefsState,
+    GRID_ROWS_MIN, GRID_SHOW_COLUMN_KEY, GRID_SHOW_LINE_KEY,
+    KEEP_WHEN_LOCKED_KEY, LAYOUT_KEY, LAYOUT_MODES, layoutPrefsState,
     normalizeFixed, normalizeMode, useFixedGrid}
     from './lib/workspace-layout.js';
 import {TERMINAL_APP_CHOICES} from './lib/terminal-app.js';
@@ -632,9 +632,10 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
      * a grid the side it fixes (`workspace-grid-fixed`, a combo), the
      * size of that side (one spin row, written to `workspace-grid-rows`
      * or `workspace-grid-columns` as the combo says), a switch for
-     * `workspace-grid-show-line` (each workspace's name starts with its
-     * row or column on the top-bar label, the menu tiles and the Stream
-     * Deck keys; titled after the fixed side),
+     * `workspace-grid-show-line` and one for `workspace-grid-show-column`
+     * (each workspace's name starts with its row, its column or both on
+     * the top-bar label, the menu tiles and the Stream Deck keys,
+     * whatever side is fixed),
      * a switch for `keep-active-when-locked` outside the horizontal
      * layout, and the number of workspaces (layoutPrefsState); the
      * dynamic-workspaces note says which rule runs while the screen is
@@ -689,11 +690,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
                     + 'extension removes no workspace among them and '
                     + 'inserts none. {lock} A fixed number keeps every '
                     + 'workspace in place.'),
-                count: _('{n} workspaces: {cols} columns of {rows}.'),
-                lineTitle: _('Show the row number'),
-                lineSubtitle: _('Each workspace\'s name starts with its '
-                    + 'row, as in « R2 · Workspace 5 »: on the top-bar '
-                    + 'label, the menu tiles and the Stream Deck keys.')},
+                count: _('{n} workspaces: {cols} columns of {rows}.')},
             columns: {key: GRID_COLUMNS_KEY, min: GRID_COLUMNS_MIN,
                 max: GRID_COLUMNS_MAX, title: _('Columns'),
                 subtitle: _('The rows follow from the number of '
@@ -703,11 +700,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
                     + 'one empty row stays below them: the extension removes '
                     + 'no workspace among them and inserts none. {lock} A '
                     + 'fixed number keeps every workspace in place.'),
-                count: _('{n} workspaces: {rows} rows of {cols}.'),
-                lineTitle: _('Show the column number'),
-                lineSubtitle: _('Each workspace\'s name starts with its '
-                    + 'column, as in « C2 · Workspace 5 »: on the top-bar '
-                    + 'label, the menu tiles and the Stream Deck keys.')},
+                count: _('{n} workspaces: {rows} rows of {cols}.')},
         };
         const side = () => sides[normalizeFixed(
             settings.get_string(GRID_FIXED_KEY))];
@@ -716,8 +709,21 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         const sideRow = new Adw.SpinRow({adjustment: sideAdjustment});
         group.add(sideRow);
 
-        const lineRow = new Adw.SwitchRow();
-        group.add(lineRow);
+        // The prefix switches: each key with its own row, both in one
+        // prefix (« R2C3 · ») when both are on.
+        const prefixRows = [
+            {key: GRID_SHOW_LINE_KEY, row: new Adw.SwitchRow({
+                title: _('Show the row number'),
+                subtitle: _('Each workspace\'s name starts with its '
+                    + 'row, as in « R2 · Workspace 5 »: on the top-bar '
+                    + 'label, the menu tiles and the Stream Deck keys.')})},
+            {key: GRID_SHOW_COLUMN_KEY, row: new Adw.SwitchRow({
+                title: _('Show the column number'),
+                subtitle: _('Each workspace\'s name starts with its '
+                    + 'column, as in « C2 · Workspace 5 »: on the top-bar '
+                    + 'label, the menu tiles and the Stream Deck keys.')})},
+        ];
+        for (const {row} of prefixRows) group.add(row);
 
         // The note's {lock}: what runs while the screen is locked, after
         // KEEP_WHEN_LOCKED_KEY.
@@ -784,12 +790,11 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             if (sideRow.get_value() !== st.span) sideRow.set_value(st.span);
             fixedCombo.set_visible(st.showGrid);
             sideRow.set_visible(st.showGrid);
-            lineRow.set_title(s.lineTitle);
-            lineRow.set_subtitle(s.lineSubtitle);
-            lineRow.set_visible(st.showGrid);
-            const showLine = settings.get_boolean(GRID_SHOW_LINE_KEY);
-            if (lineRow.get_active() !== showLine)
-                lineRow.set_active(showLine);
+            for (const {key, row} of prefixRows) {
+                row.set_visible(st.showGrid);
+                const on = settings.get_boolean(key);
+                if (row.get_active() !== on) row.set_active(on);
+            }
             const keep = settings.get_boolean(KEEP_WHEN_LOCKED_KEY);
             if (keepRow.get_active() !== keep) keepRow.set_active(keep);
             keepRow.set_visible(mode !== 'horizontal');
@@ -819,11 +824,13 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             const value = Math.round(sideRow.get_value());
             if (settings.get_int(key) !== value) settings.set_int(key, value);
         });
-        lineRow.connect('notify::active', () => {
-            const value = lineRow.get_active();
-            if (settings.get_boolean(GRID_SHOW_LINE_KEY) !== value)
-                settings.set_boolean(GRID_SHOW_LINE_KEY, value);
-        });
+        for (const {key, row} of prefixRows) {
+            row.connect('notify::active', () => {
+                const value = row.get_active();
+                if (settings.get_boolean(key) !== value)
+                    settings.set_boolean(key, value);
+            });
+        }
         keepRow.connect('notify::active', () => {
             const value = keepRow.get_active();
             if (settings.get_boolean(KEEP_WHEN_LOCKED_KEY) !== value)
@@ -839,7 +846,8 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         const sigs = [
             [settings, settings.connect(`changed::${LAYOUT_KEY}`, sync)],
             ...[GRID_FIXED_KEY, GRID_ROWS_KEY, GRID_COLUMNS_KEY,
-                GRID_SHOW_LINE_KEY, KEEP_WHEN_LOCKED_KEY].map(key =>
+                GRID_SHOW_LINE_KEY, GRID_SHOW_COLUMN_KEY,
+                KEEP_WHEN_LOCKED_KEY].map(key =>
                 [settings, settings.connect(`changed::${key}`, sync)]),
         ];
         if (mutter) {

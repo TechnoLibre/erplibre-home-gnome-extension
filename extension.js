@@ -57,8 +57,8 @@ import {indicatorDescriptor as workspacesDescriptor, openWorkspaceRename}
     from './indicators/workspaces.js';
 import {COLORS_KEY, NAMES_KEY, WM_PREFS_SCHEMA, WORKSPACE_PALETTE,
     normalizeColor, systemSettings} from './lib/workspaces.js';
-import {GRID_FIXED_KEY, GRID_SHOW_LINE_KEY, LAYOUT_KEY}
-    from './lib/workspace-layout.js';
+import {GRID_FIXED_KEY, GRID_SHOW_COLUMN_KEY, GRID_SHOW_LINE_KEY,
+    LAYOUT_KEY} from './lib/workspace-layout.js';
 import {workspacesSnapshot} from './lib/workspace-snapshot.js';
 import {indicatorDescriptor as terminalsDescriptor}
     from './indicators/terminals.js';
@@ -1018,7 +1018,8 @@ export default class ERPLibreHomeExtension extends Extension {
                 count: this._workspaceCount(wsMgr),
                 mode: s.get_string(LAYOUT_KEY),
                 fixed: s.get_string(GRID_FIXED_KEY),
-                showLine: s.get_boolean(GRID_SHOW_LINE_KEY),
+                showRow: s.get_boolean(GRID_SHOW_LINE_KEY),
+                showColumn: s.get_boolean(GRID_SHOW_COLUMN_KEY),
                 layout: {rows: wsMgr.layout_rows ?? 1,
                     columns: wsMgr.layout_columns ?? -1},
                 dynamic: mutter?.get_boolean('dynamic-workspaces') === true,

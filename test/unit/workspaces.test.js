@@ -388,14 +388,19 @@ test('a grid can prefix the label with the row of the fixed rows', () => {
     assert.equal(wsTexts(ind)[4], 'Workspace 5');
 });
 
-test('the tiles carry the line prefix of fixed columns, and follow the keys',
+test('the tiles carry the column prefix of fixed columns, and follow the keys',
     () => {
         const {ind, wm} = mount({count: 4, active: 0, settings: {
             'workspace-layout': 'grid', 'workspace-grid-fixed': 'columns',
-            'workspace-grid-show-line': true}});
+            'workspace-grid-show-column': true}});
         wm.override_workspace_layout(0, false, 2, 2);
         assert.deepEqual(wsTexts(ind), ['C1 · Workspace 1',
             'C2 · Workspace 2', 'C1 · Workspace 3', 'C2 · Workspace 4']);
+        // Both switches: the row and the column in one prefix.
+        fake.settings.set_boolean('workspace-grid-show-line', true);
+        assert.deepEqual(wsTexts(ind), ['R1C1 · Workspace 1',
+            'R1C2 · Workspace 2', 'R2C1 · Workspace 3',
+            'R2C2 · Workspace 4']);
         // Out of the grid, the tiles drop the prefix with the label.
         fake.settings.set_string('workspace-layout', 'horizontal');
         assert.deepEqual(wsTexts(ind), ['Workspace 1', 'Workspace 2',
@@ -413,19 +418,33 @@ test('a long tile name is cut, the line prefix kept in front of it', () => {
     assert.equal(tiles(ind)[1].button.accessible_name, `R2 · ${long}`);
 });
 
-test('a grid can prefix the label with the column of the fixed columns',
+test('the row and column prefixes do not depend on the fixed side', () => {
+    const {wm, label} = mount({count: 6, active: 3, settings: {
+        'workspace-layout': 'grid', 'workspace-grid-fixed': 'columns',
+        'workspace-grid-show-line': true}});
+    wm.override_workspace_layout(0, false, 3, 2);
+    assert.equal(label.get_text(), 'R2 · Workspace 4');
+    fake.settings.set_boolean('workspace-grid-show-line', false);
+    fake.settings.set_boolean('workspace-grid-show-column', true);
+    assert.equal(label.get_text(), 'C2 · Workspace 4');
+    fake.settings.set_boolean('workspace-grid-show-line', true);
+    assert.equal(label.get_text(), 'R2C2 · Workspace 4');
+});
+
+test('a grid can prefix the label with its cell, after the fixed side',
     () => {
         const {wm, label} = mount({count: 6, active: 3, settings: {
             'workspace-layout': 'grid', 'workspace-grid-fixed': 'columns',
-            'workspace-grid-show-line': true}});
+            'workspace-grid-show-line': true,
+            'workspace-grid-show-column': true}});
         wm.override_workspace_layout(0, false, 3, 2);
-        assert.equal(label.get_text(), 'C2 · Workspace 4');
+        assert.equal(label.get_text(), 'R2C2 · Workspace 4');
         // The fixed side switches: the label follows the key at once,
         // then Mutter's new layout.
         fake.settings.set_string('workspace-grid-fixed', 'rows');
-        assert.equal(label.get_text(), 'R1 · Workspace 4');
+        assert.equal(label.get_text(), 'R1C2 · Workspace 4');
         wm.override_workspace_layout(0, true, 2, 3);
-        assert.equal(label.get_text(), 'R2 · Workspace 4');
+        assert.equal(label.get_text(), 'R2C2 · Workspace 4');
         // Out of the grid, no prefix.
         fake.settings.set_string('workspace-layout', 'vertical');
         assert.equal(label.get_text(), 'Workspace 4');
@@ -446,7 +465,7 @@ test('the line prefix follows the count and the size of the fixed side',
         assert.equal(label.get_text(), 'R2 · Workspace 5');
         // Each layout key refreshes the label; destroy() lets go of them.
         const keys = ['workspace-grid-rows', 'workspace-grid-columns',
-            'workspace-grid-show-line'];
+            'workspace-grid-show-line', 'workspace-grid-show-column'];
         for (const k of keys)
             assert.ok(fake.settings.handlers.some(h =>
                 h.signal === `changed::${k}`), k);

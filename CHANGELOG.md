@@ -22,6 +22,16 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- Contract 1.12. Workspace layout → **Show the column number**, a new
+  switch beside **Show the row number**, grid only, sets
+  `workspace-grid-show-column` (`b`, default false, out of the git
+  sync): each workspace's name starts with its column (`C3 · Workspace
+  5`), and with both switches on with its row and column
+  (`R2C3 · Workspace 5`, `L2C3 · …` in French), on the top-bar label,
+  the menu tiles and `label` of `GetWorkspaces`. `GetWorkspaces` also
+  answers each workspace's `place`, its cell named by the layout
+  whatever the switches: `R2C3` in a grid, `C3` in a row, `R3` in a
+  column (French `L2C3`, `C3`, `L3`).
 - Automatic hot reload on a new commit (Preferences → Advanced, off by
   default): while `auto-reload-on-commit` is true the extension watches
   the git repository of its checkout and loads each new HEAD as a
@@ -325,6 +335,10 @@ migrations that are not auto-applied.
   the same two commands, unchanged without the variables.
 
 ### Changed
+- Workspace layout: **Show the row number** (`workspace-grid-show-line`)
+  now always prefixes the row, whatever side is fixed; with fixed
+  columns it used to prefix the column, which **Show the column number**
+  now does.
 - Network menu: opening it scans only when no scan has run since the
   extension started, the last one found no network, or it ended at
   least `network-open-scan-age-sec` ago (new key, default 3600, 0 scans
