@@ -33,6 +33,8 @@ import {GRID_COLUMNS_KEY, GRID_COLUMNS_MAX, GRID_COLUMNS_MIN,
 import {TERMINAL_APP_CHOICES} from './lib/terminal-app.js';
 import {deleteFromStore, parseLayouts} from './lib/terminal-layout.js';
 import {fill} from './lib/terminal-model.js';
+import {AUTO_RELOAD_CLEAN_KEY, AUTO_RELOAD_KEY, AUTO_RELOAD_TESTS_KEY}
+    from './lib/auto-reload.js';
 
 // Labels resolved at fillPreferencesWindow() time so _() is wired.
 const INDICATOR_IDS = [
@@ -423,7 +425,69 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         rst.add_suffix(rstBtn);
         grp.add(rst);
 
+        page.add(this._buildAutoReloadGroup(settings));
         return page;
+    }
+
+    /**
+     * « Automatic hot reload » group: a switch per key of
+     * lib/auto-reload.js, each saying what it does when on and when off.
+     * The two options are greyed out while the feature is off.
+     */
+    _buildAutoReloadGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: _('Automatic hot reload'),
+            description: _('Loads each new commit of the extension\'s own '
+                + 'git repository into the running GNOME Shell, without '
+                + 'logging out. A commit that changes what only a login '
+                + 'reads in metadata.json (the UUID, the GNOME versions, '
+                + 'the session modes, the settings schema) is not '
+                + 'reloaded: a notification asks to log out and back in.'),
+        });
+        const onRow = new Adw.SwitchRow({
+            title: _('Reload on a new commit'),
+            subtitle: _('On: each new commit is checked, then loaded as a '
+                + 'copy of the extension under a new UUID; its menus and '
+                + 'dialogs close during the swap, and the newest copy is '
+                + 'the one the next login starts. A failed check keeps the '
+                + 'running version and writes the reason to the GNOME '
+                + 'Shell journal. Commits made while it is off come with '
+                + 'the next one. Off: nothing is watched; the device '
+                + 'menu can still reload by hand.'),
+        });
+        settings.bind(AUTO_RELOAD_KEY, onRow, 'active',
+            Gio.SettingsBindFlags.DEFAULT);
+        group.add(onRow);
+
+        const testsRow = new Adw.SwitchRow({
+            title: _('Run the unit tests before loading'),
+            subtitle: _('On: the check also runs the extension\'s node unit '
+                + 'tests, which takes a few seconds; a failing test keeps '
+                + 'the running version, and without node the tests are '
+                + 'skipped and the journal says so. Off: the check is the '
+                + 'syntax of the JavaScript files GNOME Shell and the '
+                + 'preferences load, and the compilation of the settings '
+                + 'schema.'),
+        });
+        settings.bind(AUTO_RELOAD_TESTS_KEY, testsRow, 'active',
+            Gio.SettingsBindFlags.DEFAULT);
+        group.add(testsRow);
+
+        const cleanRow = new Adw.SwitchRow({
+            title: _('Remove the older reload copies'),
+            subtitle: _('On: once the new copy runs, the earlier reload '
+                + 'copies are removed from the extensions folder; the '
+                + 'installed extension and the running copy are always '
+                + 'kept. Off: each reload leaves its copy in that folder.'),
+        });
+        settings.bind(AUTO_RELOAD_CLEAN_KEY, cleanRow, 'active',
+            Gio.SettingsBindFlags.DEFAULT);
+        group.add(cleanRow);
+
+        for (const row of [testsRow, cleanRow])
+            settings.bind(AUTO_RELOAD_KEY, row, 'sensitive',
+                Gio.SettingsBindFlags.GET);
+        return group;
     }
 
     _exportSettings(settings, parent) {

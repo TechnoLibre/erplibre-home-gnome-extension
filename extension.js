@@ -26,6 +26,8 @@ import {Debouncer, gitPull, gitAbortRebase, gitCommitPush, readSyncFile,
     writeSyncFile} from './lib/git-sync.js';
 import {setGettext, _} from './lib/i18n.js';
 import {resolveLinks, makeGioReadLink} from './lib/project-root.js';
+import {withUuid} from './lib/auto-reload.js';
+import {AutoReloadController} from './lib/auto-reload-shell.js';
 import {ClaudeStateWatcher} from './lib/claude-state.js';
 import {InventoryService} from './lib/inventory-service.js';
 import {listMpvEntriesSync, sendMpvCommand} from './lib/mpv-state.js';
@@ -290,6 +292,9 @@ export default class ERPLibreHomeExtension extends Extension {
     // _openKey -> Date.now() until which a terminal spawned by a restore
     // may still bring its window: a later restore does not open it again.
     #pendingOpens = new Map();
+    // The automatic hot reload on a new commit, from enable to disable;
+    // it watches while the user part runs.
+    #autoReload = null;
 
     enable() {
         this.#settings = this.getSettings();
@@ -307,6 +312,7 @@ export default class ERPLibreHomeExtension extends Extension {
             `changed::${KEEP_WHEN_LOCKED_KEY}`, () => this._syncSession());
         this.#sessionModeId = Main.sessionMode?.connect?.('updated',
             () => this._syncSession()) ?? 0;
+        this._startAutoReload();
         this._syncSession();
         console.log('[ERPLibreHome] enabled');
     }
@@ -354,6 +360,7 @@ export default class ERPLibreHomeExtension extends Extension {
      */
     _startUser() {
         this.#userActive = true;
+        this.#autoReload?.resume();
         this.#dbus = Gio.DBusExportedObject.wrapJSObject(IFACE_XML, this);
         this.#registrationId = this.#dbus.export(
             Gio.DBus.session,
@@ -444,6 +451,7 @@ export default class ERPLibreHomeExtension extends Extension {
      */
     _stopUser() {
         this.#userActive = false;
+        this.#autoReload?.pause();
         cancelRun(this.#layoutRun);
         this.#layoutRun = null;
         this._cancelTilings();
@@ -572,6 +580,8 @@ export default class ERPLibreHomeExtension extends Extension {
         }
         this._stopUser();
         this._stopLayout();
+        try { this.#autoReload?.stop(); } catch (_e) {}
+        this.#autoReload = null;
         this.#settings = null;
         console.log('[ERPLibreHome] disabled');
     }
@@ -2074,10 +2084,8 @@ export default class ERPLibreHomeExtension extends Extension {
         const path = `${srcDir}/metadata.json`;
         const [ok, contents] = GLib.file_get_contents(path);
         if (!ok) throw new Error(`cannot read ${path}`);
-        const text = new TextDecoder().decode(contents);
-        const patched = text.replace(/"uuid"\s*:\s*"[^"]+"/,
-            `"uuid": "${newUuid}"`);
-        GLib.file_set_contents(`${newDir}/metadata.json`, patched);
+        GLib.file_set_contents(`${newDir}/metadata.json`,
+            withUuid(new TextDecoder().decode(contents), newUuid));
     }
 
     // Builds the hot-reload directory newDir from srcDir, the real source
@@ -2096,6 +2104,36 @@ export default class ERPLibreHomeExtension extends Extension {
             dir.get_child(name).make_symbolic_link(`${srcDir}/${name}`, null);
         }
         enumerator.close(null);
+    }
+
+    /**
+     * Creates the automatic hot reload (lib/auto-reload-shell.js) over
+     * the checkout the main UUID links to; it watches once _startUser
+     * resumes it and `auto-reload-on-commit` is true.
+     */
+    _startAutoReload() {
+        try {
+            this.#autoReload = new AutoReloadController({
+                settings: this.#settings,
+                manager: Main.extensionManager,
+                srcDir: resolveLinks(`${this._extensionsDir()}/${MAIN_UUID}`,
+                    makeGioReadLink(Gio)),
+                selfDir: this.path,
+                selfUuid: this.uuid,
+                selfMetadata: this.metadata,
+                mainUuid: MAIN_UUID,
+                reloadPrefix: RELOAD_UUID_PREFIX,
+                extensionsDir: this._extensionsDir(),
+                listReloadUuids: () => this._listTempUuids(true),
+                removeUuid: uuid => this._removeExtensionByUuid(uuid),
+                notify: (title, body) => Main.notify(title, body),
+                log: m => console.log(`[ERPLibreHome] ${m}`),
+            });
+            this.#autoReload.start();
+        } catch (e) {
+            this.#autoReload = null;
+            console.log(`[ERPLibreHome] auto-reload: ${e.message}`);
+        }
     }
 
     HotReload() {

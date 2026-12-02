@@ -39,7 +39,13 @@
  *   `set_attributes_async` sets `unix::mode`; `move_async` renames, or
  *   fails while `fake.moveFails` is set.
  *   `enumerate_children_async` lists a directory, each entry with
- *   `get_name` and `get_file_type`.
+ *   `get_name` and `get_file_type`; so does the synchronous
+ *   `enumerate_children` (`next_file`, `close`), its types read through
+ *   links. `make_symbolic_link`, `make_directory`, `get_child` and a
+ *   synchronous `query_info` (`get_is_symlink`, `get_symlink_target`) work on the real
+ *   file system. `monitor_directory` records each monitor in
+ *   `fake.monitors` ({dir, handlers, cancelled}), whose `emit()` runs
+ *   its `changed` handlers.
  * - Main.notify records [title, body] in `fake.notified`; the panel records
  *   each addToStatusArea in `fake.panel`; St.Clipboard records in
  *   `fake.clipboard`; each St widget records {type, props} in
@@ -216,6 +222,7 @@ export const fake = {
     // Ids passed to GLib.source_remove that GLib no longer knows.
     staleRemovals: [],
     notified: [],
+    monitors: [],
     panel: [],
     clipboard: [],
     widgets: [],
@@ -254,7 +261,7 @@ export const fake = {
     reset() {
         removeRoot(this.root);
         for (const k of ['spawned', 'timeouts', 'staleRemovals', 'notified',
-            'panel',
+            'panel', 'monitors',
             'clipboard', 'widgets', 'exported', 'http', 'dialogs',
             'notifications', 'switches'])
             this[k] = [];
@@ -612,8 +619,35 @@ class FakeFile {
         fs.writeFileSync(this._p, '');
         return new FakeOutput(this._p);
     }
-    monitor_directory() { return loose(); }
+    monitor_directory() { return newMonitor(this._p); }
     monitor_file() { return loose(); }
+    get_child(name) { return new FakeFile(path.join(this._p, name)); }
+    get_uri() { return `file://${this._p}`; }
+    make_directory() { fs.mkdirSync(this._p); return true; }
+    make_symbolic_link(target) {
+        fs.symlinkSync(target, this._p);
+        return true;
+    }
+    query_info() {
+        const st = fs.lstatSync(this._p);
+        return {get_is_symlink: () => st.isSymbolicLink(),
+            get_symlink_target: () => (st.isSymbolicLink()
+                ? fs.readlinkSync(this._p) : null)};
+    }
+    // Lists the directory as the synchronous enumerator does, links
+    // followed for the type.
+    enumerate_children() {
+        const entries = fs.readdirSync(this._p).map(name => {
+            let type = FileType.UNKNOWN;
+            try {
+                const st = fs.statSync(path.join(this._p, name));
+                type = st.isDirectory() ? FileType.DIRECTORY
+                    : st.isFile() ? FileType.REGULAR : FileType.UNKNOWN;
+            } catch (_e) {}
+            return {get_name: () => name, get_file_type: () => type};
+        });
+        return {next_file: () => entries.shift() ?? null, close: () => true};
+    }
     // The *_async calls complete on a later turn, like GLib's main loop;
     // `res` carries the outcome to the matching *_finish.
     _later(cb, work) {
@@ -717,6 +751,27 @@ class FakeFile {
 }
 
 const FileType = {UNKNOWN: 0, REGULAR: 1, DIRECTORY: 2, SYMBOLIC_LINK: 3};
+
+/**
+ * A Gio.FileMonitor of `dir`, recorded in `fake.monitors`: `emit()` runs
+ * its `changed` handlers, `cancelled` turns true at cancel().
+ */
+function newMonitor(dir) {
+    const m = {dir, handlers: [], cancelled: false,
+        connect(signal, cb) {
+            this.handlers.push({signal, cb});
+            return this.handlers.length;
+        },
+        disconnect(id) { this.handlers[id - 1] = {signal: null, cb: null}; },
+        cancel() { this.cancelled = true; return true; },
+        set_rate_limit() {},
+        emit() {
+            for (const h of [...this.handlers])
+                if (h.signal === 'changed') h.cb(this);
+        }};
+    fake.monitors.push(m);
+    return m;
+}
 
 /** Gio.FileInfo: the uint32 attributes set on it, null for one unset. */
 class FileInfo {

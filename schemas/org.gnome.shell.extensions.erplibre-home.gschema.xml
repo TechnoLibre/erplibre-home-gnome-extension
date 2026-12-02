@@ -74,6 +74,20 @@
       <summary>Keep the workspace layout, the grid switch animation and the grid's dynamic workspace policy running while the screen is locked; nothing else of the extension runs there. False: they stop at the lock and GNOME's own policy runs until the unlock, which in a grid on dynamic workspaces may remove an empty workspace in the middle and move the windows that follow to other cells</summary>
     </key>
 
+    <!-- Automatic hot reload: per machine, never part of the git sync -->
+    <key name="auto-reload-on-commit" type="b">
+      <default>false</default>
+      <summary>Load each new commit (a new HEAD) of the extension's own git repository into the running GNOME Shell as a reload copy under a new UUID, after a check (the syntax of the .js files GNOME Shell and the preferences load, the schema compiled with --strict); a failed check keeps the running version and writes the reason to the journal. A commit that changes uuid, shell-version, session-modes or settings-schema in metadata.json is not reloaded: a notification asks for a new login</summary>
+    </key>
+    <key name="auto-reload-run-tests" type="b">
+      <default>false</default>
+      <summary>With auto-reload-on-commit, the check also runs the node unit tests of the checkout (node --test test/unit/*.test.js); skipped when node is not installed</summary>
+    </key>
+    <key name="auto-reload-clean" type="b">
+      <default>true</default>
+      <summary>With auto-reload-on-commit, once a new reload copy runs, remove the other reload copies (erplibre-home-reload-*) from the extensions folder; the main UUID and the running copy are never removed</summary>
+    </key>
+
     <!-- Terminals: per machine, never part of the git sync -->
     <key name="terminal-app" type="s">
       <choices>

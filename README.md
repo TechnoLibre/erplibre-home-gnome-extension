@@ -139,6 +139,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `terminal-labels` (`s`, JSON `{"version": 1, "entries": [...]}`) — the names and colours given to terminal windows, see [Terminal names and colours](#terminal-names-and-colours); stays out of the git sync
 - `workspace-colors` (`as`, by workspace index) — the colour of each workspace in the workspaces indicator: `#rrggbb`, `none` for the theme's colour, empty (or missing, or invalid) for the automatic colour, the palette taken in workspace order (workspace 1 gets the first colour); stays out of the git sync. The names are not a key of this extension: they are GNOME's `workspace-names` of `org.gnome.desktop.wm.preferences`, shared with the overview and the Workspace Indicator extension
 - `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`), `workspace-grid-show-line` (`b`, default `false`: in a grid, each workspace's name starts with its row or column on the top-bar label, the menu tiles and the Stream Deck keys), `keep-active-when-locked` (`b`, default `true`: the layout keeps running while the screen is locked) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all six stay out of the git sync
+- `auto-reload-on-commit` (`b`, default `false`), `auto-reload-run-tests` (`b`, default `false`), `auto-reload-clean` (`b`, default `true`) — the automatic hot reload on a new commit, see [Automatic hot reload](#automatic-hot-reload); all three stay out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
 - `panel-icon-spacing` (`i`, 0 to 12, default `4`) — padding in pixels on each side of this extension's top-bar buttons (the theme uses 12); lower brings the icons closer; set from Buttons → Top bar → Icon spacing, applied live; stays out of the git sync
@@ -510,6 +511,42 @@ Per ERPLibre instance: `keepass_db`, `keepass_keyfile` (optional), `keepass_yubi
 - `selenium` — runs the instance's `script/selenium/web_login.py` with its `.venv.erplibre/bin/python`. Falls back to `xdotool` if the venv is missing.
 - `xdotool` — experimental. Open URL, type user, Tab, type password, Return.
 - `none` — hide the auto-login menu item.
+
+## Automatic hot reload
+
+Preferences → Advanced → Automatic hot reload, off by default. Turned on,
+the extension watches the git repository of the checkout it runs from
+(`.git`, a linked worktree's gitdir included) and loads each new commit,
+a new HEAD, into the running GNOME Shell, without logging out. Saving a
+file does nothing; committing it does. Commits made while the switch is
+off come with the next one.
+
+Before loading, the commit is checked, each step a process of its own
+with a time limit: the syntax of `extension.js`, `prefs.js` and every
+`.js` file of `lib/`, `indicators/` and `ui/`
+(`gjs -m tools/check-syntax.js`, else `node --check`), then `glib-compile-schemas --strict --dry-run` on
+`schemas/`, then, with `auto-reload-run-tests`, the node unit tests
+(skipped, with a journal line, when node is not installed). A failed step keeps the running version and writes the reason to the GNOME
+Shell journal (`auto-reload: … not loaded, running version kept: …`);
+that commit is not tried again.
+
+A commit that passes is built as a copy named
+`erplibre-home-reload-<seconds>@technolibre.ca`, as
+« Reload GNOME extension (hot reload) » does, with its schemas and
+translations compiled into the copy and the commit it was built from in
+its `reload-head` file; GNOME Shell loads it in place of the running
+one. The newest copy is also the one the next login starts. A copy that
+does not reach the enabled state is removed and the previous one enabled
+again. With `auto-reload-clean`, on by default, the older copies are
+then removed; the installed UUID and the running copy never are. Off,
+each reload leaves its copy behind, and `HotExit` or
+`make erplibre_home_reload_clean` in ERPLibre removes them.
+
+A commit that changes what GNOME Shell reads only at login in
+`metadata.json` (`uuid`, `shell-version`, `session-modes`,
+`settings-schema`) is not reloaded: a notification asks to log out and
+back in, once per commit, and the copy the next login starts gets that
+commit's `metadata.json`, schemas and translations.
 
 ## Limitations
 

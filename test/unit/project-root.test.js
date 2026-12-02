@@ -137,7 +137,15 @@ function fakeGio({targets = {}, fail = false} = {}) {
                 query_info: (attr, flags, cancellable) => {
                     seen.push({p, attr, flags, cancellable});
                     if (fail) throw new Error('No such file or directory');
-                    return {get_symlink_target: () => targets[p] ?? null};
+                    const link = Object.hasOwn(targets, p);
+                    return {
+                        get_is_symlink: () => link,
+                        // GIO logs a critical when a non-link is asked.
+                        get_symlink_target: () => {
+                            if (!link) seen.push({p, critical: true});
+                            return targets[p] ?? null;
+                        },
+                    };
                 },
             }),
         },
@@ -147,12 +155,15 @@ function fakeGio({targets = {}, fail = false} = {}) {
 test('makeGioReadLink returns the target, queried without following', () => {
     const Gio = fakeGio({targets: {[LINK]: EXT_SRC}});
     assert.equal(makeGioReadLink(Gio)(LINK), EXT_SRC);
-    assert.deepEqual(Gio.seen, [{p: LINK, attr: 'standard::symlink-target',
+    assert.deepEqual(Gio.seen, [{p: LINK,
+        attr: 'standard::is-symlink,standard::symlink-target',
         flags: 'nofollow', cancellable: null}]);
 });
 
-test('makeGioReadLink returns null for a non-symlink', () => {
-    assert.equal(makeGioReadLink(fakeGio())(EXT_SRC), null);
+test('makeGioReadLink returns null for a non-symlink, never asking it', () => {
+    const Gio = fakeGio();
+    assert.equal(makeGioReadLink(Gio)(EXT_SRC), null);
+    assert.deepEqual(Gio.seen.filter(x => x.critical), []);
 });
 
 test('makeGioReadLink returns null when Gio throws', () => {

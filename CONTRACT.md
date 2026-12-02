@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.10**
+**Contract version: 1.11**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -40,9 +40,10 @@ check it.
    - `po/compile_locales.py`, which needs `polib`; the others need only
      the standard library.
 
-   `tools/pick-color.js` is the extension's own: the workspaces
-   indicator runs it under `gjs -m`, and ERPLibre neither runs nor
-   installs it apart from the checkout.
+   `tools/pick-color.js` and `tools/check-syntax.js` are the
+   extension's own: the workspaces indicator and the automatic hot
+   reload run them under `gjs -m`, and ERPLibre neither runs nor
+   installs them apart from the checkout.
 
    `tools/gsettings_strv.py` is imported, not run: it exports
    `parse_strv` and `format_strv`, which read and write a GSettings string
@@ -253,9 +254,13 @@ check it.
    workstation only: they find their window again after a Shell restart
    by its terminal process and its exact title, the one the window had
    when `ListTerminals` or the terminals menu last read it.
-4. **Hot reload.** The copies `HotReload` loads are named
-   `erplibre-home-reload-*@technolibre.ca` in the user's extensions
-   directory; ERPLibre's clean-up removes that prefix.
+4. **Hot reload.** The copies `HotReload` and the automatic hot reload
+   load are named `erplibre-home-reload-*@technolibre.ca` in the user's
+   extensions directory; ERPLibre's clean-up removes that prefix. The
+   automatic hot reload, off unless the local key
+   `auto-reload-on-commit` is true, follows the commits of the checkout
+   the installed UUID links to and never writes in that checkout but
+   its build outputs `schemas/gschemas.compiled` and `locale/`.
 5. **Shared directories**, `~` standing for an unset XDG variable as the
    XDG specification says:
    - `$XDG_STATE_HOME/erplibre-home/`: `claude/`, `mpv/` and
@@ -684,6 +689,11 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.11:** the automatic hot reload on a new commit of the checkout:
+  the local keys `auto-reload-on-commit`, `auto-reload-run-tests` and
+  `auto-reload-clean`, its copies named as `HotReload`'s, and
+  `tools/check-syntax.js`.
 
 - **1.10:** the deck's window layouts per screen: `ListWindows`
   answers each window's `screen`, `rect`, `fullscreen`, `sticky`,

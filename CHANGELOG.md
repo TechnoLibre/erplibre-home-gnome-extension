@@ -22,6 +22,21 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- Automatic hot reload on a new commit (Preferences → Advanced, off by
+  default): while `auto-reload-on-commit` is true the extension watches
+  the git repository of its checkout and loads each new HEAD as a
+  reload copy, after checking the syntax of `extension.js`, `prefs.js`
+  and the `.js` files of `lib/`, `indicators/` and `ui/`
+  (`tools/check-syntax.js` under `gjs -m`, else `node --check`) and the
+  schema (`glib-compile-schemas --strict --dry-run`), plus the node unit
+  tests with `auto-reload-run-tests`. A failed check keeps the running
+  version and journals why. The copy gets its own compiled schemas and
+  catalogs; one that does not start is removed and the previous UUID
+  enabled again; `auto-reload-clean` (on by default) removes the older
+  copies. A commit that changes `uuid`, `shell-version`,
+  `session-modes` or `settings-schema` in `metadata.json` is not
+  reloaded: a notification asks for a new login, once per commit. The
+  three keys stay out of the git sync. Contract 1.11.
 - Window layouts per screen, for the Stream Deck's layout page:
   `ListWindows()` gives each window its screen (connector, index, name,
   size), its rectangle relative to that screen, whether it is
@@ -449,6 +464,10 @@ migrations that are not auto-applied.
   `make erplibre_home_install_extension`.
 
 ### Fixed
+- Resolving the extension's links (« Reload GNOME extension (hot
+  reload) », the project root lookup) no longer logs a GLib critical for
+  each path component that is not a link: `makeGioReadLink` checks
+  `standard::is-symlink` before asking for a link target.
 - `TileWindow` lands on the asked box in the cases it missed: a
   fullscreen window leaves fullscreen first instead of ignoring the
   move; a maximized window, whose restored size its client may

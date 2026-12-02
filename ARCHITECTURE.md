@@ -131,6 +131,7 @@ The wire protocol is in `CONTRACT.md`, section « Odoo inventory ».
 | Inventory | `lib/inventory.js`, `lib/deck-config.js` | Pure: URL policy, fingerprint, wire state and events, `EventQueue`, report and enrollment bodies and replies; the Odoo configuration's keys, validation and `streamdeck.conf` rewrite; the key layouts' format, catalog, `keymap.json` text and hashes. Unit-tested. |
 | Inventory service | `lib/inventory-service.js`, `lib/usb-watch.js`, `lib/odoo-http.js`, `lib/secret-store.js` | Runs in GNOME Shell; asynchronous only, the application of the pilot's configuration included. Tested on the fakes of `test/unit/gjs-fake.js`. |
 | Inventory preferences | `lib/inventory-prefs.js`, `prefs.js` | Destinations, enrollment, status, the pilot and its pending revision; runs in the preferences process and never writes `streamdeck.conf`. |
+| Automatic hot reload | `lib/auto-reload.js`, `lib/auto-reload-shell.js`, `tools/check-syntax.js`, `prefs.js` | Pure part: HEAD read from the repository files (loose ref, packed-refs, a worktree's `gitdir:` and `commondir`), the directories to watch by their real path, the `metadata.json` keys only a login reads, the plan of a new HEAD, the preflight commands, the copies to clean. `AutoReloadController` runs in GNOME Shell from `enable()` to `disable()`, watching only while the user part runs and `auto-reload-on-commit` is true; every step is an asynchronous subprocess with a time limit. Tested on the fakes of `test/unit/gjs-fake.js`. |
 
 ## D-Bus interface
 
@@ -222,6 +223,21 @@ one. `projectRootFrom` finds the checkout through the directory's
 Each indicator class registers a per-process random `GTypeName`
 suffix so the second load does not collide with GObject's
 process-wide type table.
+
+The automatic hot reload (`lib/auto-reload-shell.js`, off by default)
+builds the same kind of copy when the checkout's HEAD moves, after a
+preflight in subprocesses (syntax through `gjs -m
+tools/check-syntax.js` or `node --check`, `glib-compile-schemas
+--strict --dry-run`, optionally the unit tests). Its copy holds real
+`schemas/` and `locale/` folders compiled from the checkout, so a new
+key or string reaches the reload without touching the files the
+running copy maps, and a `reload-head` file naming its commit: the new
+copy starts from that commit and does not reload itself. The swap
+waits for the new UUID to reach the enabled state; otherwise the copy
+is removed and the previous UUID enabled again. A change of `uuid`,
+`shell-version`, `session-modes` or `settings-schema` in
+`metadata.json` is not reloaded: the copy the next login starts is
+brought up to date and a notification asks for a new login.
 
 The device indicator's **Reload GNOME extension (hot reload)** calls the
 same `HotReload` method on the extension object, from an idle source:
