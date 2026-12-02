@@ -475,6 +475,32 @@ For the Stream Deck's terminals page (contract 1.9):
 
 Both answer false for an id that names no terminal window.
 
+For the Stream Deck's window layouts, per screen (contract 1.10):
+
+- `ListWindows() -> s`: JSON with every window, its frame, workspace and
+  monitor as before, and now its screen (connector, index, name and
+  size), its frame relative to that screen, whether it is fullscreen,
+  sticky or on every workspace, and its terminal (ptyxis, GNOME
+  Terminal, Console) or null.
+- `CaptureLayout(s options) -> s`: the same, each window with `cwds`;
+  with `{"terminals": true}`, each terminal window gets the folders of
+  its shells, read as the terminals menu's layouts read them.
+- `RestoreLayout(s payload) -> i`: `{"windows": [...], "workspaces":
+  true, "terminals": false}` puts each saved window back on its own
+  screen, found by connector even when the screens were rearranged,
+  scaled to a screen of another size, on the primary screen when its
+  screen is absent; maximized and fullscreen windows get that state
+  back once their rectangle has settled. `workspaces` (true by default)
+  also puts each window back on its workspace; `terminals` (false by
+  default) reopens a saved terminal that is no longer open, with its
+  terminal, in its folder, then places it; an open terminal is told by
+  its title or by the folders of its shells, so one whose title changed
+  is placed, not opened again. It answers the windows placed plus the
+  terminals whose reopening started.
+- `ApplyLayout(s json) -> i` takes the array of windows alone, the
+  workspaces on and the terminals off. A window saved before 1.10,
+  without its screen, goes back to its absolute coordinates.
+
 ## KeepassXC
 
 Per ERPLibre instance: `keepass_db`, `keepass_keyfile` (optional), `keepass_yubikey_slot` / `keepass_yubikey_serial` (optional), `keepass_entry`. Master password is held in memory for 5 minutes after a successful unlock.

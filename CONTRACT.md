@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.9**
+**Contract version: 1.10**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -71,6 +71,8 @@ check it.
    | `ResetAllTrackerTimers` | | `b` |
    | `ListWindows` | | `s` |
    | `ApplyLayout` | `s` | `i` |
+   | `CaptureLayout` | `s` | `s` |
+   | `RestoreLayout` | `s` | `i` |
    | `GetFocusedWindowClass` | | `s` |
    | `GetFocusedWindowId` | | `s` |
    | `FocusWindowById` | `s` | `b` |
@@ -179,6 +181,52 @@ check it.
    index)` switches to that workspace. Both answer false, and do
    nothing, for an index out of range; `RenameWorkspace` also when the
    dialog cannot open.
+
+   `ListWindows()` answers every normal window not skipped by the
+   taskbar, on every workspace and monitor, as a JSON array of
+   `<window>`: `{"id", "wm_class", "title", "x", "y", "w", "h",
+   "workspace", "monitor", "maximized", "stacking", "fullscreen",
+   "sticky", "all_workspaces", "screen", "rect", "terminal"}`. `x`, `y`,
+   `w`, `h` are its frame in absolute logical pixels and `monitor` its
+   monitor index, as before 1.10; `screen` is `{"connector", "index",
+   "name", "w", "h"}`, the connector, index, display name and size of its
+   monitor (a field Mutter does not give is null), and `rect` `{"x",
+   "y", "w", "h"}` its frame relative to that monitor's origin;
+   `workspace` its index, 0 for a window on every workspace, which
+   `all_workspaces` marks; `sticky` true when the window asked to be on
+   every workspace; `maximized` its Meta.MaximizeFlags; `stacking` its
+   rank, bottom first; `terminal` one of `ptyxis`, `gnome-terminal`,
+   `kgx`, null for another application. `CaptureLayout(options)` answers
+   the same array, each `<window>` with `cwds`, a list of absolute
+   folders: with `options` `{"terminals": true}` those of the shells of
+   each terminal window, attributed as the terminals indicator's layouts
+   attribute them (best effort: no terminal tells which tab is in which
+   window), empty otherwise; it answers once the folders are read.
+   `RestoreLayout(payload)` takes `{"windows": [<window>], "workspaces":
+   <bool>, "terminals": <bool>}`, `workspaces` true and `terminals` false
+   when absent, and answers, once the restore is planned, the number of
+   windows placed plus the terminals whose reopening started (a spawn
+   that fails afterwards is still counted), 0 for another payload. Each saved window
+   takes the open window of the same `wm_class` whose title matches
+   best; a `<window>` with `screen` and `rect` goes to the monitor of its
+   connector (else of its name, else of its index when no connector was
+   saved), its rectangle scaled to that monitor's size, and to the
+   primary monitor when its monitor is absent; one without them goes to
+   its absolute `x`, `y`, `w`, `h`. With `workspaces` it goes to its
+   workspace (and on every workspace when `sticky`), without it stays on
+   its own. Its rectangle is applied out of the maximized state and
+   applied again while that state settles, then it is maximized or made
+   fullscreen as saved. With `terminals`, the folders of the open
+   terminal windows are probed first; a saved terminal takes an open
+   window of its terminal whose title matches (any when it has no
+   `cwds`), else one whose folders share one of its `cwds`, else one
+   whose folders are unknown, the nearest; a window whose folders share
+   none stays. A saved terminal left without a window is reopened with
+   that terminal in its `cwds`, 20 at most per call, one after the other
+   after the answer, and placed like the others; a later call does not
+   reopen it again while its window may still come (10 s). `ApplyLayout(json)` takes the array of `<window>`
+   alone and restores it as `RestoreLayout` with `workspaces` true and
+   `terminals` false; it answers 0 for anything but an array.
 
    `ListTerminals()` answers the terminal windows (ptyxis,
    gnome-terminal, kgx) as the terminals indicator shows them:
@@ -636,6 +684,13 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.10:** the deck's window layouts per screen: `ListWindows`
+  answers each window's `screen`, `rect`, `fullscreen`, `sticky`,
+  `all_workspaces` and `terminal`; `CaptureLayout` adds the folders of
+  the terminals; `RestoreLayout` restores on each window's own screen,
+  with the workspaces and terminals options; `ApplyLayout` restores a
+  window that carries its screen on that screen.
 
 - **1.9:** the deck's terminals page: `ListTerminals` reads the
   terminal windows with the name and colour the user gave them,

@@ -46,11 +46,11 @@ function fakeGLib() {
 
 function place(win, box, workArea = WA) {
     const GLib = fakeGLib();
-    let done = 0;
+    const reasons = [];
     const p = new TilePlacement(win, box, workArea, {Meta, GLib},
-        () => done++);
+        reason => reasons.push(reason));
     p.start();
-    return {p, GLib, done: () => done};
+    return {p, GLib, done: () => reasons.length, reasons};
 }
 
 /**
@@ -130,11 +130,12 @@ test('keepInside moves a rect past the right and bottom edges back', () => {
 test('a window that fits ends on its box', () => {
     const win = mutterWindow();
     const box = tileBox(WA, 4, 2, 2, 1, 3, 1);
-    const {GLib, done} = place(win, box);
+    const {GLib, done, reasons} = place(win, box);
     assert.deepEqual(win.rect, box);
     settleAll(GLib);
     assert.deepEqual(win.rect, box);
     assert.equal(done(), 1);
+    assert.deepEqual(reasons, ['settled']);
     assert.deepEqual(GLib.live(), []);
     assert.deepEqual(GLib.stale, []);
     assert.equal(win.handlers.size, 0);
@@ -248,22 +249,25 @@ test('the box is applied again at most MAX_REAPPLY times', () => {
 
 test('a window gone ends the placement without touching it', () => {
     const win = mutterWindow();
-    const {GLib, done} = place(win, tileBox(WA, 2, 2, 0, 0, 0, 0));
+    const {GLib, done, reasons} = place(win, tileBox(WA, 2, 2, 0, 0, 0, 0));
     win.alive = false;
     const before = win.calls.length;
     GLib.fire(SETTLE_MS[0]);
     assert.equal(win.calls.length, before);
     assert.equal(done(), 1);
+    assert.deepEqual(reasons, ['gone']);
     assert.deepEqual(GLib.live(), []);
 });
 
 test('cancel releases the signal and the sources once', () => {
     const win = mutterWindow();
-    const {p, GLib, done} = place(win, tileBox(WA, 2, 2, 0, 0, 0, 0));
+    const {p, GLib, done, reasons} = place(win,
+        tileBox(WA, 2, 2, 0, 0, 0, 0));
     assert.equal(win.handlers.size, 1);
     p.cancel();
     p.cancel();
     assert.equal(done(), 1);
+    assert.deepEqual(reasons, ['cancelled']);
     assert.equal(win.handlers.size, 0);
     assert.deepEqual(GLib.live(), []);
 });

@@ -504,6 +504,36 @@ Pour la page des terminaux du Stream Deck (contrat 1.9) :
 Les deux répondent faux pour un identifiant qui ne nomme aucune fenêtre
 de terminal.
 
+Pour les dispositions de fenêtres du Stream Deck, par écran (contrat
+1.10) :
+
+- `ListWindows() -> s` : un JSON avec chaque fenêtre, son cadre, son
+  espace de travail et l'index de son moniteur comme avant, et désormais
+  l'identité de son écran (connecteur, index, nom et taille), son cadre relatif à cet écran, si
+  elle est en plein écran, collante ou sur tous les espaces, et son
+  terminal (ptyxis, GNOME Terminal, Console) ou null.
+- `CaptureLayout(s options) -> s` : la même chose, chaque fenêtre avec
+  `cwds` ; avec `{"terminals": true}`, chaque fenêtre de terminal reçoit
+  les dossiers de ses shells, lus comme les lisent les dispositions du
+  menu des terminaux.
+- `RestoreLayout(s payload) -> i` : `{"windows": [...], "workspaces":
+  true, "terminals": false}` remet chaque fenêtre enregistrée sur son
+  propre écran, retrouvé par son connecteur même quand les écrans ont
+  été réarrangés, mise à l'échelle sur un écran d'une autre taille, sur
+  l'écran principal quand son écran est absent ; une fenêtre maximisée
+  ou en plein écran retrouve cet état une fois son rectangle stabilisé.
+  `workspaces` (vrai par défaut) remet aussi chaque fenêtre sur son
+  espace de travail ; `terminals` (faux par défaut) rouvre un terminal
+  enregistré qui n'est plus ouvert, avec son terminal, dans son dossier,
+  puis le place ; un terminal ouvert se reconnaît à son titre ou aux
+  dossiers de ses shells, si bien que celui dont le titre a changé est
+  placé, pas rouvert. Elle répond le nombre de fenêtres placées plus les
+  terminaux dont la réouverture a commencé.
+- `ApplyLayout(s json) -> i` prend le tableau des fenêtres seul,
+  espaces de travail activés et terminaux désactivés. Une fenêtre
+  enregistrée avant 1.10, sans son écran, revient à ses coordonnées
+  absolues.
+
 ## KeepassXC
 
 Par instance ERPLibre : `keepass_db`, `keepass_keyfile` (optionnel), `keepass_yubikey_slot` / `keepass_yubikey_serial` (optionnel), `keepass_entry`. Le mot de passe maître est gardé en mémoire 5 minutes après le déverrouillage.

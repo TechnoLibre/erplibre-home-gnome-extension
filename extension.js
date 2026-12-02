@@ -33,7 +33,7 @@ import {runSchemaMigrations} from './lib/migrations.js';
 import {PANEL_SPACING_KEY, applyPanelSpacing} from './lib/panel-style.js';
 import {WorkspaceLayoutController} from './lib/workspace-layout-shell.js';
 import {KEEP_WHEN_LOCKED_KEY} from './lib/workspace-layout.js';
-import {windowMaximizeFlags, unmaximizeWindow, maximizeWindow, defaultSeat}
+import {windowMaximizeFlags, maximizeWindow, defaultSeat}
     from './lib/shell-compat.js';
 import {tileBox, TilePlacement, focusedWindowRect}
     from './lib/tile-window.js';
@@ -61,6 +61,13 @@ import {workspacesSnapshot} from './lib/workspace-snapshot.js';
 import {indicatorDescriptor as terminalsDescriptor}
     from './indicators/terminals.js';
 import {describeWindow} from './lib/terminal-app.js';
+import {restoreSteps} from './lib/terminal-layout.js';
+import {makeGioIo, probeTerminals} from './lib/terminal-probe.js';
+import {attachCwds, displayAt, parseOptions, parseRestorePayload,
+    planLayout, windowRecord} from './lib/window-layout.js';
+import {WINDOW_WAIT_MS, cancelRun, mutterDisplays, mutterScreens, newRun,
+    openEntry, placeScreenAndWorkspace, rectOf}
+    from './lib/window-restore.js';
 import {TERMINAL_LABELS_KEY, parseLabels, resolveLabels, serializeLabels,
     terminalsList, withLabel} from './lib/terminal-labels.js';
 import {RenameDialog} from './ui/rename-dialog.js';
@@ -78,6 +85,14 @@ const EXTENSION_TYPE_PER_USER = 2;
 // export carries but the migration bookkeeping, which each machine runs.
 const SYNCED_KEYS = new Set(SCHEMA_KEYS.filter(k =>
     k !== 'schema-version' && k !== 'migration-done'));
+
+/**
+ * The key of a saved terminal being reopened by a restore: its app and
+ * its folders, which tell it from another saved terminal.
+ */
+function _openKey(entry) {
+    return [entry.app, ...entry.cwds].join('\n');
+}
 
 /**
  * Whether `sessionMode` (Main.sessionMode) is the lock screen: its
@@ -160,6 +175,14 @@ const IFACE_XML = `
     <method name="ApplyLayout">
       <arg type="s" direction="in" name="json"/>
       <arg type="i" direction="out" name="matched"/>
+    </method>
+    <method name="CaptureLayout">
+      <arg type="s" direction="in" name="options"/>
+      <arg type="s" direction="out" name="json"/>
+    </method>
+    <method name="RestoreLayout">
+      <arg type="s" direction="in" name="payload"/>
+      <arg type="i" direction="out" name="placed"/>
     </method>
     <method name="GetFocusedWindowClass"><arg type="s" direction="out" name="wmClass"/></method>
     <method name="OpenPath">
@@ -262,6 +285,11 @@ export default class ERPLibreHomeExtension extends Extension {
     #keepLockedId = 0;
     // Meta.Window -> its TilePlacement while it settles.
     #tilings = new Map();
+    // The RestoreLayout in progress (lib/window-restore.js newRun).
+    #layoutRun = null;
+    // _openKey -> Date.now() until which a terminal spawned by a restore
+    // may still bring its window: a later restore does not open it again.
+    #pendingOpens = new Map();
 
     enable() {
         this.#settings = this.getSettings();
@@ -416,6 +444,8 @@ export default class ERPLibreHomeExtension extends Extension {
      */
     _stopUser() {
         this.#userActive = false;
+        cancelRun(this.#layoutRun);
+        this.#layoutRun = null;
         this._cancelTilings();
         if (this.#dbus) {
             this.#dbus.unexport();
@@ -1648,7 +1678,7 @@ export default class ERPLibreHomeExtension extends Extension {
         return this._activateWindow(sorted[0]);
     }
 
-    // ---------- Window layout capture / restore (unchanged) ----------
+    // ---------- Window layout capture / restore ----------
 
     _collectAllWindows() {
         const out = [];
@@ -1696,67 +1726,293 @@ export default class ERPLibreHomeExtension extends Extension {
         } catch (_e) {}
     }
 
+    /**
+     * The displays of this Shell as lib/terminal-layout.js takes them
+     * (lib/window-restore.js mutterDisplays).
+     */
+    _layoutDisplays() {
+        return mutterDisplays(
+            mutterScreens({Meta, layoutManager: Main.layoutManager}),
+            Main.layoutManager);
+    }
+
+    /**
+     * [{record, pid}] for the windows of _collectAllWindows: `record` as
+     * lib/window-layout.js windowRecord, `pid` the window's process.
+     */
+    _windowRecords() {
+        const windows = this._collectAllWindows();
+        const stackMap = this._stackingIndexMap(windows);
+        const {displays} = this._layoutDisplays();
+        return windows.map(w => {
+            const d = describeWindow(w);
+            const onAll = Boolean(w.is_on_all_workspaces?.());
+            const record = windowRecord({
+                id: w.get_stable_sequence?.() ?? w.get_id?.() ?? 0,
+                wmClass: w.get_wm_class(),
+                title: w.get_title(),
+                workspace: w.get_workspace?.()?.index() ?? 0,
+                allWorkspaces: onAll,
+                sticky: d.sticky,
+                monitorIndex: w.get_monitor(),
+                rect: rectOf(w.get_frame_rect()),
+                maximized: windowMaximizeFlags(w) | 0,
+                fullscreen: Boolean(w.is_fullscreen?.()),
+                stacking: stackMap.get(w) ?? 0,
+                app: d.app,
+            }, displays);
+            return {record, pid: d.pid};
+        });
+    }
+
+    /**
+     * Every normal window, as JSON: the records of lib/window-layout.js,
+     * without `cwds`. '[]' when Mutter throws.
+     */
     ListWindows() {
         try {
-            const windows = this._collectAllWindows();
-            const stackMap = this._stackingIndexMap(windows);
-            const out = windows.map(w => {
-                const rect = w.get_frame_rect();
-                const id = w.get_stable_sequence?.() ?? w.get_id?.() ?? 0;
-                return {
-                    id: String(id),
-                    wm_class: w.get_wm_class() || '',
-                    title: w.get_title() || '',
-                    x: rect.x, y: rect.y, w: rect.width, h: rect.height,
-                    workspace: w.get_workspace()?.index() ?? 0,
-                    monitor: w.get_monitor(),
-                    maximized: windowMaximizeFlags(w),
-                    stacking: stackMap.get(w) ?? 0,
-                };
-            });
-            return JSON.stringify(out);
+            return JSON.stringify(this._windowRecords().map(r => r.record));
         } catch (_e) { return '[]'; }
     }
 
+    /**
+     * CaptureLayout(options) -> s, answered once ready: the records of
+     * ListWindows, each with `cwds`. With `{"terminals": true}` the
+     * terminal windows get the folders of their shells, attributed by
+     * lib/terminal-probe.js probeTerminals and distributeCwds; otherwise,
+     * and when the probe fails, `cwds` is empty. GJS calls a method named
+     * <Method>Async with (arguments, invocation) and lets it answer later.
+     */
+    CaptureLayoutAsync([optionsJson], invocation) {
+        this._captureLayout(optionsJson).catch(e => {
+            console.log(`[ERPLibreHome] CaptureLayout: ${e.message}`);
+            return '[]';
+        }).then(json =>
+            invocation.return_value(GLib.Variant.new('(s)', [json])));
+    }
+
+    /** CaptureLayout's answer as JSON text; '[]' when Mutter throws. */
+    async _captureLayout(optionsJson) {
+        let rows;
+        try {
+            rows = this._windowRecords();
+        } catch (_e) {
+            return '[]';
+        }
+        const records = rows.map(r => r.record);
+        const pids = rows.map(r => r.pid);
+        let apps = [];
+        if (parseOptions(optionsJson).terminals
+            && records.some(r => r.terminal)) {
+            try {
+                apps = await probeTerminals({io: this._probeIo(),
+                    uiPids: pids.filter((p, i) => records[i].terminal
+                        && Number.isInteger(p))});
+            } catch (e) {
+                console.log(`[ERPLibreHome] CaptureLayout probe: ${e.message}`);
+            }
+        }
+        attachCwds(records, pids, apps, GLib.get_home_dir());
+        return JSON.stringify(records);
+    }
+
+    /** The `io` of lib/terminal-probe.js; tests replace it. */
+    _probeIo() {
+        return makeGioIo(Gio, null);
+    }
+
+    /**
+     * ApplyLayout(json) -> i: RestoreLayout of the records `json` holds
+     * (an array), with the workspaces and without the terminals option.
+     * 0 for text that is not an array.
+     */
     ApplyLayout(jsonStr) {
         let entries;
         try { entries = JSON.parse(jsonStr); } catch (_e) { return 0; }
         if (!Array.isArray(entries)) return 0;
-        const liveList = this._collectAllWindows();
-        const used = new Set();
-        const matchedPairs = [];
-        const wsMgr = global.workspace_manager;
-        for (const entry of entries) {
-            let best = null;
-            let bestScore = -1;
-            for (const w of liveList) {
-                if (used.has(w)) continue;
-                const cls = w.get_wm_class() || '';
-                if (cls !== (entry.wm_class || '')) continue;
-                const title = w.get_title() || '';
-                let score = 1;
-                if (title === entry.title) score += 1000;
-                else if (entry.title && (title.includes(entry.title) ||
-                    entry.title.includes(title))) score += 100;
-                if (score > bestScore) { bestScore = score; best = w; }
-            }
-            if (!best) continue;
-            used.add(best);
-            matchedPairs.push({win: best, stacking: entry.stacking ?? 0});
-            try {
-                const wsIdx = entry.workspace ?? 0;
-                if (wsIdx >= 0 && wsIdx < wsMgr.n_workspaces) {
-                    best.change_workspace_by_index(wsIdx, false);
-                }
-                unmaximizeWindow(best, Meta);
-                best.move_resize_frame(true,
-                    entry.x | 0, entry.y | 0, entry.w | 0, entry.h | 0);
-                maximizeWindow(best, Meta, entry.maximized | 0);
-            } catch (_e) {}
+        return this._restoreWindows(entries,
+            {workspaces: true, terminals: false});
+    }
+
+    /**
+     * RestoreLayout(payload) -> i, answered once planned: `payload` is
+     * {"windows": [record], "workspaces": <bool>, "terminals": <bool>}
+     * (lib/window-layout.js parseRestorePayload). With the terminals
+     * option, the folders of the open terminals are probed first
+     * (_liveTerminalCwds), so an open terminal is told from a closed one
+     * by its folders as well as its title. Answers the number of windows
+     * placed plus the terminals whose reopening started (a spawn that
+     * fails afterwards is still counted), 0 for a refused payload.
+     */
+    RestoreLayoutAsync([payloadJson], invocation) {
+        this._restoreLayout(payloadJson).catch(e => {
+            console.log(`[ERPLibreHome] RestoreLayout: ${e.message}`);
+            return 0;
+        }).then(n =>
+            invocation.return_value(GLib.Variant.new('(i)', [n])));
+    }
+
+    /** RestoreLayout's answer; see RestoreLayoutAsync. */
+    async _restoreLayout(payloadJson) {
+        const payload = parseRestorePayload(payloadJson);
+        if (!payload) return 0;
+        const cwds = payload.terminals ? await this._liveTerminalCwds()
+            : new Map();
+        if (!this.#userActive) return 0;
+        return this._restoreWindows(payload.windows, payload, cwds);
+    }
+
+    /**
+     * String(window id) -> the folders of that open terminal window, as
+     * CaptureLayout attributes them (probeTerminals, attachCwds); an
+     * empty Map when there is no terminal or the probe fails.
+     */
+    async _liveTerminalCwds() {
+        const out = new Map();
+        try {
+            const rows = this._windowRecords()
+                .filter(r => r.record.terminal);
+            if (!rows.length) return out;
+            const records = rows.map(r => r.record);
+            const pids = rows.map(r => r.pid);
+            const apps = await probeTerminals({io: this._probeIo(),
+                uiPids: pids.filter(p => Number.isInteger(p))});
+            attachCwds(records, pids, apps, GLib.get_home_dir());
+            for (const r of records) out.set(r.id, r.cwds);
+        } catch (e) {
+            console.log(`[ERPLibreHome] RestoreLayout probe: ${e.message}`);
         }
-        matchedPairs.sort((a, b) => a.stacking - b.stacking);
-        for (const {win} of matchedPairs) this._raiseWindow(win);
-        return matchedPairs.length;
+        return out;
+    }
+
+    /**
+     * Restores the saved records `windows` (lib/window-layout.js
+     * planLayout): each matched window goes to its screen, workspace
+     * (with `workspaces`) and rectangle (_placeLayoutWindow), then the
+     * matched windows are raised in their saved stacking order. With
+     * `terminals`, each saved terminal without an open window is
+     * reopened in its folders, one after the other, after this returns
+     * (lib/window-restore.js openEntry). `cwds` maps String(window id)
+     * to the folders of an open terminal (_liveTerminalCwds). A new
+     * restore cancels the one still reopening terminals, and leaves out
+     * the terminals whose spawn may still bring a window
+     * (#pendingOpens). Returns the moves plus the opens.
+     */
+    _restoreWindows(windows, {workspaces, terminals}, cwds = new Map()) {
+        try {
+            const metas = this._collectAllWindows();
+            const byId = new Map();
+            const live = metas.map(w => {
+                const d = describeWindow(w);
+                const id = w.get_stable_sequence?.() ?? w.get_id?.() ?? 0;
+                byId.set(id, w);
+                return {id, wm_class: w.get_wm_class() || '',
+                    title: w.get_title() || '', app: d.app,
+                    rect: rectOf(w.get_frame_rect()),
+                    cwds: cwds.get(String(id)) ?? []};
+            });
+            const {displays, primary} = this._layoutDisplays();
+            const plan = planLayout({windows, live, displays, primary,
+                home: GLib.get_home_dir(), workspaces, terminals});
+            cancelRun(this.#layoutRun);
+            const run = newRun();
+            this.#layoutRun = run;
+            const steps = restoreSteps(plan);
+            const placed = [];
+            for (const step of steps.filter(s => s.kind === 'move')) {
+                const win = byId.get(step.id);
+                if (win && this._placeLayoutWindow(win, step.target, run,
+                    displays))
+                    placed.push({win, stacking: step.entry.stacking});
+            }
+            placed.sort((a, b) => a.stacking - b.stacking);
+            for (const {win} of placed) this._raiseWindow(win);
+            const now = Date.now();
+            for (const [key, until] of this.#pendingOpens)
+                if (until <= now) this.#pendingOpens.delete(key);
+            const opens = steps.filter(s => s.kind === 'open'
+                && !this.#pendingOpens.has(_openKey(s.entry)));
+            if (opens.length)
+                this._reopenTerminals(opens, run, displays);
+            else if (this.#layoutRun === run)
+                this.#layoutRun = null;
+            return placed.length + opens.length;
+        } catch (e) {
+            console.log(`[ERPLibreHome] RestoreLayout: ${e.message}`);
+            return 0;
+        }
+    }
+
+    /**
+     * Reopens the terminals of `opens`, one at a time, unless cancelled.
+     * Each is in #pendingOpens from its start until its window appeared
+     * or its spawn failed; a cancelled run leaves it there for
+     * WINDOW_WAIT_MS, the time its spawn has to bring a window.
+     */
+    async _reopenTerminals(opens, run, displays) {
+        const home = GLib.get_home_dir();
+        for (const step of opens) {
+            if (run.cancelled) break;
+            const key = _openKey(step.entry);
+            this.#pendingOpens.set(key, Date.now() + WINDOW_WAIT_MS);
+            try {
+                await openEntry(step, run, home, {GLib,
+                    knownIds: () => this._terminalWindows().map(w =>
+                        describeWindow(w).id),
+                    place: (meta, target) => this._placeLayoutWindow(meta,
+                        target, run, displays),
+                    activate: meta => this._activateWindow(meta),
+                    notify: (title, body) => Main.notify(title, body),
+                    title: _('Terminals')});
+            } catch (e) {
+                console.log(`[ERPLibreHome] RestoreLayout open: ${e.message}`);
+            }
+            if (!run.cancelled) this.#pendingOpens.delete(key);
+        }
+        if (this.#layoutRun === run) this.#layoutRun = null;
+    }
+
+    /**
+     * Puts `win` at `target` (lib/window-layout.js entryTarget): its
+     * workspace and monitor (lib/window-restore.js
+     * placeScreenAndWorkspace), then its rectangle through a
+     * TilePlacement, which takes it out of the maximized state and
+     * places it again while that settles, kept inside the work area of
+     * the display that holds it. Once the placement settles, the window
+     * is maximized or made fullscreen as saved; a placement cancelled,
+     * failed or of a window gone leaves it there. False when Mutter
+     * refuses a step.
+     */
+    _placeLayoutWindow(win, target, run, displays) {
+        try {
+            placeScreenAndWorkspace(win, target, run, {Meta});
+            const {x, y, w, h} = target.rect;
+            const box = {x, y, width: w, height: h};
+            const d = displays.find(v => v.index === target.monitorIndex)
+                ?? displayAt(target.rect, displays);
+            const area = d?.workArea ?? d?.geometry ?? target.rect;
+            const workArea = {x: area.x, y: area.y, width: area.w,
+                height: area.h};
+            this.#tilings.get(win)?.cancel();
+            const placement = new TilePlacement(win, box, workArea,
+                {Meta, GLib}, reason => {
+                    if (this.#tilings.get(win) === placement)
+                        this.#tilings.delete(win);
+                    if (reason !== 'settled') return;
+                    try {
+                        maximizeWindow(win, Meta, target.maximized);
+                        if (target.fullscreen) win.make_fullscreen?.();
+                    } catch (e) {
+                        console.log(`[ERPLibreHome] layout state: ${e.message}`);
+                    }
+                });
+            this.#tilings.set(win, placement);
+            placement.start();
+            return true;
+        } catch (e) {
+            console.log(`[ERPLibreHome] layout place: ${e.message}`);
+            return false;
+        }
     }
 
     GetFocusedWindowClass() {

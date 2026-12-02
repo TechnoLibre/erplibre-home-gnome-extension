@@ -22,6 +22,24 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- Window layouts per screen, for the Stream Deck's layout page:
+  `ListWindows()` gives each window its screen (connector, index, name,
+  size), its rectangle relative to that screen, whether it is
+  fullscreen, sticky or on every workspace, and its terminal.
+  `CaptureLayout(options)` adds the folders of each terminal's shells
+  with `{"terminals": true}`. `RestoreLayout(payload)` puts each window
+  back on its own screen even when the screens were rearranged, scales
+  it to a screen of another size, sends the windows of an absent screen
+  to the primary one, sets the maximized and fullscreen states once the
+  rectangle has settled (a TilePlacement), moves the windows to their
+  workspaces only with the `workspaces` option (on by default), and,
+  with the `terminals` option, reopens each saved terminal that is
+  closed in its folder before placing it; an open terminal is told by
+  its title or, probed before the restore, by its shells' folders, and
+  a terminal still to appear from an earlier restore is not reopened. `ApplyLayout` restores a slot
+  saved before as it did. The restore code of the terminals menu's
+  layouts moves to `lib/window-restore.js`, shared by both; a
+  TilePlacement's `onDone` now receives why it ended. Contract 1.10.
 - Terminal names and colours: each window of the terminals menu has
   **Rename…** and its colours (No colour and the workspaces' palette),
   and shows its name behind a dot of its colour. They are stored in the
