@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.7**
+**Contract version: 1.11**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -40,9 +40,10 @@ check it.
    - `po/compile_locales.py`, which needs `polib`; the others need only
      the standard library.
 
-   `tools/pick-color.js` is the extension's own: the workspaces
-   indicator runs it under `gjs -m`, and ERPLibre neither runs nor
-   installs it apart from the checkout.
+   `tools/pick-color.js` and `tools/check-syntax.js` are the
+   extension's own: the workspaces indicator and the automatic hot
+   reload run them under `gjs -m`, and ERPLibre neither runs nor
+   installs them apart from the checkout.
 
    `tools/gsettings_strv.py` is imported, not run: it exports
    `parse_strv` and `format_strv`, which read and write a GSettings string
@@ -63,12 +64,16 @@ check it.
    | Method | In | Out |
    |---|---|---|
    | `TileWindow` | `iiiiii` | `b` |
+   | `GetFocusedWindowRect` | | `s` |
+   | `GetMonitorGeometry` | | `iiii` |
    | `ListTrackerTimers` | | `s` |
    | `ToggleTrackerTimer` | `s` | `b` |
    | `AddTrackerTimer` | | `s` |
    | `ResetAllTrackerTimers` | | `b` |
    | `ListWindows` | | `s` |
    | `ApplyLayout` | `s` | `i` |
+   | `CaptureLayout` | `s` | `s` |
+   | `RestoreLayout` | `s` | `i` |
    | `GetFocusedWindowClass` | | `s` |
    | `GetFocusedWindowId` | | `s` |
    | `FocusWindowById` | `s` | `b` |
@@ -89,6 +94,9 @@ check it.
    | `GetWorkspaces` | | `s` |
    | `RenameWorkspace` | `i` | `b` |
    | `ActivateWorkspace` | `i` | `b` |
+   | `ListTerminals` | | `s` |
+   | `RenameTerminal` | `s` | `b` |
+   | `SetTerminalColor` | `ss` | `b` |
 
    The interface's other methods serve the extension's own menus and
    tests and may change freely.
@@ -132,6 +140,25 @@ check it.
    200 newest at most, as plain text: markup shows as typed, control
    characters are dropped, `detail` keeps its line breaks.
 
+   `TileWindow(gridCols, gridRows, col1, row1, col2, row2)` places the
+   focused window on the box of the cells `col1`..`col2` and
+   `row1`..`row2`, counted from 0, of a `gridCols` x `gridRows` grid over
+   the work area of the window's monitor: corners in either order and
+   clamped to the grid, each edge rounded once so adjacent boxes meet.
+   The window leaves fullscreen and its maximized state first; a window
+   its client keeps larger than the box is moved back inside the work
+   area. It answers false, and moves nothing, without a focused window
+   or when `gridCols` or `gridRows` is below 1. `GetFocusedWindowRect()`
+   answers `{"ok": true, "id": <text>, "window": <rect>, "workArea":
+   <rect>, "monitor": <index>, "maximized": <integer>, "fullscreen":
+   <bool>}`, `{"ok": false}` without a focused window: `window` its
+   frame, `workArea` the work area of its monitor, both `{"x", "y",
+   "width", "height"}` in the Shell's logical pixels, `maximized` its
+   Meta.MaximizeFlags (0 none, 1 horizontal, 2 vertical, 3 both).
+   `GetMonitorGeometry()` answers the work area of the primary monitor,
+   `x`, `y`, `width`, `height`, which the deck reads from an extension
+   older than 1.8.
+
    `GetWorkspaces()` answers the workspaces as the workspaces indicator
    shows them: `{"active": <index>, "count": <integer>, "workspaces":
    [<workspace>], "layout": {"mode", "fixed", "rows", "columns",
@@ -155,9 +182,85 @@ check it.
    index)` switches to that workspace. Both answer false, and do
    nothing, for an index out of range; `RenameWorkspace` also when the
    dialog cannot open.
-4. **Hot reload.** The copies `HotReload` loads are named
-   `erplibre-home-reload-*@technolibre.ca` in the user's extensions
-   directory; ERPLibre's clean-up removes that prefix.
+
+   `ListWindows()` answers every normal window not skipped by the
+   taskbar, on every workspace and monitor, as a JSON array of
+   `<window>`: `{"id", "wm_class", "title", "x", "y", "w", "h",
+   "workspace", "monitor", "maximized", "stacking", "fullscreen",
+   "sticky", "all_workspaces", "screen", "rect", "terminal"}`. `x`, `y`,
+   `w`, `h` are its frame in absolute logical pixels and `monitor` its
+   monitor index, as before 1.10; `screen` is `{"connector", "index",
+   "name", "w", "h"}`, the connector, index, display name and size of its
+   monitor (a field Mutter does not give is null), and `rect` `{"x",
+   "y", "w", "h"}` its frame relative to that monitor's origin;
+   `workspace` its index, 0 for a window on every workspace, which
+   `all_workspaces` marks; `sticky` true when the window asked to be on
+   every workspace; `maximized` its Meta.MaximizeFlags; `stacking` its
+   rank, bottom first; `terminal` one of `ptyxis`, `gnome-terminal`,
+   `kgx`, null for another application. `CaptureLayout(options)` answers
+   the same array, each `<window>` with `cwds`, a list of absolute
+   folders: with `options` `{"terminals": true}` those of the shells of
+   each terminal window, attributed as the terminals indicator's layouts
+   attribute them (best effort: no terminal tells which tab is in which
+   window), empty otherwise; it answers once the folders are read.
+   `RestoreLayout(payload)` takes `{"windows": [<window>], "workspaces":
+   <bool>, "terminals": <bool>}`, `workspaces` true and `terminals` false
+   when absent, and answers, once the restore is planned, the number of
+   windows placed plus the terminals whose reopening started (a spawn
+   that fails afterwards is still counted), 0 for another payload. Each saved window
+   takes the open window of the same `wm_class` whose title matches
+   best; a `<window>` with `screen` and `rect` goes to the monitor of its
+   connector (else of its name, else of its index when no connector was
+   saved), its rectangle scaled to that monitor's size, and to the
+   primary monitor when its monitor is absent; one without them goes to
+   its absolute `x`, `y`, `w`, `h`. With `workspaces` it goes to its
+   workspace (and on every workspace when `sticky`), without it stays on
+   its own. Its rectangle is applied out of the maximized state and
+   applied again while that state settles, then it is maximized or made
+   fullscreen as saved. With `terminals`, the folders of the open
+   terminal windows are probed first; a saved terminal takes an open
+   window of its terminal whose title matches (any when it has no
+   `cwds`), else one whose folders share one of its `cwds`, else one
+   whose folders are unknown, the nearest; a window whose folders share
+   none stays. A saved terminal left without a window is reopened with
+   that terminal in its `cwds`, 20 at most per call, one after the other
+   after the answer, and placed like the others; a later call does not
+   reopen it again while its window may still come (10 s). `ApplyLayout(json)` takes the array of `<window>`
+   alone and restores it as `RestoreLayout` with `workspaces` true and
+   `terminals` false; it answers 0 for anything but an array.
+
+   `ListTerminals()` answers the terminal windows (ptyxis,
+   gnome-terminal, kgx) as the terminals indicator shows them:
+   `{"palette": [{"name", "color"}], "terminals": [<terminal>]}`,
+   `palette` the colours the indicator offers, `#rrggbb`, its names in
+   English. A `<terminal>` is `{"id", "app", "app_name", "title",
+   "name", "label", "color", "workspace", "monitor", "focused"}`: `id`
+   the window's stable sequence as text, the one `FocusWindowById`
+   takes; `app` one of `ptyxis`, `gnome-terminal`, `kgx`; `name` the
+   name the user gave it, empty for none; `label` that name, else the
+   title, else `app_name`; `color` the `#rrggbb` the user gave it, empty
+   for none; `workspace` its workspace index, null for a window on every
+   workspace; `monitor` its monitor index; `focused` true for the
+   focused window. The terminals are sorted by workspace, null last,
+   then by `id`, never by focus. `RenameTerminal(id)` opens a dialog
+   that names that window, prefilled with its name, and answers at
+   once, before the user types; an empty name gives the window its
+   title back; it shares one dialog with `RenameWorkspace`, a new one
+   replacing the open one. `SetTerminalColor(id, color)` gives it
+   `color`, `#rrggbb` or `#rgb`, or clears it with an empty text. Both
+   answer false, and change nothing, for an `id` that names no terminal
+   window; `SetTerminalColor` also for another colour text. Names and
+   colours live in the extension's `terminal-labels`, on this
+   workstation only: they find their window again after a Shell restart
+   by its terminal process and its exact title, the one the window had
+   when `ListTerminals` or the terminals menu last read it.
+4. **Hot reload.** The copies `HotReload` and the automatic hot reload
+   load are named `erplibre-home-reload-*@technolibre.ca` in the user's
+   extensions directory; ERPLibre's clean-up removes that prefix. The
+   automatic hot reload, off unless the local key
+   `auto-reload-on-commit` is true, follows the commits of the checkout
+   the installed UUID links to and never writes in that checkout but
+   its build outputs `schemas/gschemas.compiled` and `locale/`.
 5. **Shared directories**, `~` standing for an unset XDG variable as the
    XDG specification says:
    - `$XDG_STATE_HOME/erplibre-home/`: `claude/`, `mpv/` and
@@ -586,6 +689,30 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.11:** the automatic hot reload on a new commit of the checkout:
+  the local keys `auto-reload-on-commit`, `auto-reload-run-tests` and
+  `auto-reload-clean`, its copies named as `HotReload`'s, and
+  `tools/check-syntax.js`.
+
+- **1.10:** the deck's window layouts per screen: `ListWindows`
+  answers each window's `screen`, `rect`, `fullscreen`, `sticky`,
+  `all_workspaces` and `terminal`; `CaptureLayout` adds the folders of
+  the terminals; `RestoreLayout` restores on each window's own screen,
+  with the workspaces and terminals options; `ApplyLayout` restores a
+  window that carries its screen on that screen.
+
+- **1.9:** the deck's terminals page: `ListTerminals` reads the
+  terminal windows with the name and colour the user gave them,
+  `RenameTerminal` opens the dialog that names one and
+  `SetTerminalColor` colours one; the terminals indicator shows and
+  edits the same names and colours.
+
+- **1.8:** the deck's tiling page: `GetFocusedWindowRect` reads the
+  focused window and its monitor's work area, `GetMonitorGeometry`
+  joins the table; `TileWindow` takes the window out of fullscreen,
+  keeps it inside the work area, clamps its corners and refuses a grid
+  without a cell.
 
 - **1.7:** the deck's workspace page: `GetWorkspaces` reads the
   workspaces, their names, colours, labels and cells, `RenameWorkspace`

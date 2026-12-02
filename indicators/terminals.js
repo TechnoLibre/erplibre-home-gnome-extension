@@ -10,26 +10,27 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {makeBadgedIcon, bindBadgeOrientation} from '../lib/badges.js';
 import {_} from '../lib/i18n.js';
-import {NAMES_KEY, WM_PREFS_SCHEMA, systemSettings}
-    from '../lib/workspaces.js';
+import {NAMES_KEY, WM_PREFS_SCHEMA, WORKSPACE_PALETTE, swatchStyle,
+    systemSettings} from '../lib/workspaces.js';
+import {TERMINAL_LABELS_KEY} from '../lib/terminal-labels.js';
 import {parseList} from '../lib/settings.js';
-import {findTerminal, findTerminalFor, runProcess, spawnDetached}
+import {findTerminalFor, runProcess, spawnDetached}
     from '../lib/spawn.js';
-import {buildNewTerminalArgv, describeWindow, terminalAppOf}
+import {buildNewTerminalArgv, describeWindow}
     from '../lib/terminal-app.js';
 import {projectRootFrom, makeGioReadLink} from '../lib/project-root.js';
 import {makeGioIo, probeTerminals, probeDrm, namePciCards, isSameProcess}
     from '../lib/terminal-probe.js';
-import {monitorsFromManager, monitorsFromCount, monitorManagerOf}
-    from '../lib/monitor-info.js';
 import {buildModel, fill, screenTitle, screenGpuLine, windowLabel, tabLabel,
     appLabel, totalLabel, shortenPath} from '../lib/terminal-model.js';
 import {captureLayout, defaultLayoutName, deleteFromStore, findLayout,
-    MAX_LAYOUTS, normalizeLayoutName, openCommands, parseLayouts,
-    planRestore, restoreSteps, restoreSummary, serializeLayouts,
-    upsertLayout, workspacePlan} from '../lib/terminal-layout.js';
-import {windowMaximizeFlags, unmaximizeWindow, maximizeWindow}
-    from '../lib/shell-compat.js';
+    MAX_LAYOUTS, normalizeLayoutName, parseLayouts, planRestore,
+    restoreSteps, restoreSummary, serializeLayouts, upsertLayout}
+    from '../lib/terminal-layout.js';
+import {unmaximizeWindow, maximizeWindow} from '../lib/shell-compat.js';
+import {cancelRun, mutterDisplays, mutterScreens, newRun, openEntry,
+    placeScreenAndWorkspace, sleep, waitForWindow, windowState,
+    workspaceIndex} from '../lib/window-restore.js';
 import {ConfirmDialog} from '../ui/confirm-dialog.js';
 import {RenameDialog} from '../ui/rename-dialog.js';
 
@@ -45,29 +46,11 @@ const BADGE_DEBOUNCE_MS = 300;
 // pci.ids names, kept across menu openings: 'vvvv:dddd' → names.
 const _pciNames = new Map();
 
-// Longest wait for the window of a terminal a restore starts.
-const WINDOW_WAIT_MS = 10000;
-
-// Wait for a created window's 'shown' signal before taking it anyway.
-const SHOWN_FALLBACK_MS = 1000;
-
-// Pause between focusing a new ptyxis window and adding its tabs, so the
-// terminal sees that window as its active one.
-const TAB_DELAY_MS = 500;
-
 // Delay between the session's start and the restore at login.
 const AUTORESTORE_DELAY_MS = 5000;
 
-/** A Mtk/Meta rectangle as {x, y, w, h}; null when it is not one. */
-function _rectOf(r) {
-    try {
-        if (!r || !Number.isInteger(r.width) || !Number.isInteger(r.height))
-            return null;
-        return {x: r.x, y: r.y, w: r.width, h: r.height};
-    } catch (_e) {
-        return null;
-    }
-}
+const _CHECKED = PopupMenu.Ornament?.CHECK ?? PopupMenu.Ornament?.DOT;
+const _UNCHECKED = PopupMenu.Ornament?.NONE;
 
 /** Gio's make_directory_async as a promise: true once made. */
 function _makeDir(path) {
@@ -172,6 +155,22 @@ export function forgetLoginClaim() {
     _login.pending = false;
 }
 
+/**
+ * A '●' in `color` before the label of menu item `item`, at its start
+ * when the item has no label actor.
+ */
+function _addSwatch(item, color) {
+    const dot = new St.Label({text: '●', y_align: Clutter.ActorAlign.CENTER,
+        style: swatchStyle(color)});
+    try {
+        if (item.label && typeof item.insert_child_below === 'function')
+            item.insert_child_below(dot, item.label);
+        else
+            item.insert_child_at_index(dot, 0);
+    } catch (_e) {}
+    return dot;
+}
+
 function _notify(title, body) {
     try {
         Main.notify(title, body);
@@ -185,7 +184,9 @@ function _notify(title, body) {
  * windows (ptyxis, gnome-terminal, kgx). The menu opens new terminal
  * windows, and lists:
  *  - the windows by screen, with each screen's connector, monitor name
- *    and the GPU driving it; each window can be focused or closed;
+ *    and the GPU driving it; each window can be focused, named,
+ *    coloured or closed, and shows its name and colour (the extension's
+ *    `terminal-labels`, which the Stream Deck shares);
  *  - the shells (tabs) by terminal process, or by memory, with their
  *    folder, foreground command and memory; each can be focused (its
  *    terminal's last window) or closed (SIGHUP);
@@ -253,6 +254,8 @@ class TerminalsIndicator extends PanelMenu.Button {
             this._sigs.push(this._settings.connect(
                 'changed::terminal-layout-autorestore',
                 () => this._fillLayouts()));
+            this._sigs.push(this._settings.connect(
+                `changed::${TERMINAL_LABELS_KEY}`, () => this._onLabels()));
             this._sigOrient = bindBadgeOrientation(this._badged,
                 this._settings);
         }
@@ -383,14 +386,7 @@ class TerminalsIndicator extends PanelMenu.Button {
     }
 
     _mutterScreens() {
-        let screens = [];
-        try {
-            screens = monitorsFromManager(
-                monitorManagerOf(globalThis.global, Meta));
-        } catch (_e) {}
-        if (screens.length) return screens;
-        const count = Main.layoutManager?.monitors?.length;
-        return monitorsFromCount(Number.isInteger(count) ? count : 0);
+        return mutterScreens({Meta, layoutManager: Main.layoutManager});
     }
 
     // ---------------------------------------------------------- menu
@@ -430,6 +426,26 @@ class TerminalsIndicator extends PanelMenu.Button {
     _sortMode() {
         return this._settings?.get_string('terminals-sort') === 'memory'
             ? 'memory' : 'monitor';
+    }
+
+    /**
+     * A name or colour changed (from this menu, the Stream Deck or a
+     * re-match): the open menu shows it at once.
+     */
+    _onLabels() {
+        if (this._last) this._render();
+    }
+
+    /**
+     * Window id -> {name, color} from the extension
+     * (_terminalLabelMap), an empty Map without it or when it throws.
+     */
+    _labels() {
+        try {
+            return this._extension?._terminalLabelMap?.() ?? new Map();
+        } catch (_e) {
+            return new Map();
+        }
     }
 
     _onSortChanged() {
@@ -565,6 +581,10 @@ class TerminalsIndicator extends PanelMenu.Button {
             sort: this._sortMode()});
         const home = GLib.get_home_dir();
         const s = this._section;
+        // Read before emptying the section: a re-match or prune writes
+        // terminal-labels, whose 'changed' runs _render() synchronously,
+        // and that nested pass must finish before this one fills it.
+        const labels = this._labels();
         s.removeAll();
 
         if (!windows.length) {
@@ -576,7 +596,7 @@ class TerminalsIndicator extends PanelMenu.Button {
             s.addMenuItem(this._header(screenTitle(screen)));
             s.addMenuItem(this._note(screenGpuLine(screen)));
             for (const w of screen.windows)
-                s.addMenuItem(this._windowItem(w));
+                s.addMenuItem(this._windowItem(w, labels.get(w.id)));
         }
         s.addMenuItem(this._note(_('The GPU named drives the screen; a '
             + 'window may be rendered by another GPU.')));
@@ -626,12 +646,40 @@ class TerminalsIndicator extends PanelMenu.Button {
         }
     }
 
-    _windowItem(w) {
+    /**
+     * The sub-menu of window `w`: its user name in place of its title
+     * and a dot of its colour when it has them (`label`, {name, color}),
+     * then Focus, Rename…, the colours and Close window…. Rename and the
+     * colours go through the extension's RenameTerminal and
+     * SetTerminalColor, as the Stream Deck's do.
+     */
+    _windowItem(w, label = null) {
+        const shown = label?.name ? {...w, title: label.name} : w;
         const sub = new PopupMenu.PopupSubMenuMenuItem(
-            windowLabel(w, this._workspaceNames()));
+            windowLabel(shown, this._workspaceNames()));
+        if (label?.color) _addSwatch(sub, label.color);
         const focus = new PopupMenu.PopupMenuItem(_('Focus'));
         focus.connect('activate', () => this._focus(this._liveWindow(w.id)));
         sub.menu.addMenuItem(focus);
+        const rename = new PopupMenu.PopupMenuItem(_('Rename…'));
+        rename.connect('activate', () => {
+            this.menu.close();
+            this._extension?.RenameTerminal?.(String(w.id));
+        });
+        sub.menu.addMenuItem(rename);
+        sub.menu.addMenuItem(this._note(_('Colour')));
+        const current = label?.color ?? '';
+        const choices = [{name: _('No colour'), color: ''},
+            ...WORKSPACE_PALETTE.map(p => ({name: _(p.name),
+                color: p.color}))];
+        for (const {name, color} of choices) {
+            const item = new PopupMenu.PopupMenuItem(name);
+            if (color) _addSwatch(item, color);
+            item.setOrnament(color === current ? _CHECKED : _UNCHECKED);
+            item.connect('activate', () =>
+                this._extension?.SetTerminalColor?.(String(w.id), color));
+            sub.menu.addMenuItem(item);
+        }
         const close = new PopupMenu.PopupMenuItem(_('Close window…'));
         close.connect('activate', () => this._confirmCloseWindow(w));
         sub.menu.addMenuItem(close);
@@ -744,29 +792,9 @@ class TerminalsIndicator extends PanelMenu.Button {
      * rectangles from Mutter's display and the Shell's layout manager.
      */
     _mutterDisplays() {
-        const display = globalThis.global?.display;
         let screens = [];
         try { screens = this._screens() ?? []; } catch (_e) {}
-        let n = 0;
-        try { n = display?.get_n_monitors?.() ?? 0; } catch (_e) {}
-        const displays = [];
-        for (let i = 0; i < n; i++) {
-            let geometry = null;
-            let workArea = null;
-            try { geometry = _rectOf(display.get_monitor_geometry(i)); }
-            catch (_e) {}
-            try {
-                workArea = _rectOf(
-                    Main.layoutManager.getWorkAreaForMonitor(i));
-            } catch (_e) {}
-            const mons = screens.find(s => s.index === i)?.monitors ?? [];
-            displays.push({index: i, geometry, workArea,
-                connectors: mons.map(m => m.connector).filter(Boolean),
-                names: mons.map(m => m.displayName).filter(Boolean)});
-        }
-        let primary = 0;
-        try { primary = display?.get_primary_monitor?.() ?? 0; } catch (_e) {}
-        return {displays, primary};
+        return mutterDisplays(screens, Main.layoutManager);
     }
 
     _displayInfo() {
@@ -777,14 +805,7 @@ class TerminalsIndicator extends PanelMenu.Button {
 
     /** {rect, maximized, fullscreen} of a Meta.Window. */
     _windowState(meta) {
-        let rect = null;
-        let maximized = 0;
-        let fullscreen = false;
-        try { rect = _rectOf(meta.get_frame_rect()); } catch (_e) {}
-        try { maximized = Number(windowMaximizeFlags(meta)) || 0; }
-        catch (_e) {}
-        try { fullscreen = Boolean(meta.is_fullscreen?.()); } catch (_e) {}
-        return {rect, maximized, fullscreen};
+        return windowState(meta);
     }
 
     _readStore() {
@@ -974,10 +995,7 @@ class TerminalsIndicator extends PanelMenu.Button {
     }
 
     _cancelRestore() {
-        const run = this._restoring;
-        if (!run) return;
-        run.cancelled = true;
-        for (const stop of [...run.cleanups]) stop(null);
+        cancelRun(this._restoring);
         this._restoring = null;
     }
 
@@ -998,8 +1016,7 @@ class TerminalsIndicator extends PanelMenu.Button {
                 {name}));
             return null;
         }
-        const run = {cancelled: false, cleanups: new Set(),
-            workspaces: new Map()};
+        const run = newRun();
         this._restoring = run;
         try {
             return await this._runRestore(layout, run);
@@ -1035,188 +1052,31 @@ class TerminalsIndicator extends PanelMenu.Button {
     }
 
     /**
-     * Opens the window of one saved entry, and its tabs or extra windows
-     * (openCommands), each placed at the entry's target. The terminal is
-     * the saved one when installed, else the one findTerminal picks; a
-     * window of a terminal outside TERMINAL_APPS cannot be recognised,
-     * so it opens unplaced. Returns the counts of restoreSummary.
+     * Opens the window of one saved entry and its tabs, each placed at
+     * the entry's target (lib/window-restore.js openEntry). Returns the
+     * counts of restoreSummary.
      */
-    async _openEntry({entry, target}, run, home) {
-        const r = {opened: 0, lost: 0, failed: 0, dropped: 0};
-        const terminal = await findTerminal(entry.app);
-        if (!terminal || run.cancelled) {
-            r.failed = 1;
-            return r;
-        }
-        const cmds = openCommands({terminal, cwds: entry.cwds, home});
-        r.dropped = cmds.dropped;
-        const app = terminalAppOf(terminal);
-        const argvs = [cmds.window, ...cmds.extraWindows];
-        for (const [k, argv] of argvs.entries()) {
-            const meta = await this._spawnAndWait(argv, app, run);
-            if (run.cancelled) return r;
-            if (meta === false) {
-                if (k === 0) r.failed = 1;
-                continue;
-            }
-            if (k === 0) r.opened = 1;
-            // A terminal the extension does not recognise (xterm) is
-            // opened and left where it appears: it is not lost.
-            if (!meta) {
-                if (k === 0 && app) r.lost = 1;
-                continue;
-            }
-            this._place(meta, target, run);
-            if (k !== 0 || !cmds.tabs.length) continue;
-            try { this._extension?._activateWindow?.(meta); } catch (_e) {}
-            await this._sleep(run, TAB_DELAY_MS);
-            for (const tab of cmds.tabs) {
-                if (run.cancelled) return r;
-                await spawnDetached(tab, {notify: _notify,
-                    title: _('Terminals')});
-            }
-        }
-        return r;
+    _openEntry(step, run, home) {
+        return openEntry(step, run, home, {GLib,
+            knownIds: () => this._windows().map(w => w.record.id),
+            place: (meta, target) => this._place(meta, target, run),
+            activate: meta => this._extension?._activateWindow?.(meta),
+            notify: _notify, title: _('Terminals')});
     }
 
-    /**
-     * Starts `argv` and resolves to the new window of terminal `app`
-     * (null when none appears within WINDOW_WAIT_MS, or `app` is not
-     * one the extension recognises), false when the start fails.
-     */
-    async _spawnAndWait(argv, app, run) {
-        const known = new Set(this._windows().map(w => w.record.id));
-        const waiter = app ? this._waitForWindow(app, known, run) : null;
-        const ok = await spawnDetached(argv, {notify: _notify,
-            title: _('Terminals')});
-        if (!ok) {
-            waiter?.stop(null);
-            return false;
-        }
-        return waiter ? waiter.promise : null;
-    }
-
-    /**
-     * Waits for a window of terminal `app` whose id is not in `known`.
-     * Each created window is examined once Mutter emits its 'shown'
-     * signal, or SHOWN_FALLBACK_MS after its creation, by when its
-     * identifiers are set and its first placement is done. Returns
-     * {promise, stop}; `stop(value)` resolves the promise with `value`
-     * and disconnects everything, as does WINDOW_WAIT_MS, a match, or the
-     * cancellation of `run`.
-     */
+    /** lib/window-restore.js waitForWindow on this Shell's GLib. */
     _waitForWindow(app, known, run) {
-        const sigs = [];
-        const timers = new Set();
-        let done = false;
-        let resolveFn;
-        const promise = new Promise(r => { resolveFn = r; });
-        const stop = value => {
-            if (done) return;
-            done = true;
-            for (const [obj, id] of sigs) {
-                try { obj.disconnect(id); } catch (_e) {}
-            }
-            for (const id of timers) GLib.source_remove(id);
-            timers.clear();
-            run.cleanups.delete(stop);
-            resolveFn(value);
-        };
-        run.cleanups.add(stop);
-        const later = (ms, fn) => {
-            const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
-                timers.delete(id);
-                fn();
-                return GLib.SOURCE_REMOVE;
-            });
-            timers.add(id);
-        };
-        const check = win => {
-            if (done) return;
-            const rec = describeWindow(win);
-            if (rec.app === app && !known.has(rec.id)) stop(win);
-        };
-        const onCreated = (_d, win) => {
-            if (done || !win) return;
-            let seen = false;
-            const once = () => {
-                if (seen) return;
-                seen = true;
-                check(win);
-            };
-            try {
-                sigs.push([win, win.connect('shown', once)]);
-            } catch (_e) {}
-            later(SHOWN_FALLBACK_MS, once);
-        };
-        const display = globalThis.global?.display;
-        try {
-            if (typeof display?.connect === 'function') {
-                sigs.push([display,
-                    display.connect('window-created', onCreated)]);
-            }
-        } catch (_e) {}
-        later(WINDOW_WAIT_MS, () => stop(null));
-        return {promise, stop};
+        return waitForWindow(app, known, run, {GLib});
     }
 
     /** Resolves after `ms`, or at once when `run` is cancelled. */
     _sleep(run, ms) {
-        return new Promise(resolve => {
-            let id = 0;
-            const stop = () => {
-                if (id) GLib.source_remove(id);
-                id = 0;
-                run.cleanups.delete(stop);
-                resolve();
-            };
-            run.cleanups.add(stop);
-            id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
-                id = 0;
-                stop();
-                return GLib.SOURCE_REMOVE;
-            });
-        });
+        return sleep(run, ms, {GLib});
     }
 
-    /**
-     * The index of the workspace that receives the windows of saved
-     * workspace `want` in restore `run`, null when there is no workspace
-     * manager. The first window of a saved workspace picks it
-     * (workspacePlan, appending what that asks) and `run.workspaces`
-     * keeps the Meta.Workspace, not its index: GNOME may remove an empty
-     * workspace below it meanwhile, which shifts every index above.
-     */
+    /** lib/window-restore.js workspaceIndex on this Shell's Meta. */
     _workspaceIndex(want, run) {
-        const wsMgr = globalThis.global?.workspace_manager;
-        if (!wsMgr) return null;
-        const count = () => wsMgr.get_n_workspaces?.() ?? wsMgr.n_workspaces;
-        const byIndex = i => wsMgr.get_workspace_by_index?.(i) ?? null;
-        const held = run?.workspaces?.get(want);
-        if (held) {
-            for (let i = 0; i < count(); i++)
-                if (byIndex(i) === held) return i;
-        }
-        let dynamic = false;
-        try {
-            dynamic = Meta.prefs_get_dynamic_workspaces?.() === true;
-        } catch (_e) {}
-        const n = count();
-        // The tracker of dynamic workspaces ignores the windows on every
-        // workspace; so does this test of the last one.
-        let lastEmpty = false;
-        try {
-            const own = (byIndex(n - 1)?.list_windows?.() ?? [])
-                .filter(w => !w.is_on_all_workspaces?.());
-            lastEmpty = own.length === 0;
-        } catch (_e) {}
-        const plan = workspacePlan(want, n, dynamic, lastEmpty);
-        const time = globalThis.global?.get_current_time?.() ?? 0;
-        for (let i = 0; i < plan.add; i++)
-            wsMgr.append_new_workspace(false, time);
-        const ws = byIndex(plan.index);
-        if (ws) run?.workspaces?.set(want, ws);
-        return plan.index;
+        return workspaceIndex(want, run, {Meta});
     }
 
     /**
@@ -1231,22 +1091,7 @@ class TerminalsIndicator extends PanelMenu.Button {
      */
     _place(meta, target, run = null) {
         try {
-            if (meta.is_fullscreen?.()) meta.unmake_fullscreen?.();
-            if (target.sticky) {
-                meta.stick?.();
-            } else {
-                if (meta.is_on_all_workspaces?.()
-                    && !meta.is_always_on_all_workspaces?.())
-                    meta.unstick?.();
-                if (Number.isInteger(target.workspace)) {
-                    const index = this._workspaceIndex(target.workspace, run);
-                    if (Number.isInteger(index))
-                        meta.change_workspace_by_index(index, false);
-                }
-            }
-            if (Number.isInteger(target.monitorIndex)
-                && meta.get_monitor?.() !== target.monitorIndex)
-                meta.move_to_monitor(target.monitorIndex);
+            placeScreenAndWorkspace(meta, target, run, {Meta});
             unmaximizeWindow(meta, Meta);
             const {x, y, w, h} = target.rect;
             meta.move_resize_frame(true, x, y, w, h);

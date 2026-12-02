@@ -2,8 +2,8 @@ import {test, beforeEach, afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {fake, makeSettings, settle, udevDevice, answer, workspaceManager}
-    from './gjs-fake.js';
+import {fake, makeSettings, settle, udevDevice, answer, workspaceManager,
+    mutterWindow} from './gjs-fake.js';
 
 // After gjs-fake.js: extension.js imports gi:// modules statically.
 const {default: ERPLibreHomeExtension, sessionLocked} =
@@ -155,6 +155,199 @@ test('the workspace methods are exported with their signatures', async () => {
     });
 });
 
+test('the focused window method is exported with its signature', async () => {
+    // Contract 1.8: the window the deck draws over its tiling grid.
+    await enabled();
+    assertSignatures({GetFocusedWindowRect: {in: '', out: 's'}});
+});
+
+/** The extension enabled with `win` as the focused window. */
+async function withFocus(win) {
+    globalThis.global = {display: {focus_window: win}};
+    return enabled();
+}
+
+/** Runs the fake GLib sources still live, in time order, until none. */
+function runSources() {
+    for (let round = 0; round < 10; round++) {
+        const live = fake.timeouts.filter(t => !t.removed)
+            .sort((a, b) => a.ms - b.ms);
+        if (!live.length) return;
+        for (const t of live) {
+            t.removed = true;
+            t.fn();
+        }
+    }
+}
+
+const WORK_AREA = {x: 0, y: 32, width: 1920, height: 1048};
+
+test('TileWindow puts a window on its box of the monitor work area',
+    async () => {
+        const win = mutterWindow();
+        try {
+            await withFocus(win);
+            assert.equal(ext.TileWindow(4, 2, 2, 0, 3, 1), true);
+            runSources();
+            assert.deepEqual(win.rect,
+                {x: 960, y: 32, width: 960, height: 1048});
+            // No source removed after it fired: GLib logs a critical.
+            assert.deepEqual(fake.staleRemovals, []);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('TileWindow places a maximized window whose restore arrives late',
+    async () => {
+        const win = mutterWindow({flags: 3, lateRestore: true,
+            rect: {...WORK_AREA}});
+        try {
+            await withFocus(win);
+            assert.equal(ext.TileWindow(2, 1, 0, 0, 0, 0), true);
+            win.ack();
+            runSources();
+            assert.deepEqual(win.rect,
+                {x: 0, y: 32, width: 960, height: 1048});
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('TileWindow takes a fullscreen window out of fullscreen', async () => {
+    const win = mutterWindow({fullscreen: true,
+        rect: {x: 0, y: 0, width: 1920, height: 1080}});
+    try {
+        await withFocus(win);
+        assert.equal(ext.TileWindow(2, 2, 1, 1, 1, 1), true);
+        runSources();
+        assert.equal(win.fullscreen, false);
+        assert.deepEqual(win.rect, {x: 960, y: 556, width: 960, height: 524});
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('TileWindow keeps a window larger than its box on the work area',
+    async () => {
+        // A cell of an 8x4 grid is 240 x 262 px; the client needs more.
+        const win = mutterWindow({minWidth: 360, minHeight: 300});
+        try {
+            await withFocus(win);
+            assert.equal(ext.TileWindow(8, 4, 7, 3, 7, 3), true);
+            runSources();
+            assert.deepEqual(win.rect,
+                {x: 1560, y: 780, width: 360, height: 300});
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('TileWindow clamps a corner outside the grid', async () => {
+    // A 4x2 deck's touch points arrive as keys 8 and 9: row 2.
+    const win = mutterWindow();
+    try {
+        await withFocus(win);
+        assert.equal(ext.TileWindow(4, 2, 0, 0, 1, 2), true);
+        runSources();
+        assert.deepEqual(win.rect, {x: 0, y: 32, width: 960, height: 1048});
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('TileWindow gives adjacent picks a common edge', async () => {
+    // 1048 px over 3 rows is not whole: each edge is rounded once.
+    const win = mutterWindow();
+    try {
+        await withFocus(win);
+        ext.TileWindow(1, 3, 0, 0, 0, 0);
+        const top = {...win.rect};
+        ext.TileWindow(1, 3, 0, 1, 0, 1);
+        const mid = {...win.rect};
+        ext.TileWindow(1, 3, 0, 2, 0, 2);
+        const low = {...win.rect};
+        runSources();
+        assert.equal(top.y + top.height, mid.y);
+        assert.equal(mid.y + mid.height, low.y);
+        assert.equal(low.y + low.height, 32 + 1048);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('TileWindow refuses a grid without a cell and leaves the window',
+    async () => {
+        const win = mutterWindow();
+        try {
+            await withFocus(win);
+            assert.equal(ext.TileWindow(0, 2, 0, 0, 0, 0), false);
+            assert.equal(ext.TileWindow(4, -1, 0, 0, 0, 0), false);
+            assert.deepEqual(win.calls, []);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('TileWindow answers false without a focused window', async () => {
+    try {
+        await withFocus(null);
+        assert.equal(ext.TileWindow(2, 2, 0, 0, 0, 0), false);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('disable ends the placements still settling', async () => {
+    const win = mutterWindow();
+    try {
+        await withFocus(win);
+        ext.TileWindow(2, 2, 0, 0, 0, 0);
+        assert.equal(win.handlers.size, 1);
+        ext.disable();
+        ext = null;
+        assert.equal(win.handlers.size, 0);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('a second tile of the same window replaces its placement', async () => {
+    const win = mutterWindow();
+    try {
+        await withFocus(win);
+        ext.TileWindow(2, 2, 0, 0, 0, 0);
+        ext.TileWindow(2, 2, 1, 1, 1, 1);
+        assert.equal(win.handlers.size, 1);
+        runSources();
+        assert.deepEqual(win.rect, {x: 960, y: 556, width: 960, height: 524});
+        assert.equal(win.handlers.size, 0);
+        assert.deepEqual(fake.staleRemovals, []);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('GetFocusedWindowRect answers the window and its work area as JSON',
+    async () => {
+        const win = mutterWindow({rect: {x: 10, y: 40, width: 640,
+            height: 480}});
+        try {
+            await withFocus(win);
+            assert.deepEqual(JSON.parse(ext.GetFocusedWindowRect()), {
+                ok: true, id: '42',
+                window: {x: 10, y: 40, width: 640, height: 480},
+                workArea: WORK_AREA, monitor: 1, maximized: 0,
+                fullscreen: false,
+            });
+            globalThis.global.display.focus_window = null;
+            assert.deepEqual(JSON.parse(ext.GetFocusedWindowRect()),
+                {ok: false});
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
 /** The extension enabled with `wm` as the Shell's workspace manager. */
 async function withWorkspaces(wm, overrides = {}) {
     globalThis.global = {workspace_manager: wm, get_current_time: () => 0,
@@ -252,6 +445,166 @@ test('ActivateWorkspace switches with the display\'s current time',
             delete globalThis.global;
         }
     });
+
+test('the terminal methods are exported with their signatures', async () => {
+    // Contract 1.9: the deck's terminals page.
+    await enabled();
+    assertSignatures({
+        ListTerminals: {in: '', out: 's'},
+        RenameTerminal: {in: 's', out: 'b'},
+        SetTerminalColor: {in: 'ss', out: 'b'},
+    });
+});
+
+/** A terminal Meta.Window as describeWindow reads it. */
+function terminalWindow({id, title = '', pid = 400, workspace = 0,
+    wmClass = 'org.gnome.Ptyxis', monitor = 0}) {
+    return {
+        get_stable_sequence: () => id,
+        get_title: () => title,
+        get_wm_class: () => wmClass,
+        get_pid: () => pid,
+        get_workspace: () => (workspace === null ? null
+            : {index: () => workspace}),
+        is_on_all_workspaces: () => workspace === null,
+        is_always_on_all_workspaces: () => workspace === null,
+        get_monitor: () => monitor,
+        get_user_time: () => 0,
+    };
+}
+
+/** The extension enabled over terminal windows `wins`, `focus` focused. */
+async function withTerminals(wins, focus = null, overrides = {}) {
+    globalThis.global = {display: {focus_window: focus}};
+    await enabled(overrides);
+    ext._terminalWindows = () => wins;
+    return ext;
+}
+
+const storedTerminalLabels = () => JSON.parse(
+    fake.settings.get_string('terminal-labels') || '{"entries": []}').entries;
+
+test('ListTerminals answers the windows with their names and colours',
+    async () => {
+        const wins = [terminalWindow({id: 31, title: 'demo: ~', workspace: 1}),
+            terminalWindow({id: 12, title: 'logs', workspace: null}),
+            terminalWindow({id: 20, title: 'build', wmClass: 'org.gnome.Console',
+                pid: 600})];
+        try {
+            await withTerminals(wins, wins[0], {'terminal-labels':
+                JSON.stringify({version: 1, entries: [{seq: 20, app: 'kgx',
+                    pid: 600, title: 'build', name: 'Make', color: '#f66151'}]})});
+            const out = JSON.parse(ext.ListTerminals());
+            assert.equal(out.palette.length, 8);
+            assert.deepEqual(out.palette[0], {name: 'Blue', color: '#62a0ea'});
+            assert.deepEqual(out.terminals.map(t => [t.id, t.label, t.color,
+                t.workspace, t.focused]), [
+                ['20', 'Make', '#f66151', 0, false],
+                ['31', 'demo: ~', '', 1, true],
+                ['12', 'logs', '', null, false]]);
+            assert.equal(out.terminals[0].app_name, 'Console');
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('ListTerminals writes back a re-match and a prune', async () => {
+    const wins = [terminalWindow({id: 50, title: 'make'})];
+    try {
+        await withTerminals(wins, null, {'terminal-labels': JSON.stringify({
+            version: 1, entries: [
+                {seq: 3, app: 'ptyxis', pid: 400, title: 'make', name: 'M',
+                    color: ''},
+                {seq: 4, app: 'ptyxis', pid: 999, title: 'x', name: 'Gone',
+                    color: ''}]})});
+        assert.equal(JSON.parse(ext.ListTerminals()).terminals[0].label, 'M');
+        assert.deepEqual(storedTerminalLabels().map(e => [e.seq, e.name]),
+            [[50, 'M']]);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('a store of a newer version is shown empty and never written',
+    async () => {
+        const newer = JSON.stringify({version: 2, entries: []});
+        try {
+            await withTerminals([terminalWindow({id: 5, title: 't'})], null,
+                {'terminal-labels': newer});
+            assert.equal(JSON.parse(ext.ListTerminals()).terminals[0].label,
+                't');
+            assert.equal(ext.SetTerminalColor('5', '#62a0ea'), false);
+            assert.equal(fake.settings.get_string('terminal-labels'), newer);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('SetTerminalColor stores a colour, clears it, refuses another text',
+    async () => {
+        try {
+            await withTerminals([terminalWindow({id: 5, title: 't'})]);
+            assert.equal(ext.SetTerminalColor('5', '#57E389'), true);
+            assert.deepEqual(storedTerminalLabels().map(e => e.color),
+                ['#57e389']);
+            assert.equal(ext.SetTerminalColor('5', 'green'), false);
+            assert.equal(ext.SetTerminalColor('6', '#57e389'), false);
+            assert.equal(ext.SetTerminalColor('5', ''), true);
+            assert.deepEqual(storedTerminalLabels(), []);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('RenameTerminal opens one prefilled dialog and Save stores the name',
+    async () => {
+        const wins = [terminalWindow({id: 5, title: 'demo: ~'})];
+        try {
+            await withTerminals(wins, null, {'terminal-labels':
+                JSON.stringify({version: 1, entries: [{seq: 5, app: 'ptyxis',
+                    pid: 400, title: 'demo: ~', name: 'Old', color: ''}]})});
+            const before = fake.dialogs.length;
+            assert.equal(ext.RenameTerminal('5'), true);
+            const first = fake.dialogs.at(-1);
+            assert.equal(fake.dialogs.length, before + 1);
+            const entry = () => fake.widgets.filter(w => w.type === 'Entry')
+                .at(-1);
+            assert.equal(entry().props.text, 'Old');
+            assert.equal(entry().props.hint_text, 'demo: ~');
+            // The workspace rename shares the one dialog.
+            const wm = workspaceManager({count: 2});
+            globalThis.global.workspace_manager = wm;
+            assert.equal(ext.RenameWorkspace(0), true);
+            assert.equal(first.closed, true);
+            assert.equal(ext.RenameTerminal('5'), true);
+            const second = fake.dialogs.at(-1);
+            entry().widget.set_text('  Build ');
+            second.buttons.find(b => b.default).action();
+            assert.deepEqual(storedTerminalLabels().map(e => e.name),
+                ['Build']);
+            assert.equal(ext.RenameTerminal('77'), false);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('an empty name gives the window its title back', async () => {
+    try {
+        await withTerminals([terminalWindow({id: 5, title: 'demo'})], null,
+            {'terminal-labels': JSON.stringify({version: 1, entries: [
+                {seq: 5, app: 'ptyxis', pid: 400, title: 'demo', name: 'X',
+                    color: ''}]})});
+        ext.RenameTerminal('5');
+        fake.widgets.filter(w => w.type === 'Entry').at(-1)
+            .widget.set_text('');
+        fake.dialogs.at(-1).buttons.find(b => b.default).action();
+        assert.deepEqual(storedTerminalLabels(), []);
+        assert.equal(JSON.parse(ext.ListTerminals()).terminals[0].label,
+            'demo');
+    } finally {
+        delete globalThis.global;
+    }
+});
 
 test('a refused probe payload opens nothing', async () => {
     await enabled();

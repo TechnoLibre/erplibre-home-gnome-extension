@@ -345,3 +345,30 @@ test('Paths, Media and Remote instances list their entries to delete',
         assert.equal(tree(pages.Pencil).filter(w => w.kind === 'Adw.ActionRow'
             && texts(w).includes('Lab')).length, 0);
     });
+
+test('Advanced holds the automatic hot reload, each switch bound', () => {
+    const {Advanced} = fill();
+    const group = find(Advanced, 'Adw.PreferencesGroup',
+        'Automatic hot reload');
+    assert.match(group.props.description, /only a login reads in metadata/);
+    const rows = {
+        'Reload on a new commit': 'auto-reload-on-commit',
+        'Run the unit tests before loading': 'auto-reload-run-tests',
+        'Remove the older reload copies': 'auto-reload-clean',
+    };
+    for (const [title, key] of Object.entries(rows)) {
+        const row = find(group, 'Adw.SwitchRow', title);
+        assert.ok(group.children.includes(row), title);
+        // Each subtitle says what « On » and « Off » do.
+        assert.match(row.props.subtitle, /^On: .* Off: /, title);
+        const b = settings.bindings.filter(x => x.object === row);
+        assert.deepEqual(b.map(x => [x.key, x.property]).sort(),
+            (key === 'auto-reload-on-commit' ? [[key, 'active']]
+                : [['auto-reload-on-commit', 'sensitive'], [key, 'active']])
+                .sort(),
+            title);
+    }
+    assert.equal(settings.get_boolean('auto-reload-on-commit'), false);
+    assert.equal(settings.get_boolean('auto-reload-run-tests'), false);
+    assert.equal(settings.get_boolean('auto-reload-clean'), true);
+});

@@ -39,7 +39,13 @@
  *   `set_attributes_async` sets `unix::mode`; `move_async` renames, or
  *   fails while `fake.moveFails` is set.
  *   `enumerate_children_async` lists a directory, each entry with
- *   `get_name` and `get_file_type`.
+ *   `get_name` and `get_file_type`; so does the synchronous
+ *   `enumerate_children` (`next_file`, `close`), its types read through
+ *   links. `make_symbolic_link`, `make_directory`, `get_child` and a
+ *   synchronous `query_info` (`get_is_symlink`, `get_symlink_target`) work on the real
+ *   file system. `monitor_directory` records each monitor in
+ *   `fake.monitors` ({dir, handlers, cancelled}), whose `emit()` runs
+ *   its `changed` handlers.
  * - Main.notify records [title, body] in `fake.notified`; the panel records
  *   each addToStatusArea in `fake.panel`; St.Clipboard records in
  *   `fake.clipboard`; each St widget records {type, props} in
@@ -213,7 +219,10 @@ export const fake = {
     onSpawn: () => ({}),
     programs: [],
     timeouts: [],
+    // Ids passed to GLib.source_remove that GLib no longer knows.
+    staleRemovals: [],
     notified: [],
+    monitors: [],
     panel: [],
     clipboard: [],
     widgets: [],
@@ -251,7 +260,8 @@ export const fake = {
      */
     reset() {
         removeRoot(this.root);
-        for (const k of ['spawned', 'timeouts', 'notified', 'panel',
+        for (const k of ['spawned', 'timeouts', 'staleRemovals', 'notified',
+            'panel', 'monitors',
             'clipboard', 'widgets', 'exported', 'http', 'dialogs',
             'notifications', 'switches'])
             this[k] = [];
@@ -281,10 +291,11 @@ process.on('exit', () => removeRoot(fake.root));
 
 /**
  * `w` with the placement methods of a Meta.Window: move_resize_frame,
- * change_workspace_by_index, move_to_monitor, (un)maximize,
+ * move_frame, change_workspace_by_index, move_to_monitor, (un)maximize,
  * set_maximize_flags, (un)stick and (un)make_fullscreen record each call
  * as [name, ...args] in `w.calls`; get_frame_rect gives `rect` ({x, y,
- * width, height}), which move_resize_frame updates. Returns `w`.
+ * width, height}), which move_resize_frame and move_frame update.
+ * Returns `w`.
  */
 export function placeable(w, rect = {x: 0, y: 0, width: 800, height: 600}) {
     w.calls = [];
@@ -298,7 +309,99 @@ export function placeable(w, rect = {x: 0, y: 0, width: 800, height: 600}) {
         w.calls.push(['move_resize_frame', user, x, y, width, height]);
         w.rect = {x, y, width, height};
     };
+    w.move_frame = (user, x, y) => {
+        w.calls.push(['move_frame', user, x, y]);
+        w.rect = {...w.rect, x, y};
+    };
     w.get_frame_rect = () => ({...w.rect});
+    return w;
+}
+
+/**
+ * A Meta.Window as Mutter's constraints treat it, on monitor 1 whose
+ * work area is `workArea`: a fullscreen window ignores moves; a
+ * maximized one ignores resizes; the client's minimum size wins over
+ * the asked one. unmaximize() and unmake_fullscreen() restore `saved`,
+ * at once, or, with `lateRestore`, only when the test calls ack(): a
+ * Wayland client acknowledging the restore after the box. With
+ * `deferResize`, move_resize_frame also waits for ack(), as a Wayland
+ * client's resize does, and a move_frame meanwhile replaces the
+ * position of that pending request. Each size
+ * change emits 'size-changed'; `alive` false makes it gone (no
+ * compositor actor). `calls` records the placement calls.
+ */
+export function mutterWindow({
+    rect = {x: 100, y: 100, width: 800, height: 600},
+    saved = {x: 300, y: 200, width: 1000, height: 700}, flags = 0,
+    fullscreen = false, minWidth = 1, minHeight = 1, lateRestore = false,
+    deferResize = false,
+    workArea = {x: 0, y: 32, width: 1920, height: 1048}} = {}) {
+    const handlers = new Map();
+    let nextId = 0;
+    let pending = null;
+    let resize = null;
+    const w = {
+        calls: [], rect: {...rect}, flags, fullscreen, alive: true,
+        handlers,
+        connect(signal, cb) {
+            handlers.set(++nextId, {signal, cb});
+            return nextId;
+        },
+        disconnect(id) { handlers.delete(id); },
+        emit(signal) {
+            for (const h of [...handlers.values()])
+                if (h.signal === signal) h.cb(w);
+        },
+        _set(r) {
+            const sized = r.width !== w.rect.width
+                || r.height !== w.rect.height;
+            w.rect = {...r};
+            if (sized) w.emit('size-changed');
+        },
+        get_compositor_private: () => (w.alive ? {} : null),
+        get_frame_rect: () => ({...w.rect}),
+        get_monitor: () => 1,
+        get_work_area_for_monitor: m => (m === 1 ? {...workArea} : null),
+        get_stable_sequence: () => 42,
+        get_maximize_flags: () => w.flags,
+        is_fullscreen: () => w.fullscreen,
+        unmake_fullscreen() {
+            w.calls.push(['unmake_fullscreen']);
+            w.fullscreen = false;
+            w._set(saved);
+        },
+        unmaximize(...args) {
+            w.calls.push(['unmaximize', ...args]);
+            w.flags = 0;
+            if (lateRestore) pending = {...saved};
+            else w._set(saved);
+        },
+        ack() {
+            if (resize) {
+                const r = resize;
+                resize = null;
+                w._set(r);
+            }
+            if (!pending) return;
+            const r = pending;
+            pending = null;
+            w._set(r);
+        },
+        move_frame(user, x, y) {
+            w.calls.push(['move_frame', user, x, y]);
+            if (w.fullscreen) return;
+            if (resize) resize = {...resize, x, y};
+            else w._set({...w.rect, x, y});
+        },
+        move_resize_frame(user, x, y, width, height) {
+            w.calls.push(['move_resize_frame', user, x, y, width, height]);
+            if (w.fullscreen || w.flags) return;
+            const r = {x, y, width: Math.max(width, minWidth),
+                height: Math.max(height, minHeight)};
+            if (deferResize) resize = r;
+            else w._set(r);
+        },
+    };
     return w;
 }
 
@@ -398,6 +501,9 @@ const GLib = looseObject({
     idle_add: (_prio, fn) => addTimeout(0, fn),
     source_remove: id => {
         const t = fake.timeouts.find(x => x.id === id);
+        // GLib logs a critical for a source it no longer knows: one
+        // that fired and returned SOURCE_REMOVE, or one removed before.
+        if (!t || t.removed) fake.staleRemovals.push(id);
         if (t) t.removed = true;
         return true;
     },
@@ -513,8 +619,35 @@ class FakeFile {
         fs.writeFileSync(this._p, '');
         return new FakeOutput(this._p);
     }
-    monitor_directory() { return loose(); }
+    monitor_directory() { return newMonitor(this._p); }
     monitor_file() { return loose(); }
+    get_child(name) { return new FakeFile(path.join(this._p, name)); }
+    get_uri() { return `file://${this._p}`; }
+    make_directory() { fs.mkdirSync(this._p); return true; }
+    make_symbolic_link(target) {
+        fs.symlinkSync(target, this._p);
+        return true;
+    }
+    query_info() {
+        const st = fs.lstatSync(this._p);
+        return {get_is_symlink: () => st.isSymbolicLink(),
+            get_symlink_target: () => (st.isSymbolicLink()
+                ? fs.readlinkSync(this._p) : null)};
+    }
+    // Lists the directory as the synchronous enumerator does, links
+    // followed for the type.
+    enumerate_children() {
+        const entries = fs.readdirSync(this._p).map(name => {
+            let type = FileType.UNKNOWN;
+            try {
+                const st = fs.statSync(path.join(this._p, name));
+                type = st.isDirectory() ? FileType.DIRECTORY
+                    : st.isFile() ? FileType.REGULAR : FileType.UNKNOWN;
+            } catch (_e) {}
+            return {get_name: () => name, get_file_type: () => type};
+        });
+        return {next_file: () => entries.shift() ?? null, close: () => true};
+    }
     // The *_async calls complete on a later turn, like GLib's main loop;
     // `res` carries the outcome to the matching *_finish.
     _later(cb, work) {
@@ -618,6 +751,27 @@ class FakeFile {
 }
 
 const FileType = {UNKNOWN: 0, REGULAR: 1, DIRECTORY: 2, SYMBOLIC_LINK: 3};
+
+/**
+ * A Gio.FileMonitor of `dir`, recorded in `fake.monitors`: `emit()` runs
+ * its `changed` handlers, `cancelled` turns true at cancel().
+ */
+function newMonitor(dir) {
+    const m = {dir, handlers: [], cancelled: false,
+        connect(signal, cb) {
+            this.handlers.push({signal, cb});
+            return this.handlers.length;
+        },
+        disconnect(id) { this.handlers[id - 1] = {signal: null, cb: null}; },
+        cancel() { this.cancelled = true; return true; },
+        set_rate_limit() {},
+        emit() {
+            for (const h of [...this.handlers])
+                if (h.signal === 'changed') h.cb(this);
+        }};
+    fake.monitors.push(m);
+    return m;
+}
 
 /** Gio.FileInfo: the uint32 attributes set on it, null for one unset. */
 class FileInfo {

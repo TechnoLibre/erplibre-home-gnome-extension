@@ -243,13 +243,16 @@ test('the legacy migration never lowers schema-version', async () => {
 
 // Kept on this machine: the inventory enrolment is per workstation, and
 // the terminal installed, its windows, the room left in the top bar and
-// the workspace layout differ from one machine to the next.
+// the workspace layout differ from one machine to the next. The automatic
+// hot reload acts on this machine's checkout and session.
 const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
     'inventory-apply-request', 'terminal-app', 'panel-icon-spacing',
     'terminals-sort', 'terminal-layouts', 'terminal-layout-autorestore',
+    'terminal-labels',
     'workspace-layout', 'workspace-grid-fixed', 'workspace-grid-rows',
     'workspace-grid-columns', 'workspace-colors', 'workspace-grid-show-line',
-    'keep-active-when-locked'];
+    'keep-active-when-locked',
+    'auto-reload-on-commit', 'auto-reload-run-tests', 'auto-reload-clean'];
 
 test('SCHEMA_KEYS is every gschema key but the local ones', () => {
     const expected = [...schemaDefaults().keys()]

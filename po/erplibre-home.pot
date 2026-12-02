@@ -1781,3 +1781,45 @@ msgstr ""
 
 msgid "Copy"
 msgstr ""
+
+msgid "Rename…"
+msgstr ""
+
+msgid "Colour"
+msgstr ""
+
+msgid "No colour"
+msgstr ""
+
+msgid "Terminal"
+msgstr ""
+
+msgid "Terminal name (empty = window title)"
+msgstr ""
+
+msgid "Automatic hot reload"
+msgstr ""
+
+msgid "Loads each new commit of the extension's own git repository into the running GNOME Shell, without logging out. A commit that changes what only a login reads in metadata.json (the UUID, the GNOME versions, the session modes, the settings schema) is not reloaded: a notification asks to log out and back in."
+msgstr ""
+
+msgid "Reload on a new commit"
+msgstr ""
+
+msgid "On: each new commit is checked, then loaded as a copy of the extension under a new UUID; its menus and dialogs close during the swap, and the newest copy is the one the next login starts. A failed check keeps the running version and writes the reason to the GNOME Shell journal. Commits made while it is off come with the next one. Off: nothing is watched; the device menu can still reload by hand."
+msgstr ""
+
+msgid "Run the unit tests before loading"
+msgstr ""
+
+msgid "On: the check also runs the extension's node unit tests, which takes a few seconds; a failing test keeps the running version, and without node the tests are skipped and the journal says so. Off: the check is the syntax of the JavaScript files GNOME Shell and the preferences load, and the compilation of the settings schema."
+msgstr ""
+
+msgid "Remove the older reload copies"
+msgstr ""
+
+msgid "On: once the new copy runs, the earlier reload copies are removed from the extensions folder; the installed extension and the running copy are always kept. Off: each reload leaves its copy in that folder."
+msgstr ""
+
+msgid "Commit {sha} changes {keys} in metadata.json, which only a new login loads: log out and back in to use it."
+msgstr ""

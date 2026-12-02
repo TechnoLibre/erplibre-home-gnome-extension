@@ -1827,3 +1827,45 @@ msgstr "info"
 
 msgid "Copy"
 msgstr "Copier"
+
+msgid "Rename…"
+msgstr "Renommer…"
+
+msgid "Colour"
+msgstr "Couleur"
+
+msgid "No colour"
+msgstr "Aucune couleur"
+
+msgid "Terminal"
+msgstr "Terminal"
+
+msgid "Terminal name (empty = window title)"
+msgstr "Nom du terminal (vide = titre de la fenêtre)"
+
+msgid "Automatic hot reload"
+msgstr "Rechargement à chaud automatique"
+
+msgid "Loads each new commit of the extension's own git repository into the running GNOME Shell, without logging out. A commit that changes what only a login reads in metadata.json (the UUID, the GNOME versions, the session modes, the settings schema) is not reloaded: a notification asks to log out and back in."
+msgstr "Charge chaque nouveau commit du dépôt git de l'extension dans la session GNOME Shell en cours, sans fermer la session. Un commit qui modifie ce que seule une connexion lit dans metadata.json (l'UUID, les versions de GNOME, les modes de session, le schéma des réglages) n'est pas rechargé : une notification demande de fermer la session puis de la rouvrir."
+
+msgid "Reload on a new commit"
+msgstr "Recharger à chaque nouveau commit"
+
+msgid "On: each new commit is checked, then loaded as a copy of the extension under a new UUID; its menus and dialogs close during the swap, and the newest copy is the one the next login starts. A failed check keeps the running version and writes the reason to the GNOME Shell journal. Commits made while it is off come with the next one. Off: nothing is watched; the device menu can still reload by hand."
+msgstr "Activé : chaque nouveau commit est vérifié, puis chargé comme une copie de l'extension sous un nouvel UUID ; ses menus et ses dialogues se ferment pendant l'échange, et la copie la plus récente est celle que démarre la prochaine connexion. Une vérification qui échoue garde la version en cours et écrit la raison dans le journal de GNOME Shell. Les commits faits pendant la désactivation arrivent avec le suivant. Désactivé : rien n'est surveillé ; le menu des appareils permet encore de recharger à la main."
+
+msgid "Run the unit tests before loading"
+msgstr "Lancer les tests unitaires avant de charger"
+
+msgid "On: the check also runs the extension's node unit tests, which takes a few seconds; a failing test keeps the running version, and without node the tests are skipped and the journal says so. Off: the check is the syntax of the JavaScript files GNOME Shell and the preferences load, and the compilation of the settings schema."
+msgstr "Activé : la vérification lance aussi les tests unitaires node de l'extension, ce qui prend quelques secondes ; un test qui échoue garde la version en cours, et sans node les tests sont sautés et le journal le dit. Désactivé : la vérification porte sur la syntaxe des fichiers JavaScript que chargent GNOME Shell et les préférences, et sur la compilation du schéma des réglages."
+
+msgid "Remove the older reload copies"
+msgstr "Retirer les anciennes copies de rechargement"
+
+msgid "On: once the new copy runs, the earlier reload copies are removed from the extensions folder; the installed extension and the running copy are always kept. Off: each reload leaves its copy in that folder."
+msgstr "Activé : dès que la nouvelle copie tourne, les copies de rechargement précédentes sont retirées du dossier des extensions ; l'extension installée et la copie en cours sont toujours gardées. Désactivé : chaque rechargement laisse sa copie dans ce dossier."
+
+msgid "Commit {sha} changes {keys} in metadata.json, which only a new login loads: log out and back in to use it."
+msgstr "Le commit {sha} modifie {keys} dans metadata.json, que seule une nouvelle connexion charge : fermez la session puis rouvrez-la pour l'utiliser."

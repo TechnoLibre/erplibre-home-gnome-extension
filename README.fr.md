@@ -141,8 +141,10 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `enable-film` (`b`), `films` (`s`) — dépréciées, lues une fois par la migration v1→v2 vers `enable-media` et `media`
 - `terminal-app` (`s` : `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — le terminal que lance chaque action « ouvrir dans un terminal » ; `auto` prend le premier de ptyxis, gnome-terminal, xterm, kgx, et un terminal nommé absent revient à `auto` ; `terminals-sort` (`s` : `monitor`, `memory`) — ordre des shells dans le menu des terminaux ; les deux restent hors de la synchronisation git
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — les dispositions enregistrées des fenêtres de terminal ; `terminal-layout-autorestore` (`s`) — le nom de la disposition restaurée à l'ouverture de session, vide = aucune ; les deux restent hors de la synchronisation git
+- `terminal-labels` (`s`, JSON `{"version": 1, "entries": [...]}`) — les noms et les couleurs donnés aux fenêtres de terminal, voir [Noms et couleurs des terminaux](#noms-et-couleurs-des-terminaux) ; reste hors de la synchronisation git
 - `workspace-colors` (`as`, par index d'espace de travail) — la couleur de chaque espace de travail dans l'indicateur workspaces : `#rrggbb`, `none` pour la couleur du thème, vide (ou absente, ou invalide) pour la couleur automatique, la palette prise dans l'ordre des espaces (l'espace 1 reçoit la première couleur) ; reste hors de la synchronisation git. Les noms ne sont pas une clé de cette extension : ce sont les `workspace-names` de GNOME, dans `org.gnome.desktop.wm.preferences`, partagés avec la vue d'ensemble et l'extension Workspace Indicator
 - `workspace-layout` (`s` : `horizontal`, `vertical`, `grid`, défaut `horizontal`), `workspace-grid-fixed` (`s` : `rows`, `columns`, défaut `rows` : le côté de la grille qui est fixé), `workspace-grid-rows` et `workspace-grid-columns` (`i`, 2 à 8, défaut `2`), `workspace-grid-show-line` (`b`, défaut `false` : en grille, le nom de chaque espace commence par sa ligne ou sa colonne sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck), `keep-active-when-locked` (`b`, défaut `true` : la disposition continue pendant le verrouillage de l'écran) — la disposition des espaces de travail, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; les six restent hors de la synchronisation git
+- `auto-reload-on-commit` (`b`, défaut `false`), `auto-reload-run-tests` (`b`, défaut `false`), `auto-reload-clean` (`b`, défaut `true`) — le rechargement à chaud automatique à chaque nouveau commit, voir [Rechargement à chaud automatique](#rechargement-à-chaud-automatique) ; les trois restent hors de la synchronisation git
 - `button-order` (`as`) — ordre gauche → droite
 - `panel-box` (`s`, défaut `left`) — `left` (côté droit de la zone gauche, juste avant l'horloge centrale), `center` ou `right`
 - `panel-icon-spacing` (`i`, 0 à 12, défaut `4`) — marge en pixels de chaque côté des boutons de cette extension dans la barre du haut (le thème en met 12) ; plus bas rapproche les icônes ; réglée dans Buttons → Barre du haut → Espacement des icônes, appliquée à chaud ; reste hors de la synchronisation git
@@ -263,6 +265,22 @@ compte le plus urgent : un compte se lit toujours comme celui de l'icône
 
 Le menu déroulant du crayon ajoute aussi une pastille par ligne pour
 les chemins qui ont des sessions Claude actives.
+
+## Noms et couleurs des terminaux
+
+Dans le menu des terminaux, le sous-menu de chaque fenêtre a
+**Renommer…**, qui nomme la fenêtre (un nom vide lui rend son titre),
+et ses couleurs : **Aucune couleur** et la palette des espaces de
+travail. La fenêtre apparaît alors sous son nom, derrière une pastille
+de sa couleur, dans le menu et sur la page des terminaux du Stream Deck,
+qui la renomme et la colore aussi. Les noms vivent dans
+`terminal-labels`, sur ce poste seulement. Une fenêtre est reconnue par
+la séquence stable de Mutter, qu'un redémarrage de GNOME Shell
+renumérote : un nom retrouve alors sa fenêtre par son processus de
+terminal et son titre exact, celui qu'avait la fenêtre quand le menu ou
+le Stream Deck l'a lue pour la dernière fois, et reste sans fenêtre quand deux fenêtres
+de ce processus partagent ce titre. L'entrée d'un processus de terminal
+qui n'a plus de fenêtre est retirée.
 
 ## Dispositions des terminaux
 
@@ -457,6 +475,66 @@ Pour la page des espaces de travail du Stream Deck (contrat 1.7) :
 
 Les deux répondent faux pour un index hors limites.
 
+Pour la page de pavage du Stream Deck (contrat 1.8) :
+
+- `GetFocusedWindowRect() -> s` : un JSON avec le cadre de la fenêtre
+  active, la zone de travail de son écran, l'index de l'écran, ses
+  drapeaux de maximisation et si elle est en plein écran ;
+  `{"ok": false}` sans fenêtre active. Le deck s'en sert pour dessiner
+  la fenêtre sur sa grille.
+- `TileWindow(i cols, i rows, i col1, i row1, i col2, i row2) -> b`
+  sort la fenêtre du plein écran et de la maximisation, la replace
+  tant que cet état se stabilise, et la ramène dans la zone de travail
+  quand l'application la garde plus grande que sa boîte (une taille
+  minimale). Elle répond faux pour une grille de moins d'une colonne ou
+  d'une ligne.
+
+Pour la page des terminaux du Stream Deck (contrat 1.9) :
+
+- `ListTerminals() -> s` : un JSON avec la palette offerte et chaque
+  fenêtre de terminal : son identifiant (celui que prend
+  `FocusWindowById`), son terminal, son titre, le nom et la couleur
+  qu'on lui a donnés, l'étiquette affichée, son espace de travail, son
+  écran et si elle a le focus, par espace de travail puis identifiant.
+- `RenameTerminal(s id) -> b` : ouvre la fenêtre qui nomme cette
+  fenêtre de terminal, préremplie, et répond aussitôt ; elle partage une
+  seule fenêtre avec `RenameWorkspace`.
+- `SetTerminalColor(s id, s color) -> b` : lui donne un `#rrggbb`, ou
+  l'efface avec un texte vide.
+
+Les deux répondent faux pour un identifiant qui ne nomme aucune fenêtre
+de terminal.
+
+Pour les dispositions de fenêtres du Stream Deck, par écran (contrat
+1.10) :
+
+- `ListWindows() -> s` : un JSON avec chaque fenêtre, son cadre, son
+  espace de travail et l'index de son moniteur comme avant, et désormais
+  l'identité de son écran (connecteur, index, nom et taille), son cadre relatif à cet écran, si
+  elle est en plein écran, collante ou sur tous les espaces, et son
+  terminal (ptyxis, GNOME Terminal, Console) ou null.
+- `CaptureLayout(s options) -> s` : la même chose, chaque fenêtre avec
+  `cwds` ; avec `{"terminals": true}`, chaque fenêtre de terminal reçoit
+  les dossiers de ses shells, lus comme les lisent les dispositions du
+  menu des terminaux.
+- `RestoreLayout(s payload) -> i` : `{"windows": [...], "workspaces":
+  true, "terminals": false}` remet chaque fenêtre enregistrée sur son
+  propre écran, retrouvé par son connecteur même quand les écrans ont
+  été réarrangés, mise à l'échelle sur un écran d'une autre taille, sur
+  l'écran principal quand son écran est absent ; une fenêtre maximisée
+  ou en plein écran retrouve cet état une fois son rectangle stabilisé.
+  `workspaces` (vrai par défaut) remet aussi chaque fenêtre sur son
+  espace de travail ; `terminals` (faux par défaut) rouvre un terminal
+  enregistré qui n'est plus ouvert, avec son terminal, dans son dossier,
+  puis le place ; un terminal ouvert se reconnaît à son titre ou aux
+  dossiers de ses shells, si bien que celui dont le titre a changé est
+  placé, pas rouvert. Elle répond le nombre de fenêtres placées plus les
+  terminaux dont la réouverture a commencé.
+- `ApplyLayout(s json) -> i` prend le tableau des fenêtres seul,
+  espaces de travail activés et terminaux désactivés. Une fenêtre
+  enregistrée avant 1.10, sans son écran, revient à ses coordonnées
+  absolues.
+
 ## KeepassXC
 
 Par instance ERPLibre : `keepass_db`, `keepass_keyfile` (optionnel), `keepass_yubikey_slot` / `keepass_yubikey_serial` (optionnel), `keepass_entry`. Le mot de passe maître est gardé en mémoire 5 minutes après le déverrouillage.
@@ -466,6 +544,45 @@ Par instance ERPLibre : `keepass_db`, `keepass_keyfile` (optionnel), `keepass_yu
 - `selenium` — lance le `script/selenium/web_login.py` de l'instance avec son `.venv.erplibre/bin/python`. Repli sur `xdotool` si le venv manque.
 - `xdotool` — expérimental. Ouvre l'URL, tape l'utilisateur, Tab, mot de passe, Entrée.
 - `none` — masque l'item d'auto-login.
+
+## Rechargement à chaud automatique
+
+Préférences → Avancé → Rechargement à chaud automatique, désactivé par
+défaut. Activé, l'extension surveille le dépôt git du checkout d'où elle
+tourne (`.git`, y compris le gitdir d'un worktree lié) et charge chaque
+nouveau commit, un nouveau HEAD, dans la session GNOME Shell en cours,
+sans fermer la session. Enregistrer un fichier ne fait rien ; le commiter, si. Les
+commits faits pendant la désactivation arrivent avec le suivant.
+
+Avant le chargement, le commit est vérifié, chaque étape dans un
+processus à part avec une limite de temps : la syntaxe de `extension.js`,
+de `prefs.js` et de chaque fichier `.js` de `lib/`, `indicators/` et
+`ui/` (`gjs -m tools/check-syntax.js`, sinon `node --check`), puis
+`glib-compile-schemas --strict --dry-run` sur `schemas/`, puis, avec
+`auto-reload-run-tests`, les tests unitaires node (sautés, avec une ligne
+au journal, quand node n'est pas installé). Une étape qui échoue garde la version en cours et écrit la raison dans le journal de GNOME
+Shell (`auto-reload: … not loaded, running version kept: …`) ; ce commit
+n'est pas réessayé.
+
+Un commit qui passe est construit en copie nommée
+`erplibre-home-reload-<secondes>@technolibre.ca`, comme le fait
+« Recharger l'extension GNOME (à chaud) », avec ses schémas et ses
+traductions compilés dans la copie et le commit d'origine dans son
+fichier `reload-head` ; GNOME Shell la charge à la place de celle qui
+tourne. La copie la plus récente est aussi celle que démarre la
+prochaine connexion. Une copie qui n'atteint pas l'état activé est
+retirée et la précédente réactivée. Avec `auto-reload-clean`, activé par
+défaut, les copies plus anciennes sont alors retirées ; l'UUID installé
+et la copie en cours ne le sont jamais. Désactivé, chaque rechargement
+laisse sa copie, que `HotExit` ou `make erplibre_home_reload_clean` dans
+ERPLibre retirent.
+
+Un commit qui modifie ce que GNOME Shell ne lit qu'à la connexion dans
+`metadata.json` (`uuid`, `shell-version`, `session-modes`,
+`settings-schema`) n'est pas rechargé : une notification demande de
+fermer la session puis de la rouvrir, une fois par commit, et la copie
+que démarre la prochaine connexion reçoit le `metadata.json`, les
+schémas et les traductions de ce commit.
 
 ## Limitations
 

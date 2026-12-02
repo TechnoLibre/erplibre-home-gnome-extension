@@ -22,6 +22,53 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- Automatic hot reload on a new commit (Preferences → Advanced, off by
+  default): while `auto-reload-on-commit` is true the extension watches
+  the git repository of its checkout and loads each new HEAD as a
+  reload copy, after checking the syntax of `extension.js`, `prefs.js`
+  and the `.js` files of `lib/`, `indicators/` and `ui/`
+  (`tools/check-syntax.js` under `gjs -m`, else `node --check`) and the
+  schema (`glib-compile-schemas --strict --dry-run`), plus the node unit
+  tests with `auto-reload-run-tests`. A failed check keeps the running
+  version and journals why. The copy gets its own compiled schemas and
+  catalogs; one that does not start is removed and the previous UUID
+  enabled again; `auto-reload-clean` (on by default) removes the older
+  copies. A commit that changes `uuid`, `shell-version`,
+  `session-modes` or `settings-schema` in `metadata.json` is not
+  reloaded: a notification asks for a new login, once per commit. The
+  three keys stay out of the git sync. Contract 1.11.
+- Window layouts per screen, for the Stream Deck's layout page:
+  `ListWindows()` gives each window its screen (connector, index, name,
+  size), its rectangle relative to that screen, whether it is
+  fullscreen, sticky or on every workspace, and its terminal.
+  `CaptureLayout(options)` adds the folders of each terminal's shells
+  with `{"terminals": true}`. `RestoreLayout(payload)` puts each window
+  back on its own screen even when the screens were rearranged, scales
+  it to a screen of another size, sends the windows of an absent screen
+  to the primary one, sets the maximized and fullscreen states once the
+  rectangle has settled (a TilePlacement), moves the windows to their
+  workspaces only with the `workspaces` option (on by default), and,
+  with the `terminals` option, reopens each saved terminal that is
+  closed in its folder before placing it; an open terminal is told by
+  its title or, probed before the restore, by its shells' folders, and
+  a terminal still to appear from an earlier restore is not reopened. `ApplyLayout` restores a slot
+  saved before as it did. The restore code of the terminals menu's
+  layouts moves to `lib/window-restore.js`, shared by both; a
+  TilePlacement's `onDone` now receives why it ended. Contract 1.10.
+- Terminal names and colours: each window of the terminals menu has
+  **Rename…** and its colours (No colour and the workspaces' palette),
+  and shows its name behind a dot of its colour. They are stored in the
+  new local key `terminal-labels`, kept out of the git sync, and find
+  their window again after a Shell restart by its terminal process and
+  exact title, which the store follows as the window's title changes. On D-Bus, for the Stream Deck's terminals page:
+  `ListTerminals()` lists the terminal windows with their name, colour,
+  workspace and focus, `RenameTerminal(id)` opens the rename dialog
+  (shared with `RenameWorkspace`) and `SetTerminalColor(id, color)`
+  colours one. Contract 1.9.
+- `GetFocusedWindowRect()`, on D-Bus: the focused window's frame, the
+  work area of its monitor, the monitor's index, its maximized flags
+  and whether it is fullscreen, as JSON, for the Stream Deck's tiling
+  page, which draws the window over its grid. Contract 1.8.
 - Preferences, Sync: a **Browse…** button beside « Sync repo path »
   opens a folder chooser, on the current `git-sync-path` when it is an
   existing folder, and writes the chosen folder to `git-sync-path`.
@@ -417,6 +464,21 @@ migrations that are not auto-applied.
   `make erplibre_home_install_extension`.
 
 ### Fixed
+- Resolving the extension's links (« Reload GNOME extension (hot
+  reload) », the project root lookup) no longer logs a GLib critical for
+  each path component that is not a link: `makeGioReadLink` checks
+  `standard::is-symlink` before asking for a link target.
+- `TileWindow` lands on the asked box in the cases it missed: a
+  fullscreen window leaves fullscreen first instead of ignoring the
+  move; a maximized window, whose restored size its client may
+  acknowledge after the box's, gets the box applied again when its
+  size changes, checked for 500 ms; a window its client keeps larger
+  than the box (a minimum size, on the small cells of a large deck) is
+  moved back inside the work area once, without bouncing back to the
+  box, instead of running off its right or bottom edge. Corners outside
+  the grid are clamped, a grid without a cell answers false instead of
+  dividing by zero, and each cell edge is rounded once, so adjacent
+  boxes meet without a 1 px gap or overlap.
 - `schema-version` only moves forward: the legacy migration no longer
   sets it back to 1, which reran the v1→v2 step at the next enable.
 - The export, the import and the reset cover every gschema key but the

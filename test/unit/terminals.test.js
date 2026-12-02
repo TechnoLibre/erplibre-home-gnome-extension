@@ -68,7 +68,7 @@ const DISPLAYS = {primary: 0, displays: [
  * records each io it creates, `activated` each window focused.
  */
 function indicator({windows = null, settings = {}, files = null,
-    extensionPath = '/opt/x', displays = DISPLAYS} = {}) {
+    extensionPath = '/opt/x', displays = DISPLAYS, ext = {}} = {}) {
     fake.settings = makeSettings(settings);
     const wins = windows ?? [
         metaWindow({id: 1, title: 'one', userTime: 5}),
@@ -85,6 +85,7 @@ function indicator({windows = null, settings = {}, files = null,
             getSettings: () => fake.settings,
             _terminalWindows: () => wins,
             _activateWindow: w => { activated.push(w); return true; },
+            ...ext,
         },
         openPrefs: () => {},
         makeIo: () => {
@@ -225,6 +226,81 @@ test('Focus activates the window', async () => {
     find(sub.menu, 'Focus').activate();
     assert.deepEqual(activated, [wins[1]]);
 });
+
+/**
+ * The extension's terminal label methods over a Map id -> {name, color}:
+ * `calls` records each rename and colour asked.
+ */
+function labelExt(labels = new Map()) {
+    const calls = [];
+    return {calls, ext: {
+        _terminalLabelMap: () => labels,
+        RenameTerminal: id => { calls.push(['rename', id]); return true; },
+        SetTerminalColor: (id, color) => {
+            calls.push(['color', id, color]);
+            return true;
+        },
+    }};
+}
+
+test('a named window shows its name and a dot of its colour', async () => {
+    const {ext} = labelExt(new Map([[2, {name: 'Build',
+        color: '#f66151'}]]));
+    const {ind} = await opened({ext});
+    const all = texts(ind.menu);
+    assert.ok(all.includes('Build · Workspace 2'), all);
+    assert.ok(!all.includes('two · Workspace 2'));
+    assert.ok(fake.widgets.some(w => w.type === 'Label'
+        && w.props.text === '●' && w.props.style === 'color: #f66151;'));
+});
+
+test('Rename and the colours go through the extension', async () => {
+    const {ext, calls} = labelExt(new Map([[1, {name: '',
+        color: '#62a0ea'}]]));
+    const {ind} = await opened({ext});
+    const sub = find(ind.menu, 'one · Workspace 1');
+    find(sub.menu, 'Rename…').activate();
+    const items = sub.menu.items;
+    const blue = items.find(i => i.text === 'Blue');
+    const none = items.find(i => i.text === 'No colour');
+    assert.notEqual(blue.ornament, none.ornament);
+    assert.equal(items.filter(i => i.ornament === blue.ornament).length, 1);
+    find(sub.menu, 'Red').activate();
+    none.activate();
+    assert.deepEqual(calls, [['rename', '1'], ['color', '1', '#f66151'],
+        ['color', '1', '']]);
+});
+
+test('a change of the labels redraws the open menu', async () => {
+    const labels = new Map();
+    const {ext} = labelExt(labels);
+    const {ind} = await opened({ext});
+    assert.ok(texts(ind.menu).includes('one · Workspace 1'));
+    labels.set(1, {name: 'Logs', color: ''});
+    fake.settings.set_string('terminal-labels', '{"version": 1}');
+    assert.ok(texts(ind.menu).includes('Logs · Workspace 1'));
+});
+
+test('a labels write during the render lists each window once',
+    async () => {
+        // The first read writes the key, as a re-match or prune does;
+        // the fake settings emit 'changed' synchronously, like GSettings.
+        let writes = 0;
+        const {ext} = labelExt();
+        const read = ext._terminalLabelMap;
+        ext._terminalLabelMap = () => {
+            if (writes++ === 0)
+                fake.settings.set_string('terminal-labels',
+                    '{"version": 1, "entries": []}');
+            return read();
+        };
+        const {ind} = await opened({ext});
+        assert.equal(writes, 2);
+        const all = texts(ind.menu);
+        for (const t of ['one · Workspace 1', 'two · Workspace 2',
+            'console · Workspace 1'])
+            assert.equal(all.filter(x => x === t).length, 1, t);
+    });
 
 test('a shell focuses the last used window of its terminal', async () => {
     const {ind, wins, activated} = await opened();
