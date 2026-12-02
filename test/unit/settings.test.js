@@ -247,6 +247,7 @@ test('the legacy migration never lowers schema-version', async () => {
 const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
     'inventory-apply-request', 'terminal-app', 'panel-icon-spacing',
     'terminals-sort', 'terminal-layouts', 'terminal-layout-autorestore',
+    'terminal-labels',
     'workspace-layout', 'workspace-grid-fixed', 'workspace-grid-rows',
     'workspace-grid-columns', 'workspace-colors', 'workspace-grid-show-line',
     'keep-active-when-locked'];

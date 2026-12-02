@@ -1781,3 +1781,18 @@ msgstr ""
 
 msgid "Copy"
 msgstr ""
+
+msgid "Rename…"
+msgstr ""
+
+msgid "Colour"
+msgstr ""
+
+msgid "No colour"
+msgstr ""
+
+msgid "Terminal"
+msgstr ""
+
+msgid "Terminal name (empty = window title)"
+msgstr ""

@@ -141,6 +141,7 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `enable-film` (`b`), `films` (`s`) — dépréciées, lues une fois par la migration v1→v2 vers `enable-media` et `media`
 - `terminal-app` (`s` : `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — le terminal que lance chaque action « ouvrir dans un terminal » ; `auto` prend le premier de ptyxis, gnome-terminal, xterm, kgx, et un terminal nommé absent revient à `auto` ; `terminals-sort` (`s` : `monitor`, `memory`) — ordre des shells dans le menu des terminaux ; les deux restent hors de la synchronisation git
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — les dispositions enregistrées des fenêtres de terminal ; `terminal-layout-autorestore` (`s`) — le nom de la disposition restaurée à l'ouverture de session, vide = aucune ; les deux restent hors de la synchronisation git
+- `terminal-labels` (`s`, JSON `{"version": 1, "entries": [...]}`) — les noms et les couleurs donnés aux fenêtres de terminal, voir [Noms et couleurs des terminaux](#noms-et-couleurs-des-terminaux) ; reste hors de la synchronisation git
 - `workspace-colors` (`as`, par index d'espace de travail) — la couleur de chaque espace de travail dans l'indicateur workspaces : `#rrggbb`, `none` pour la couleur du thème, vide (ou absente, ou invalide) pour la couleur automatique, la palette prise dans l'ordre des espaces (l'espace 1 reçoit la première couleur) ; reste hors de la synchronisation git. Les noms ne sont pas une clé de cette extension : ce sont les `workspace-names` de GNOME, dans `org.gnome.desktop.wm.preferences`, partagés avec la vue d'ensemble et l'extension Workspace Indicator
 - `workspace-layout` (`s` : `horizontal`, `vertical`, `grid`, défaut `horizontal`), `workspace-grid-fixed` (`s` : `rows`, `columns`, défaut `rows` : le côté de la grille qui est fixé), `workspace-grid-rows` et `workspace-grid-columns` (`i`, 2 à 8, défaut `2`), `workspace-grid-show-line` (`b`, défaut `false` : en grille, le nom de chaque espace commence par sa ligne ou sa colonne sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck), `keep-active-when-locked` (`b`, défaut `true` : la disposition continue pendant le verrouillage de l'écran) — la disposition des espaces de travail, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; les six restent hors de la synchronisation git
 - `button-order` (`as`) — ordre gauche → droite
@@ -263,6 +264,22 @@ compte le plus urgent : un compte se lit toujours comme celui de l'icône
 
 Le menu déroulant du crayon ajoute aussi une pastille par ligne pour
 les chemins qui ont des sessions Claude actives.
+
+## Noms et couleurs des terminaux
+
+Dans le menu des terminaux, le sous-menu de chaque fenêtre a
+**Renommer…**, qui nomme la fenêtre (un nom vide lui rend son titre),
+et ses couleurs : **Aucune couleur** et la palette des espaces de
+travail. La fenêtre apparaît alors sous son nom, derrière une pastille
+de sa couleur, dans le menu et sur la page des terminaux du Stream Deck,
+qui la renomme et la colore aussi. Les noms vivent dans
+`terminal-labels`, sur ce poste seulement. Une fenêtre est reconnue par
+la séquence stable de Mutter, qu'un redémarrage de GNOME Shell
+renumérote : un nom retrouve alors sa fenêtre par son processus de
+terminal et son titre exact, celui qu'avait la fenêtre quand le menu ou
+le Stream Deck l'a lue pour la dernière fois, et reste sans fenêtre quand deux fenêtres
+de ce processus partagent ce titre. L'entrée d'un processus de terminal
+qui n'a plus de fenêtre est retirée.
 
 ## Dispositions des terminaux
 
@@ -470,6 +487,22 @@ Pour la page de pavage du Stream Deck (contrat 1.8) :
   quand l'application la garde plus grande que sa boîte (une taille
   minimale). Elle répond faux pour une grille de moins d'une colonne ou
   d'une ligne.
+
+Pour la page des terminaux du Stream Deck (contrat 1.9) :
+
+- `ListTerminals() -> s` : un JSON avec la palette offerte et chaque
+  fenêtre de terminal : son identifiant (celui que prend
+  `FocusWindowById`), son terminal, son titre, le nom et la couleur
+  qu'on lui a donnés, l'étiquette affichée, son espace de travail, son
+  écran et si elle a le focus, par espace de travail puis identifiant.
+- `RenameTerminal(s id) -> b` : ouvre la fenêtre qui nomme cette
+  fenêtre de terminal, préremplie, et répond aussitôt ; elle partage une
+  seule fenêtre avec `RenameWorkspace`.
+- `SetTerminalColor(s id, s color) -> b` : lui donne un `#rrggbb`, ou
+  l'efface avec un texte vide.
+
+Les deux répondent faux pour un identifiant qui ne nomme aucune fenêtre
+de terminal.
 
 ## KeepassXC
 

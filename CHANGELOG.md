@@ -22,6 +22,16 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- Terminal names and colours: each window of the terminals menu has
+  **Rename…** and its colours (No colour and the workspaces' palette),
+  and shows its name behind a dot of its colour. They are stored in the
+  new local key `terminal-labels`, kept out of the git sync, and find
+  their window again after a Shell restart by its terminal process and
+  exact title, which the store follows as the window's title changes. On D-Bus, for the Stream Deck's terminals page:
+  `ListTerminals()` lists the terminal windows with their name, colour,
+  workspace and focus, `RenameTerminal(id)` opens the rename dialog
+  (shared with `RenameWorkspace`) and `SetTerminalColor(id, color)`
+  colours one. Contract 1.9.
 - `GetFocusedWindowRect()`, on D-Bus: the focused window's frame, the
   work area of its monitor, the monitor's index, its maximized flags
   and whether it is fullscreen, as JSON, for the Stream Deck's tiling

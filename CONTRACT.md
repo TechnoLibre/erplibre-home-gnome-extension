@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.8**
+**Contract version: 1.9**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -91,6 +91,9 @@ check it.
    | `GetWorkspaces` | | `s` |
    | `RenameWorkspace` | `i` | `b` |
    | `ActivateWorkspace` | `i` | `b` |
+   | `ListTerminals` | | `s` |
+   | `RenameTerminal` | `s` | `b` |
+   | `SetTerminalColor` | `ss` | `b` |
 
    The interface's other methods serve the extension's own menus and
    tests and may change freely.
@@ -176,6 +179,32 @@ check it.
    index)` switches to that workspace. Both answer false, and do
    nothing, for an index out of range; `RenameWorkspace` also when the
    dialog cannot open.
+
+   `ListTerminals()` answers the terminal windows (ptyxis,
+   gnome-terminal, kgx) as the terminals indicator shows them:
+   `{"palette": [{"name", "color"}], "terminals": [<terminal>]}`,
+   `palette` the colours the indicator offers, `#rrggbb`, its names in
+   English. A `<terminal>` is `{"id", "app", "app_name", "title",
+   "name", "label", "color", "workspace", "monitor", "focused"}`: `id`
+   the window's stable sequence as text, the one `FocusWindowById`
+   takes; `app` one of `ptyxis`, `gnome-terminal`, `kgx`; `name` the
+   name the user gave it, empty for none; `label` that name, else the
+   title, else `app_name`; `color` the `#rrggbb` the user gave it, empty
+   for none; `workspace` its workspace index, null for a window on every
+   workspace; `monitor` its monitor index; `focused` true for the
+   focused window. The terminals are sorted by workspace, null last,
+   then by `id`, never by focus. `RenameTerminal(id)` opens a dialog
+   that names that window, prefilled with its name, and answers at
+   once, before the user types; an empty name gives the window its
+   title back; it shares one dialog with `RenameWorkspace`, a new one
+   replacing the open one. `SetTerminalColor(id, color)` gives it
+   `color`, `#rrggbb` or `#rgb`, or clears it with an empty text. Both
+   answer false, and change nothing, for an `id` that names no terminal
+   window; `SetTerminalColor` also for another colour text. Names and
+   colours live in the extension's `terminal-labels`, on this
+   workstation only: they find their window again after a Shell restart
+   by its terminal process and its exact title, the one the window had
+   when `ListTerminals` or the terminals menu last read it.
 4. **Hot reload.** The copies `HotReload` loads are named
    `erplibre-home-reload-*@technolibre.ca` in the user's extensions
    directory; ERPLibre's clean-up removes that prefix.
@@ -607,6 +636,12 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.9:** the deck's terminals page: `ListTerminals` reads the
+  terminal windows with the name and colour the user gave them,
+  `RenameTerminal` opens the dialog that names one and
+  `SetTerminalColor` colours one; the terminals indicator shows and
+  edits the same names and colours.
 
 - **1.8:** the deck's tiling page: `GetFocusedWindowRect` reads the
   focused window and its monitor's work area, `GetMonitorGeometry`

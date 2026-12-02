@@ -136,6 +136,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `enable-film` (`b`), `films` (`s`) — deprecated, read once by the v1→v2 migration into `enable-media` and `media`
 - `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; `terminals-sort` (`s`: `monitor`, `memory`) — order of the shells in the terminals menu; both stay out of the git sync
 - `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — the saved layouts of terminal windows; `terminal-layout-autorestore` (`s`) — the name of the layout restored at login, empty = none; both stay out of the git sync
+- `terminal-labels` (`s`, JSON `{"version": 1, "entries": [...]}`) — the names and colours given to terminal windows, see [Terminal names and colours](#terminal-names-and-colours); stays out of the git sync
 - `workspace-colors` (`as`, by workspace index) — the colour of each workspace in the workspaces indicator: `#rrggbb`, `none` for the theme's colour, empty (or missing, or invalid) for the automatic colour, the palette taken in workspace order (workspace 1 gets the first colour); stays out of the git sync. The names are not a key of this extension: they are GNOME's `workspace-names` of `org.gnome.desktop.wm.preferences`, shared with the overview and the Workspace Indicator extension
 - `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`), `workspace-grid-show-line` (`b`, default `false`: in a grid, each workspace's name starts with its row or column on the top-bar label, the menu tiles and the Stream Deck keys), `keep-active-when-locked` (`b`, default `true`: the layout keeps running while the screen is locked) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all six stay out of the git sync
 - `button-order` (`as`) — left-to-right ordering
@@ -255,6 +256,21 @@ Per indicator:
 
 The pencil dropdown also shows a per-row badge with the same colour for
 each path that has running Claude sessions.
+
+## Terminal names and colours
+
+In the terminals menu, each window's sub-menu has **Rename…**, which
+names the window (an empty name gives it back its title), and its
+colours: **No colour** and the workspaces' palette. The window then
+shows under its name, behind a dot of its colour, in the menu and on
+the Stream Deck's terminals page, which renames and colours it too. The
+names live in `terminal-labels`, on this workstation only. A window is
+recognised by Mutter's stable sequence, which a restart of GNOME Shell
+renumbers: a name then finds its window again by its terminal process
+and its exact title, the one the window had when the menu or the Stream
+Deck last read it, and stays unnamed when two windows of that process
+share that title. The entry of a terminal process that has no window
+left is dropped.
 
 ## Terminal layouts
 
@@ -444,6 +460,20 @@ For the Stream Deck's tiling page (contract 1.8):
   it again while that state settles, and moves it back inside the work
   area when the application keeps it larger than its box (a minimum
   size). It answers false for a grid of fewer than one column or row.
+
+For the Stream Deck's terminals page (contract 1.9):
+
+- `ListTerminals() -> s`: JSON with the palette offered and each
+  terminal window: its id (the one `FocusWindowById` takes), terminal,
+  title, the name and colour given to it, the label shown, workspace,
+  monitor and whether it has the focus, by workspace then id.
+- `RenameTerminal(s id) -> b`: opens the dialog that names that window,
+  prefilled, and answers at once; it shares one dialog with
+  `RenameWorkspace`.
+- `SetTerminalColor(s id, s color) -> b`: gives it a `#rrggbb`, or
+  clears it with an empty text.
+
+Both answer false for an id that names no terminal window.
 
 ## KeepassXC
 

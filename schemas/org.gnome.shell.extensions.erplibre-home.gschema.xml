@@ -101,6 +101,10 @@
       <default>""</default>
       <summary>Name of the terminal layout restored once at the start of each session; empty = none</summary>
     </key>
+    <key name="terminal-labels" type="s">
+      <default>""</default>
+      <summary>Names and colours given to terminal windows, JSON {"version": 1, "entries": [...]}: per window its stable sequence, terminal, process id and title, matched again by title after a Shell restart; this workstation only</summary>
+    </key>
 
     <!-- Catalogues (JSON serialised) -->
     <key name="paths"        type="s"><default>"[]"</default><summary>Paths catalogue (JSON array)</summary></key>

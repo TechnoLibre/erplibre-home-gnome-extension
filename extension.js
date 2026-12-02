@@ -53,14 +53,17 @@ import {indicatorDescriptor as summaryDescriptor}
     from './indicators/summary.js';
 import {indicatorDescriptor as workspacesDescriptor, openWorkspaceRename}
     from './indicators/workspaces.js';
-import {COLORS_KEY, NAMES_KEY, WM_PREFS_SCHEMA, systemSettings}
-    from './lib/workspaces.js';
+import {COLORS_KEY, NAMES_KEY, WM_PREFS_SCHEMA, WORKSPACE_PALETTE,
+    normalizeColor, systemSettings} from './lib/workspaces.js';
 import {GRID_FIXED_KEY, GRID_SHOW_LINE_KEY, LAYOUT_KEY}
     from './lib/workspace-layout.js';
 import {workspacesSnapshot} from './lib/workspace-snapshot.js';
 import {indicatorDescriptor as terminalsDescriptor}
     from './indicators/terminals.js';
 import {describeWindow} from './lib/terminal-app.js';
+import {TERMINAL_LABELS_KEY, parseLabels, resolveLabels, serializeLabels,
+    terminalsList, withLabel} from './lib/terminal-labels.js';
+import {RenameDialog} from './ui/rename-dialog.js';
 import {TRACKER_UUID, trackerIndicator, trackerStatus, addTrackerTimer,
     timerRecord} from './lib/tracker-status.js';
 import {parsePayload} from './lib/probe-log.js';
@@ -142,6 +145,16 @@ const IFACE_XML = `
     </method>
     <method name="ActivateWorkspace">
       <arg type="i" direction="in" name="index"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
+    <method name="ListTerminals"><arg type="s" direction="out" name="json"/></method>
+    <method name="RenameTerminal">
+      <arg type="s" direction="in" name="id"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
+    <method name="SetTerminalColor">
+      <arg type="s" direction="in" name="id"/>
+      <arg type="s" direction="in" name="color"/>
       <arg type="b" direction="out" name="ok"/>
     </method>
     <method name="ApplyLayout">
@@ -1024,6 +1037,149 @@ export default class ERPLibreHomeExtension extends Extension {
             return true;
         } catch (e) {
             console.log(`[ERPLibreHome] ActivateWorkspace: ${e.message}`);
+            return false;
+        }
+    }
+
+    // ---------- Terminals (Stream Deck terminals page) ----------
+
+    /**
+     * The terminal windows as describeWindow records with `focused`, and
+     * their Meta.Window by id.
+     */
+    _terminalRecords() {
+        let focus = null;
+        try { focus = global.display?.focus_window ?? null; } catch (_e) {}
+        const metas = new Map();
+        const records = [];
+        for (const meta of this._terminalWindows()) {
+            const r = describeWindow(meta);
+            if (!Number.isInteger(r.id) || r.app === null) continue;
+            metas.set(r.id, meta);
+            records.push({...r, focused: meta === focus});
+        }
+        return {records, metas};
+    }
+
+    /**
+     * The stored terminal labels resolved against `records`
+     * (lib/terminal-labels.js resolveLabels): a re-match or a prune is
+     * written back at once, unless the key holds a newer version, which
+     * is read as empty and left as it is. Returns {labels, entries,
+     * writable}.
+     */
+    _resolveTerminalLabels(records) {
+        const s = this.#settings;
+        const parsed = parseLabels(s?.get_string(TERMINAL_LABELS_KEY));
+        const res = resolveLabels(parsed.entries, records);
+        if (res.changed && !parsed.newer)
+            s.set_string(TERMINAL_LABELS_KEY, serializeLabels(res.entries));
+        return {labels: res.labels, entries: res.entries,
+            writable: !parsed.newer};
+    }
+
+    /**
+     * Window id -> {name, color} of the live terminal windows, for the
+     * terminals indicator; an empty Map when the key cannot be read.
+     */
+    _terminalLabelMap() {
+        try {
+            return this._resolveTerminalLabels(
+                this._terminalRecords().records).labels;
+        } catch (e) {
+            console.log(`[ERPLibreHome] terminal labels: ${e.message}`);
+            return new Map();
+        }
+    }
+
+    /**
+     * Writes `change` ({name} or {color}) for terminal window `id` (its
+     * stable sequence as text). False when no terminal window has that
+     * id or the key holds a newer version.
+     */
+    _labelTerminal(id, change) {
+        const {records} = this._terminalRecords();
+        const record = records.find(r => String(r.id) === String(id));
+        if (!record) return false;
+        const {entries, writable} = this._resolveTerminalLabels(records);
+        if (!writable) return false;
+        this.#settings.set_string(TERMINAL_LABELS_KEY,
+            serializeLabels(withLabel(entries, record, change)));
+        return true;
+    }
+
+    /**
+     * The terminal windows as JSON (lib/terminal-labels.js
+     * terminalsList): {palette, terminals}, each terminal with its id,
+     * terminal, title, user name and colour, label, workspace, monitor
+     * and focus. '{"palette": [...], "terminals": []}' when a read
+     * throws.
+     */
+    ListTerminals() {
+        try {
+            const {records} = this._terminalRecords();
+            const {labels} = this._resolveTerminalLabels(records);
+            return JSON.stringify(terminalsList(records, labels,
+                WORKSPACE_PALETTE));
+        } catch (e) {
+            console.log(`[ERPLibreHome] ListTerminals: ${e.message}`);
+            return JSON.stringify(terminalsList([], null,
+                WORKSPACE_PALETTE));
+        }
+    }
+
+    /**
+     * Opens a dialog that names terminal window `id`, prefilled with its
+     * name, its title as the hint, and answers at once, before the user
+     * types. Save stores the trimmed text; an empty one gives the window
+     * its title back. It shares the one rename dialog of RenameWorkspace:
+     * a new one replaces the open one. False for an id that names no
+     * terminal window, or when the Shell cannot open the dialog.
+     */
+    RenameTerminal(id) {
+        try {
+            const {records} = this._terminalRecords();
+            const record = records.find(r => String(r.id) === String(id));
+            if (!record) return false;
+            const label = this._resolveTerminalLabels(records).labels
+                .get(record.id);
+            try { this._renameDialog?.close(); } catch (_e) {}
+            this._renameDialog = null;
+            const dialog = new RenameDialog({
+                title: _('Terminal name (empty = window title)'),
+                value: label?.name ?? '',
+                hint: record.title || _('Terminal'),
+                onConfirm: text => this._labelTerminal(id, {name: text}),
+            });
+            if (dialog.open() === false) {
+                try { dialog.destroy(); } catch (_e) {}
+                return false;
+            }
+            this._renameDialog = dialog;
+            dialog.connect('closed', () => {
+                if (this._renameDialog === dialog)
+                    this._renameDialog = null;
+            });
+            return true;
+        } catch (e) {
+            console.log(`[ERPLibreHome] RenameTerminal: ${e.message}`);
+            return false;
+        }
+    }
+
+    /**
+     * Gives terminal window `id` the colour `color`, a `#rrggbb` (or
+     * `#rgb`), '' to clear it. False for another colour text or an id
+     * that names no terminal window.
+     */
+    SetTerminalColor(id, color) {
+        try {
+            const text = String(color ?? '').trim();
+            const c = normalizeColor(text);
+            if (text !== '' && c === '') return false;
+            return this._labelTerminal(id, {color: c});
+        } catch (e) {
+            console.log(`[ERPLibreHome] SetTerminalColor: ${e.message}`);
             return false;
         }
     }

@@ -1823,3 +1823,18 @@ msgstr "info"
 
 msgid "Copy"
 msgstr "Copy"
+
+msgid "Rename…"
+msgstr "Rename…"
+
+msgid "Colour"
+msgstr "Colour"
+
+msgid "No colour"
+msgstr "No colour"
+
+msgid "Terminal"
+msgstr "Terminal"
+
+msgid "Terminal name (empty = window title)"
+msgstr "Terminal name (empty = window title)"

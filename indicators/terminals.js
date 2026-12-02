@@ -10,8 +10,9 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {makeBadgedIcon, bindBadgeOrientation} from '../lib/badges.js';
 import {_} from '../lib/i18n.js';
-import {NAMES_KEY, WM_PREFS_SCHEMA, systemSettings}
-    from '../lib/workspaces.js';
+import {NAMES_KEY, WM_PREFS_SCHEMA, WORKSPACE_PALETTE, swatchStyle,
+    systemSettings} from '../lib/workspaces.js';
+import {TERMINAL_LABELS_KEY} from '../lib/terminal-labels.js';
 import {parseList} from '../lib/settings.js';
 import {findTerminal, findTerminalFor, runProcess, spawnDetached}
     from '../lib/spawn.js';
@@ -57,6 +58,9 @@ const TAB_DELAY_MS = 500;
 
 // Delay between the session's start and the restore at login.
 const AUTORESTORE_DELAY_MS = 5000;
+
+const _CHECKED = PopupMenu.Ornament?.CHECK ?? PopupMenu.Ornament?.DOT;
+const _UNCHECKED = PopupMenu.Ornament?.NONE;
 
 /** A Mtk/Meta rectangle as {x, y, w, h}; null when it is not one. */
 function _rectOf(r) {
@@ -172,6 +176,22 @@ export function forgetLoginClaim() {
     _login.pending = false;
 }
 
+/**
+ * A '●' in `color` before the label of menu item `item`, at its start
+ * when the item has no label actor.
+ */
+function _addSwatch(item, color) {
+    const dot = new St.Label({text: '●', y_align: Clutter.ActorAlign.CENTER,
+        style: swatchStyle(color)});
+    try {
+        if (item.label && typeof item.insert_child_below === 'function')
+            item.insert_child_below(dot, item.label);
+        else
+            item.insert_child_at_index(dot, 0);
+    } catch (_e) {}
+    return dot;
+}
+
 function _notify(title, body) {
     try {
         Main.notify(title, body);
@@ -185,7 +205,9 @@ function _notify(title, body) {
  * windows (ptyxis, gnome-terminal, kgx). The menu opens new terminal
  * windows, and lists:
  *  - the windows by screen, with each screen's connector, monitor name
- *    and the GPU driving it; each window can be focused or closed;
+ *    and the GPU driving it; each window can be focused, named,
+ *    coloured or closed, and shows its name and colour (the extension's
+ *    `terminal-labels`, which the Stream Deck shares);
  *  - the shells (tabs) by terminal process, or by memory, with their
  *    folder, foreground command and memory; each can be focused (its
  *    terminal's last window) or closed (SIGHUP);
@@ -253,6 +275,8 @@ class TerminalsIndicator extends PanelMenu.Button {
             this._sigs.push(this._settings.connect(
                 'changed::terminal-layout-autorestore',
                 () => this._fillLayouts()));
+            this._sigs.push(this._settings.connect(
+                `changed::${TERMINAL_LABELS_KEY}`, () => this._onLabels()));
             this._sigOrient = bindBadgeOrientation(this._badged,
                 this._settings);
         }
@@ -432,6 +456,26 @@ class TerminalsIndicator extends PanelMenu.Button {
             ? 'memory' : 'monitor';
     }
 
+    /**
+     * A name or colour changed (from this menu, the Stream Deck or a
+     * re-match): the open menu shows it at once.
+     */
+    _onLabels() {
+        if (this._last) this._render();
+    }
+
+    /**
+     * Window id -> {name, color} from the extension
+     * (_terminalLabelMap), an empty Map without it or when it throws.
+     */
+    _labels() {
+        try {
+            return this._extension?._terminalLabelMap?.() ?? new Map();
+        } catch (_e) {
+            return new Map();
+        }
+    }
+
     _onSortChanged() {
         try {
             this._sortItem?.setToggleState?.(this._sortMode() === 'memory');
@@ -565,6 +609,10 @@ class TerminalsIndicator extends PanelMenu.Button {
             sort: this._sortMode()});
         const home = GLib.get_home_dir();
         const s = this._section;
+        // Read before emptying the section: a re-match or prune writes
+        // terminal-labels, whose 'changed' runs _render() synchronously,
+        // and that nested pass must finish before this one fills it.
+        const labels = this._labels();
         s.removeAll();
 
         if (!windows.length) {
@@ -576,7 +624,7 @@ class TerminalsIndicator extends PanelMenu.Button {
             s.addMenuItem(this._header(screenTitle(screen)));
             s.addMenuItem(this._note(screenGpuLine(screen)));
             for (const w of screen.windows)
-                s.addMenuItem(this._windowItem(w));
+                s.addMenuItem(this._windowItem(w, labels.get(w.id)));
         }
         s.addMenuItem(this._note(_('The GPU named drives the screen; a '
             + 'window may be rendered by another GPU.')));
@@ -626,12 +674,40 @@ class TerminalsIndicator extends PanelMenu.Button {
         }
     }
 
-    _windowItem(w) {
+    /**
+     * The sub-menu of window `w`: its user name in place of its title
+     * and a dot of its colour when it has them (`label`, {name, color}),
+     * then Focus, Rename…, the colours and Close window…. Rename and the
+     * colours go through the extension's RenameTerminal and
+     * SetTerminalColor, as the Stream Deck's do.
+     */
+    _windowItem(w, label = null) {
+        const shown = label?.name ? {...w, title: label.name} : w;
         const sub = new PopupMenu.PopupSubMenuMenuItem(
-            windowLabel(w, this._workspaceNames()));
+            windowLabel(shown, this._workspaceNames()));
+        if (label?.color) _addSwatch(sub, label.color);
         const focus = new PopupMenu.PopupMenuItem(_('Focus'));
         focus.connect('activate', () => this._focus(this._liveWindow(w.id)));
         sub.menu.addMenuItem(focus);
+        const rename = new PopupMenu.PopupMenuItem(_('Rename…'));
+        rename.connect('activate', () => {
+            this.menu.close();
+            this._extension?.RenameTerminal?.(String(w.id));
+        });
+        sub.menu.addMenuItem(rename);
+        sub.menu.addMenuItem(this._note(_('Colour')));
+        const current = label?.color ?? '';
+        const choices = [{name: _('No colour'), color: ''},
+            ...WORKSPACE_PALETTE.map(p => ({name: _(p.name),
+                color: p.color}))];
+        for (const {name, color} of choices) {
+            const item = new PopupMenu.PopupMenuItem(name);
+            if (color) _addSwatch(item, color);
+            item.setOrnament(color === current ? _CHECKED : _UNCHECKED);
+            item.connect('activate', () =>
+                this._extension?.SetTerminalColor?.(String(w.id), color));
+            sub.menu.addMenuItem(item);
+        }
         const close = new PopupMenu.PopupMenuItem(_('Close window…'));
         close.connect('activate', () => this._confirmCloseWindow(w));
         sub.menu.addMenuItem(close);

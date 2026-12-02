@@ -446,6 +446,166 @@ test('ActivateWorkspace switches with the display\'s current time',
         }
     });
 
+test('the terminal methods are exported with their signatures', async () => {
+    // Contract 1.9: the deck's terminals page.
+    await enabled();
+    assertSignatures({
+        ListTerminals: {in: '', out: 's'},
+        RenameTerminal: {in: 's', out: 'b'},
+        SetTerminalColor: {in: 'ss', out: 'b'},
+    });
+});
+
+/** A terminal Meta.Window as describeWindow reads it. */
+function terminalWindow({id, title = '', pid = 400, workspace = 0,
+    wmClass = 'org.gnome.Ptyxis', monitor = 0}) {
+    return {
+        get_stable_sequence: () => id,
+        get_title: () => title,
+        get_wm_class: () => wmClass,
+        get_pid: () => pid,
+        get_workspace: () => (workspace === null ? null
+            : {index: () => workspace}),
+        is_on_all_workspaces: () => workspace === null,
+        is_always_on_all_workspaces: () => workspace === null,
+        get_monitor: () => monitor,
+        get_user_time: () => 0,
+    };
+}
+
+/** The extension enabled over terminal windows `wins`, `focus` focused. */
+async function withTerminals(wins, focus = null, overrides = {}) {
+    globalThis.global = {display: {focus_window: focus}};
+    await enabled(overrides);
+    ext._terminalWindows = () => wins;
+    return ext;
+}
+
+const storedTerminalLabels = () => JSON.parse(
+    fake.settings.get_string('terminal-labels') || '{"entries": []}').entries;
+
+test('ListTerminals answers the windows with their names and colours',
+    async () => {
+        const wins = [terminalWindow({id: 31, title: 'demo: ~', workspace: 1}),
+            terminalWindow({id: 12, title: 'logs', workspace: null}),
+            terminalWindow({id: 20, title: 'build', wmClass: 'org.gnome.Console',
+                pid: 600})];
+        try {
+            await withTerminals(wins, wins[0], {'terminal-labels':
+                JSON.stringify({version: 1, entries: [{seq: 20, app: 'kgx',
+                    pid: 600, title: 'build', name: 'Make', color: '#f66151'}]})});
+            const out = JSON.parse(ext.ListTerminals());
+            assert.equal(out.palette.length, 8);
+            assert.deepEqual(out.palette[0], {name: 'Blue', color: '#62a0ea'});
+            assert.deepEqual(out.terminals.map(t => [t.id, t.label, t.color,
+                t.workspace, t.focused]), [
+                ['20', 'Make', '#f66151', 0, false],
+                ['31', 'demo: ~', '', 1, true],
+                ['12', 'logs', '', null, false]]);
+            assert.equal(out.terminals[0].app_name, 'Console');
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('ListTerminals writes back a re-match and a prune', async () => {
+    const wins = [terminalWindow({id: 50, title: 'make'})];
+    try {
+        await withTerminals(wins, null, {'terminal-labels': JSON.stringify({
+            version: 1, entries: [
+                {seq: 3, app: 'ptyxis', pid: 400, title: 'make', name: 'M',
+                    color: ''},
+                {seq: 4, app: 'ptyxis', pid: 999, title: 'x', name: 'Gone',
+                    color: ''}]})});
+        assert.equal(JSON.parse(ext.ListTerminals()).terminals[0].label, 'M');
+        assert.deepEqual(storedTerminalLabels().map(e => [e.seq, e.name]),
+            [[50, 'M']]);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('a store of a newer version is shown empty and never written',
+    async () => {
+        const newer = JSON.stringify({version: 2, entries: []});
+        try {
+            await withTerminals([terminalWindow({id: 5, title: 't'})], null,
+                {'terminal-labels': newer});
+            assert.equal(JSON.parse(ext.ListTerminals()).terminals[0].label,
+                't');
+            assert.equal(ext.SetTerminalColor('5', '#62a0ea'), false);
+            assert.equal(fake.settings.get_string('terminal-labels'), newer);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('SetTerminalColor stores a colour, clears it, refuses another text',
+    async () => {
+        try {
+            await withTerminals([terminalWindow({id: 5, title: 't'})]);
+            assert.equal(ext.SetTerminalColor('5', '#57E389'), true);
+            assert.deepEqual(storedTerminalLabels().map(e => e.color),
+                ['#57e389']);
+            assert.equal(ext.SetTerminalColor('5', 'green'), false);
+            assert.equal(ext.SetTerminalColor('6', '#57e389'), false);
+            assert.equal(ext.SetTerminalColor('5', ''), true);
+            assert.deepEqual(storedTerminalLabels(), []);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('RenameTerminal opens one prefilled dialog and Save stores the name',
+    async () => {
+        const wins = [terminalWindow({id: 5, title: 'demo: ~'})];
+        try {
+            await withTerminals(wins, null, {'terminal-labels':
+                JSON.stringify({version: 1, entries: [{seq: 5, app: 'ptyxis',
+                    pid: 400, title: 'demo: ~', name: 'Old', color: ''}]})});
+            const before = fake.dialogs.length;
+            assert.equal(ext.RenameTerminal('5'), true);
+            const first = fake.dialogs.at(-1);
+            assert.equal(fake.dialogs.length, before + 1);
+            const entry = () => fake.widgets.filter(w => w.type === 'Entry')
+                .at(-1);
+            assert.equal(entry().props.text, 'Old');
+            assert.equal(entry().props.hint_text, 'demo: ~');
+            // The workspace rename shares the one dialog.
+            const wm = workspaceManager({count: 2});
+            globalThis.global.workspace_manager = wm;
+            assert.equal(ext.RenameWorkspace(0), true);
+            assert.equal(first.closed, true);
+            assert.equal(ext.RenameTerminal('5'), true);
+            const second = fake.dialogs.at(-1);
+            entry().widget.set_text('  Build ');
+            second.buttons.find(b => b.default).action();
+            assert.deepEqual(storedTerminalLabels().map(e => e.name),
+                ['Build']);
+            assert.equal(ext.RenameTerminal('77'), false);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('an empty name gives the window its title back', async () => {
+    try {
+        await withTerminals([terminalWindow({id: 5, title: 'demo'})], null,
+            {'terminal-labels': JSON.stringify({version: 1, entries: [
+                {seq: 5, app: 'ptyxis', pid: 400, title: 'demo', name: 'X',
+                    color: ''}]})});
+        ext.RenameTerminal('5');
+        fake.widgets.filter(w => w.type === 'Entry').at(-1)
+            .widget.set_text('');
+        fake.dialogs.at(-1).buttons.find(b => b.default).action();
+        assert.deepEqual(storedTerminalLabels(), []);
+        assert.equal(JSON.parse(ext.ListTerminals()).terminals[0].label,
+            'demo');
+    } finally {
+        delete globalThis.global;
+    }
+});
+
 test('a refused probe payload opens nothing', async () => {
     await enabled();
     const before = fake.dialogs.length;
