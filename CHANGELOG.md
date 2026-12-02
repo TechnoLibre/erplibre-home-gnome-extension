@@ -22,6 +22,10 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- `GetFocusedWindowRect()`, on D-Bus: the focused window's frame, the
+  work area of its monitor, the monitor's index, its maximized flags
+  and whether it is fullscreen, as JSON, for the Stream Deck's tiling
+  page, which draws the window over its grid. Contract 1.8.
 - Preferences, Sync: a **Browse…** button beside « Sync repo path »
   opens a folder chooser, on the current `git-sync-path` when it is an
   existing folder, and writes the chosen folder to `git-sync-path`.
@@ -417,6 +421,17 @@ migrations that are not auto-applied.
   `make erplibre_home_install_extension`.
 
 ### Fixed
+- `TileWindow` lands on the asked box in the cases it missed: a
+  fullscreen window leaves fullscreen first instead of ignoring the
+  move; a maximized window, whose restored size its client may
+  acknowledge after the box's, gets the box applied again when its
+  size changes, checked for 500 ms; a window its client keeps larger
+  than the box (a minimum size, on the small cells of a large deck) is
+  moved back inside the work area once, without bouncing back to the
+  box, instead of running off its right or bottom edge. Corners outside
+  the grid are clamped, a grid without a cell answers false instead of
+  dividing by zero, and each cell edge is rounded once, so adjacent
+  boxes meet without a 1 px gap or overlap.
 - `schema-version` only moves forward: the legacy migration no longer
   sets it back to 1, which reran the v1→v2 step at the next enable.
 - The export, the import and the reset cover every gschema key but the

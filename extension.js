@@ -35,6 +35,8 @@ import {WorkspaceLayoutController} from './lib/workspace-layout-shell.js';
 import {KEEP_WHEN_LOCKED_KEY} from './lib/workspace-layout.js';
 import {windowMaximizeFlags, unmaximizeWindow, maximizeWindow, defaultSeat}
     from './lib/shell-compat.js';
+import {tileBox, TilePlacement, focusedWindowRect}
+    from './lib/tile-window.js';
 import {indicatorDescriptor as controllerDescriptor}
     from './indicators/controller.js';
 import {indicatorDescriptor as pencilDescriptor}
@@ -108,6 +110,9 @@ const IFACE_XML = `
       <arg type="i" direction="in" name="gridRows"/>
       <arg type="i" direction="out" name="cellW"/>
       <arg type="i" direction="out" name="cellH"/>
+    </method>
+    <method name="GetFocusedWindowRect">
+      <arg type="s" direction="out" name="json"/>
     </method>
     <method name="ListTrackerTimers"><arg type="s" direction="out" name="json"/></method>
     <method name="ToggleTrackerTimer">
@@ -242,6 +247,8 @@ export default class ERPLibreHomeExtension extends Extension {
     #userActive = false;
     #sessionModeId = 0;
     #keepLockedId = 0;
+    // Meta.Window -> its TilePlacement while it settles.
+    #tilings = new Map();
 
     enable() {
         this.#settings = this.getSettings();
@@ -396,6 +403,7 @@ export default class ERPLibreHomeExtension extends Extension {
      */
     _stopUser() {
         this.#userActive = false;
+        this._cancelTilings();
         if (this.#dbus) {
             this.#dbus.unexport();
             this.#dbus = null;
@@ -710,22 +718,48 @@ export default class ERPLibreHomeExtension extends Extension {
         }
     }
 
-    // ---------- Tiling D-Bus methods (unchanged) ----------
+    // ---------- Tiling D-Bus methods ----------
 
+    /**
+     * Tiles the focused window on the box (col1, row1)-(col2, row2) of
+     * a gridCols x gridRows grid over its monitor's work area (tileBox):
+     * out of fullscreen and maximized, moved inside the work area when
+     * its client keeps it larger than the box, and placed again while
+     * its state settles (TilePlacement). False without a focused window
+     * or for a grid without a cell; corners are clamped to the grid.
+     */
     TileWindow(gridCols, gridRows, col1, row1, col2, row2) {
         const win = global.display.focus_window;
         if (!win) return false;
-        const monIdx = win.get_monitor();
-        const workArea = win.get_work_area_for_monitor(monIdx);
-        const cellW = workArea.width / gridCols;
-        const cellH = workArea.height / gridRows;
-        const x = workArea.x + Math.round(col1 * cellW);
-        const y = workArea.y + Math.round(row1 * cellH);
-        const w = Math.round((col2 - col1 + 1) * cellW);
-        const h = Math.round((row2 - row1 + 1) * cellH);
-        unmaximizeWindow(win, Meta);
-        win.move_resize_frame(true, x, y, w, h);
+        const workArea = win.get_work_area_for_monitor(win.get_monitor());
+        const box = tileBox(workArea, gridCols, gridRows, col1, row1,
+            col2, row2);
+        if (!box) return false;
+        this.#tilings.get(win)?.cancel();
+        const placement = new TilePlacement(win, box, workArea, {Meta, GLib},
+            () => {
+                if (this.#tilings.get(win) === placement)
+                    this.#tilings.delete(win);
+            });
+        this.#tilings.set(win, placement);
+        placement.start();
         return true;
+    }
+
+    /** Ends the placements still settling; their windows stay put. */
+    _cancelTilings() {
+        for (const placement of [...this.#tilings.values()])
+            placement.cancel();
+        this.#tilings.clear();
+    }
+
+    /**
+     * The focused window's frame and its monitor's work area, as JSON
+     * (lib/tile-window.js focusedWindowRect): the deck draws the window
+     * over its tiling grid.
+     */
+    GetFocusedWindowRect() {
+        return JSON.stringify(focusedWindowRect(global.display.focus_window));
     }
 
     GetMonitorGeometry() {

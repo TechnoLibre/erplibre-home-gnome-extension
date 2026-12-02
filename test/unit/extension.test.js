@@ -2,8 +2,8 @@ import {test, beforeEach, afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {fake, makeSettings, settle, udevDevice, answer, workspaceManager}
-    from './gjs-fake.js';
+import {fake, makeSettings, settle, udevDevice, answer, workspaceManager,
+    mutterWindow} from './gjs-fake.js';
 
 // After gjs-fake.js: extension.js imports gi:// modules statically.
 const {default: ERPLibreHomeExtension, sessionLocked} =
@@ -154,6 +154,199 @@ test('the workspace methods are exported with their signatures', async () => {
         ActivateWorkspace: {in: 'i', out: 'b'},
     });
 });
+
+test('the focused window method is exported with its signature', async () => {
+    // Contract 1.8: the window the deck draws over its tiling grid.
+    await enabled();
+    assertSignatures({GetFocusedWindowRect: {in: '', out: 's'}});
+});
+
+/** The extension enabled with `win` as the focused window. */
+async function withFocus(win) {
+    globalThis.global = {display: {focus_window: win}};
+    return enabled();
+}
+
+/** Runs the fake GLib sources still live, in time order, until none. */
+function runSources() {
+    for (let round = 0; round < 10; round++) {
+        const live = fake.timeouts.filter(t => !t.removed)
+            .sort((a, b) => a.ms - b.ms);
+        if (!live.length) return;
+        for (const t of live) {
+            t.removed = true;
+            t.fn();
+        }
+    }
+}
+
+const WORK_AREA = {x: 0, y: 32, width: 1920, height: 1048};
+
+test('TileWindow puts a window on its box of the monitor work area',
+    async () => {
+        const win = mutterWindow();
+        try {
+            await withFocus(win);
+            assert.equal(ext.TileWindow(4, 2, 2, 0, 3, 1), true);
+            runSources();
+            assert.deepEqual(win.rect,
+                {x: 960, y: 32, width: 960, height: 1048});
+            // No source removed after it fired: GLib logs a critical.
+            assert.deepEqual(fake.staleRemovals, []);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('TileWindow places a maximized window whose restore arrives late',
+    async () => {
+        const win = mutterWindow({flags: 3, lateRestore: true,
+            rect: {...WORK_AREA}});
+        try {
+            await withFocus(win);
+            assert.equal(ext.TileWindow(2, 1, 0, 0, 0, 0), true);
+            win.ack();
+            runSources();
+            assert.deepEqual(win.rect,
+                {x: 0, y: 32, width: 960, height: 1048});
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('TileWindow takes a fullscreen window out of fullscreen', async () => {
+    const win = mutterWindow({fullscreen: true,
+        rect: {x: 0, y: 0, width: 1920, height: 1080}});
+    try {
+        await withFocus(win);
+        assert.equal(ext.TileWindow(2, 2, 1, 1, 1, 1), true);
+        runSources();
+        assert.equal(win.fullscreen, false);
+        assert.deepEqual(win.rect, {x: 960, y: 556, width: 960, height: 524});
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('TileWindow keeps a window larger than its box on the work area',
+    async () => {
+        // A cell of an 8x4 grid is 240 x 262 px; the client needs more.
+        const win = mutterWindow({minWidth: 360, minHeight: 300});
+        try {
+            await withFocus(win);
+            assert.equal(ext.TileWindow(8, 4, 7, 3, 7, 3), true);
+            runSources();
+            assert.deepEqual(win.rect,
+                {x: 1560, y: 780, width: 360, height: 300});
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('TileWindow clamps a corner outside the grid', async () => {
+    // A 4x2 deck's touch points arrive as keys 8 and 9: row 2.
+    const win = mutterWindow();
+    try {
+        await withFocus(win);
+        assert.equal(ext.TileWindow(4, 2, 0, 0, 1, 2), true);
+        runSources();
+        assert.deepEqual(win.rect, {x: 0, y: 32, width: 960, height: 1048});
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('TileWindow gives adjacent picks a common edge', async () => {
+    // 1048 px over 3 rows is not whole: each edge is rounded once.
+    const win = mutterWindow();
+    try {
+        await withFocus(win);
+        ext.TileWindow(1, 3, 0, 0, 0, 0);
+        const top = {...win.rect};
+        ext.TileWindow(1, 3, 0, 1, 0, 1);
+        const mid = {...win.rect};
+        ext.TileWindow(1, 3, 0, 2, 0, 2);
+        const low = {...win.rect};
+        runSources();
+        assert.equal(top.y + top.height, mid.y);
+        assert.equal(mid.y + mid.height, low.y);
+        assert.equal(low.y + low.height, 32 + 1048);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('TileWindow refuses a grid without a cell and leaves the window',
+    async () => {
+        const win = mutterWindow();
+        try {
+            await withFocus(win);
+            assert.equal(ext.TileWindow(0, 2, 0, 0, 0, 0), false);
+            assert.equal(ext.TileWindow(4, -1, 0, 0, 0, 0), false);
+            assert.deepEqual(win.calls, []);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('TileWindow answers false without a focused window', async () => {
+    try {
+        await withFocus(null);
+        assert.equal(ext.TileWindow(2, 2, 0, 0, 0, 0), false);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('disable ends the placements still settling', async () => {
+    const win = mutterWindow();
+    try {
+        await withFocus(win);
+        ext.TileWindow(2, 2, 0, 0, 0, 0);
+        assert.equal(win.handlers.size, 1);
+        ext.disable();
+        ext = null;
+        assert.equal(win.handlers.size, 0);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('a second tile of the same window replaces its placement', async () => {
+    const win = mutterWindow();
+    try {
+        await withFocus(win);
+        ext.TileWindow(2, 2, 0, 0, 0, 0);
+        ext.TileWindow(2, 2, 1, 1, 1, 1);
+        assert.equal(win.handlers.size, 1);
+        runSources();
+        assert.deepEqual(win.rect, {x: 960, y: 556, width: 960, height: 524});
+        assert.equal(win.handlers.size, 0);
+        assert.deepEqual(fake.staleRemovals, []);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('GetFocusedWindowRect answers the window and its work area as JSON',
+    async () => {
+        const win = mutterWindow({rect: {x: 10, y: 40, width: 640,
+            height: 480}});
+        try {
+            await withFocus(win);
+            assert.deepEqual(JSON.parse(ext.GetFocusedWindowRect()), {
+                ok: true, id: '42',
+                window: {x: 10, y: 40, width: 640, height: 480},
+                workArea: WORK_AREA, monitor: 1, maximized: 0,
+                fullscreen: false,
+            });
+            globalThis.global.display.focus_window = null;
+            assert.deepEqual(JSON.parse(ext.GetFocusedWindowRect()),
+                {ok: false});
+        } finally {
+            delete globalThis.global;
+        }
+    });
 
 /** The extension enabled with `wm` as the Shell's workspace manager. */
 async function withWorkspaces(wm, overrides = {}) {

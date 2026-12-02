@@ -433,6 +433,18 @@ For the Stream Deck's workspace page (contract 1.7):
 
 Both answer false for an index out of range.
 
+For the Stream Deck's tiling page (contract 1.8):
+
+- `GetFocusedWindowRect() -> s`: JSON with the focused window's frame,
+  the work area of its monitor, the monitor's index, its maximized flags
+  and whether it is fullscreen; `{"ok": false}` without a focused window.
+  The deck draws the window over its grid with it.
+- `TileWindow(i cols, i rows, i col1, i row1, i col2, i row2) -> b`
+  takes the window out of fullscreen and of its maximized state, places
+  it again while that state settles, and moves it back inside the work
+  area when the application keeps it larger than its box (a minimum
+  size). It answers false for a grid of fewer than one column or row.
+
 ## KeepassXC
 
 Per ERPLibre instance: `keepass_db`, `keepass_keyfile` (optional), `keepass_yubikey_slot` / `keepass_yubikey_serial` (optional), `keepass_entry`. Master password is held in memory for 5 minutes after a successful unlock.

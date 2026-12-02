@@ -457,6 +457,20 @@ Pour la page des espaces de travail du Stream Deck (contrat 1.7) :
 
 Les deux répondent faux pour un index hors limites.
 
+Pour la page de pavage du Stream Deck (contrat 1.8) :
+
+- `GetFocusedWindowRect() -> s` : un JSON avec le cadre de la fenêtre
+  active, la zone de travail de son écran, l'index de l'écran, ses
+  drapeaux de maximisation et si elle est en plein écran ;
+  `{"ok": false}` sans fenêtre active. Le deck s'en sert pour dessiner
+  la fenêtre sur sa grille.
+- `TileWindow(i cols, i rows, i col1, i row1, i col2, i row2) -> b`
+  sort la fenêtre du plein écran et de la maximisation, la replace
+  tant que cet état se stabilise, et la ramène dans la zone de travail
+  quand l'application la garde plus grande que sa boîte (une taille
+  minimale). Elle répond faux pour une grille de moins d'une colonne ou
+  d'une ligne.
+
 ## KeepassXC
 
 Par instance ERPLibre : `keepass_db`, `keepass_keyfile` (optionnel), `keepass_yubikey_slot` / `keepass_yubikey_serial` (optionnel), `keepass_entry`. Le mot de passe maître est gardé en mémoire 5 minutes après le déverrouillage.

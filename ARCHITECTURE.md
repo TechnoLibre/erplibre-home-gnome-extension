@@ -159,6 +159,15 @@ Used by:
   indicator reads, and the top-bar label both share; `RenameWorkspace`
   opens the indicator's own rename dialog (`openWorkspaceRename`), one
   at a time, and returns before the user types,
+- the deck's tiling page (`TileWindow`, `GetFocusedWindowRect`).
+  `lib/tile-window.js` computes the box of a pick from the work area of
+  the window's monitor (`tileBox`: corners clamped, each edge rounded
+  once), places the window (`TilePlacement`: out of fullscreen and
+  maximized, checked on its next size change and at 150 and 500 ms,
+  never in the turn that asked for the box; placed again when its size
+  is new, kept inside the work area when its client keeps one size
+  larger than the box; ended by `disable()`) and answers the
+  focused window's frame and work area (`focusedWindowRect`),
 - developers (`HotReload`, `DebugClaudeIndex`, `ListWindows`).
 
 ## Session modes

@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.7**
+**Contract version: 1.8**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -63,6 +63,8 @@ check it.
    | Method | In | Out |
    |---|---|---|
    | `TileWindow` | `iiiiii` | `b` |
+   | `GetFocusedWindowRect` | | `s` |
+   | `GetMonitorGeometry` | | `iiii` |
    | `ListTrackerTimers` | | `s` |
    | `ToggleTrackerTimer` | `s` | `b` |
    | `AddTrackerTimer` | | `s` |
@@ -131,6 +133,25 @@ check it.
    detail, is dropped. The window shows the entries newest first, the
    200 newest at most, as plain text: markup shows as typed, control
    characters are dropped, `detail` keeps its line breaks.
+
+   `TileWindow(gridCols, gridRows, col1, row1, col2, row2)` places the
+   focused window on the box of the cells `col1`..`col2` and
+   `row1`..`row2`, counted from 0, of a `gridCols` x `gridRows` grid over
+   the work area of the window's monitor: corners in either order and
+   clamped to the grid, each edge rounded once so adjacent boxes meet.
+   The window leaves fullscreen and its maximized state first; a window
+   its client keeps larger than the box is moved back inside the work
+   area. It answers false, and moves nothing, without a focused window
+   or when `gridCols` or `gridRows` is below 1. `GetFocusedWindowRect()`
+   answers `{"ok": true, "id": <text>, "window": <rect>, "workArea":
+   <rect>, "monitor": <index>, "maximized": <integer>, "fullscreen":
+   <bool>}`, `{"ok": false}` without a focused window: `window` its
+   frame, `workArea` the work area of its monitor, both `{"x", "y",
+   "width", "height"}` in the Shell's logical pixels, `maximized` its
+   Meta.MaximizeFlags (0 none, 1 horizontal, 2 vertical, 3 both).
+   `GetMonitorGeometry()` answers the work area of the primary monitor,
+   `x`, `y`, `width`, `height`, which the deck reads from an extension
+   older than 1.8.
 
    `GetWorkspaces()` answers the workspaces as the workspaces indicator
    shows them: `{"active": <index>, "count": <integer>, "workspaces":
@@ -586,6 +607,12 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.8:** the deck's tiling page: `GetFocusedWindowRect` reads the
+  focused window and its monitor's work area, `GetMonitorGeometry`
+  joins the table; `TileWindow` takes the window out of fullscreen,
+  keeps it inside the work area, clamps its corners and refuses a grid
+  without a cell.
 
 - **1.7:** the deck's workspace page: `GetWorkspaces` reads the
   workspaces, their names, colours, labels and cells, `RenameWorkspace`

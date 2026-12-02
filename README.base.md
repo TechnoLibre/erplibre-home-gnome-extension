@@ -575,6 +575,18 @@ For the Stream Deck's workspace page (contract 1.7):
 
 Both answer false for an index out of range.
 
+For the Stream Deck's tiling page (contract 1.8):
+
+- `GetFocusedWindowRect() -> s`: JSON with the focused window's frame,
+  the work area of its monitor, the monitor's index, its maximized flags
+  and whether it is fullscreen; `{"ok": false}` without a focused window.
+  The deck draws the window over its grid with it.
+- `TileWindow(i cols, i rows, i col1, i row1, i col2, i row2) -> b`
+  takes the window out of fullscreen and of its maximized state, places
+  it again while that state settles, and moves it back inside the work
+  area when the application keeps it larger than its box (a minimum
+  size). It answers false for a grid of fewer than one column or row.
+
 ## KeepassXC
 
 Per ERPLibre instance: `keepass_db`, `keepass_keyfile` (optional), `keepass_yubikey_slot` / `keepass_yubikey_serial` (optional), `keepass_entry`. Master password is held in memory for 5 minutes after a successful unlock.
@@ -930,6 +942,20 @@ Pour la page des espaces de travail du Stream Deck (contrat 1.7) :
 - `ActivateWorkspace(i index) -> b` : bascule vers cet espace de travail.
 
 Les deux répondent faux pour un index hors limites.
+
+Pour la page de pavage du Stream Deck (contrat 1.8) :
+
+- `GetFocusedWindowRect() -> s` : un JSON avec le cadre de la fenêtre
+  active, la zone de travail de son écran, l'index de l'écran, ses
+  drapeaux de maximisation et si elle est en plein écran ;
+  `{"ok": false}` sans fenêtre active. Le deck s'en sert pour dessiner
+  la fenêtre sur sa grille.
+- `TileWindow(i cols, i rows, i col1, i row1, i col2, i row2) -> b`
+  sort la fenêtre du plein écran et de la maximisation, la replace
+  tant que cet état se stabilise, et la ramène dans la zone de travail
+  quand l'application la garde plus grande que sa boîte (une taille
+  minimale). Elle répond faux pour une grille de moins d'une colonne ou
+  d'une ligne.
 
 ## KeepassXC
 
