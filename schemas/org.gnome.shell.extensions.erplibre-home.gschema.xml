@@ -12,15 +12,94 @@
     <key name="enable-network"    type="b"><default>true</default><summary>Enable network indicator</summary></key>
     <key name="enable-device"     type="b"><default>true</default><summary>Enable device indicator</summary></key>
     <key name="enable-summary"    type="b"><default>false</default><summary>Enable text-only summary indicator (compact "3↑ 1●" line in the top bar)</summary></key>
+    <key name="enable-workspaces" type="b"><default>true</default><summary>Enable workspaces indicator (the name of the active workspace in the top bar)</summary></key>
+    <key name="enable-terminals"  type="b"><default>true</default><summary>Enable terminals indicator (terminal windows, their screens, GPUs, shells and memory)</summary></key>
 
     <!-- Top-bar ordering -->
     <key name="button-order" type="as">
-      <default>['summary','device','network','erplibre','media','pencil','controller']</default>
+      <default>['workspaces','summary','device','network','erplibre','media','pencil','terminals','controller']</default>
       <summary>Order of indicators left to right in the top bar</summary>
     </key>
     <key name="panel-box" type="s">
       <default>"left"</default>
       <summary>Top-bar box to mount indicators in: left, center, or right (indicators are appended, so left = right edge of the left box, just before the centre clock)</summary>
+    </key>
+    <key name="panel-icon-spacing" type="i">
+      <range min="0" max="12"/>
+      <default>4</default>
+      <summary>Horizontal padding, in pixels on each side, of this extension's top-bar buttons (the theme uses 12)</summary>
+    </key>
+
+    <!-- Workspaces: per machine, never part of the git sync.
+         The names are GNOME's own workspace-names key of
+         org.gnome.desktop.wm.preferences. The layout goes with the
+         number of workspaces, which is the machine's own as well. -->
+    <key name="workspace-colors" type="as">
+      <default>[]</default>
+      <summary>Colour of each workspace in the workspaces indicator, by workspace index: #rrggbb, 'none' for the theme's colour, empty or invalid for the automatic colour (the palette in workspace order)</summary>
+    </key>
+    <key name="workspace-layout" type="s">
+      <choices>
+        <choice value="horizontal"/>
+        <choice value="vertical"/>
+        <choice value="grid"/>
+      </choices>
+      <default>"horizontal"</default>
+      <summary>Layout of the workspaces: horizontal (left to right, GNOME's own, left untouched), vertical (top to bottom) or grid (workspace-grid-fixed tells which side is set)</summary>
+    </key>
+    <key name="workspace-grid-fixed" type="s">
+      <choices>
+        <choice value="rows"/>
+        <choice value="columns"/>
+      </choices>
+      <default>"rows"</default>
+      <summary>Side of the grid layout that is set: rows (workspace-grid-rows rows, filled column by column, the columns following from the number of workspaces) or columns (workspace-grid-columns columns, filled row by row, the rows following)</summary>
+    </key>
+    <key name="workspace-grid-rows" type="i">
+      <range min="2" max="8"/>
+      <default>2</default>
+      <summary>Rows of the grid layout when workspace-grid-fixed is rows; the columns follow from the number of workspaces</summary>
+    </key>
+    <key name="workspace-grid-columns" type="i">
+      <range min="2" max="8"/>
+      <default>2</default>
+      <summary>Columns of the grid layout when workspace-grid-fixed is columns; the rows follow from the number of workspaces</summary>
+    </key>
+    <key name="workspace-grid-show-line" type="b">
+      <default>false</default>
+      <summary>In the grid layout, start each workspace's name with its line along the fixed side: its row (R2) when workspace-grid-fixed is rows, its column (C2) when it is columns. Applies to the workspaces indicator's top-bar label (the active workspace), its menu tiles, the label of each workspace in GetWorkspaces and the Stream Deck keys</summary>
+    </key>
+    <key name="keep-active-when-locked" type="b">
+      <default>true</default>
+      <summary>Keep the workspace layout, the grid switch animation and the grid's dynamic workspace policy running while the screen is locked; nothing else of the extension runs there. False: they stop at the lock and GNOME's own policy runs until the unlock, which in a grid on dynamic workspaces may remove an empty workspace in the middle and move the windows that follow to other cells</summary>
+    </key>
+
+    <!-- Terminals: per machine, never part of the git sync -->
+    <key name="terminal-app" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="ptyxis"/>
+        <choice value="gnome-terminal"/>
+        <choice value="kgx"/>
+      </choices>
+      <default>"auto"</default>
+      <summary>Terminal every "open in terminal" action starts: auto (the first of ptyxis, gnome-terminal, xterm, kgx found), or a named one, used when installed</summary>
+    </key>
+    <key name="terminals-sort" type="s">
+      <choices>
+        <choice value="monitor"/>
+        <choice value="memory"/>
+      </choices>
+      <default>"monitor"</default>
+      <summary>Order of the shells in the terminals indicator: monitor (grouped by terminal process) or memory (largest first)</summary>
+    </key>
+    <key name="terminal-layouts" type="s">
+      <default>""</default>
+      <summary>Saved layouts of terminal windows, JSON {"version": 1, "layouts": [...]}: per window its terminal, screen connector, workspace, rectangle relative to its screen, maximized and fullscreen states, and shell folders</summary>
+    </key>
+    <key name="terminal-layout-autorestore" type="s">
+      <default>""</default>
+      <summary>Name of the terminal layout restored once at the start of each session; empty = none</summary>
     </key>
 
     <!-- Catalogues (JSON serialised) -->

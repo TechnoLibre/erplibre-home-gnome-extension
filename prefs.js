@@ -20,11 +20,24 @@ import {POLL_S, ENROLL_METHODS} from './lib/inventory.js';
 import {isValidCidrV4} from './lib/network.js';
 import {InventoryPrefs, messageFor, statusText}
     from './lib/inventory-prefs.js';
+import {COLORS_KEY, NAMES_KEY, NO_COLOR, WM_PREFS_SCHEMA, autoColor,
+    colorFor, nameEntrySync, prefsWorkspaceCount, rgbaToHex, storedColor,
+    storedName, systemSettings, withColor,
+    withName} from './lib/workspaces.js';
+import {GRID_COLUMNS_KEY, GRID_COLUMNS_MAX, GRID_COLUMNS_MIN,
+    GRID_FIXED_KEY, GRID_FIXED_MODES, GRID_ROWS_KEY, GRID_ROWS_MAX,
+    GRID_ROWS_MIN, GRID_SHOW_LINE_KEY, KEEP_WHEN_LOCKED_KEY, LAYOUT_KEY,
+    LAYOUT_MODES, layoutPrefsState,
+    normalizeFixed, normalizeMode, useFixedGrid}
+    from './lib/workspace-layout.js';
+import {TERMINAL_APP_CHOICES} from './lib/terminal-app.js';
+import {deleteFromStore, parseLayouts} from './lib/terminal-layout.js';
+import {fill} from './lib/terminal-model.js';
 
 // Labels resolved at fillPreferencesWindow() time so _() is wired.
 const INDICATOR_IDS = [
     'controller', 'pencil', 'media', 'erplibre', 'network', 'device',
-    'summary',
+    'summary', 'workspaces', 'terminals',
 ];
 
 export default class ERPLibreHomePrefs extends ExtensionPreferences {
@@ -49,6 +62,8 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             network:    _('Network'),
             device:     _('Device'),
             summary:    _('Summary'),
+            workspaces: _('Workspaces'),
+            terminals:  _('Terminals'),
         };
         for (const id of INDICATOR_IDS) {
             const row = new Adw.SwitchRow({
@@ -61,6 +76,10 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             togglesGroup.add(row);
         }
         buttonsPage.add(togglesGroup);
+        buttonsPage.add(this._buildSpacingGroup(settings));
+        buttonsPage.add(this._buildWorkspaceLayoutGroup(settings));
+        buttonsPage.add(this._buildWorkspacesGroup(settings));
+        buttonsPage.add(this._buildTerminalGroup(settings));
 
         const orderGroup = new Adw.PreferencesGroup({
             title: _('Order in top bar'),
@@ -84,6 +103,26 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         window.add(this._buildLogPage(settings));
         window.add(this._buildHelpPage());
         window.add(this._buildAboutPage());
+    }
+
+    /**
+     * « Top bar » group: the side padding of this extension's buttons
+     * (`panel-icon-spacing`). The adjustment mirrors the schema range;
+     * the Shell restyles the mounted buttons on each change.
+     */
+    _buildSpacingGroup(settings) {
+        const group = new Adw.PreferencesGroup({title: _('Top bar')});
+        const row = new Adw.SpinRow({
+            title: _('Icon spacing'),
+            subtitle: _('Pixels on each side of each button. '
+                + 'Lower brings the icons closer; the theme uses 12.'),
+            adjustment: new Gtk.Adjustment({lower: 0, upper: 12,
+                step_increment: 1, page_increment: 2}),
+        });
+        settings.bind('panel-icon-spacing', row, 'value',
+            Gio.SettingsBindFlags.DEFAULT);
+        group.add(row);
+        return group;
     }
 
     _buildAboutPage() {
@@ -474,7 +513,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
 
     _refreshOrderList(list, settings) {
         const known = new Set(['controller','pencil','media','erplibre',
-            'network','device','summary']);
+            'network','device','summary','workspaces','terminals']);
         let order = settings.get_strv('button-order')
             .filter(id => known.has(id));
         for (const id of known)
@@ -524,6 +563,540 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
         }
     }
 
+    /**
+     * « Workspace layout » group: `workspace-layout` as a combo, then for
+     * a grid the side it fixes (`workspace-grid-fixed`, a combo), the
+     * size of that side (one spin row, written to `workspace-grid-rows`
+     * or `workspace-grid-columns` as the combo says), a switch for
+     * `workspace-grid-show-line` (each workspace's name starts with its
+     * row or column on the top-bar label, the menu tiles and the Stream
+     * Deck keys; titled after the fixed side),
+     * a switch for `keep-active-when-locked` outside the horizontal
+     * layout, and the number of workspaces (layoutPrefsState); the
+     * dynamic-workspaces note says which rule runs while the screen is
+     * locked, after that key. GNOME's own settings,
+     * dynamic-workspaces of org.gnome.mutter and num-workspaces of
+     * org.gnome.desktop.wm.preferences, are written by the two buttons
+     * only, on a click. The rows follow the keys while the window is
+     * open.
+     */
+    _buildWorkspaceLayoutGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: _('Workspace layout'),
+            description: _('How the workspaces are laid out. Mutter '
+                + 'follows it for the switch shortcuts (Ctrl+Alt+arrows) '
+                + 'and the workspaces indicator draws its menu from it.'),
+        });
+        const subtitles = {
+            horizontal: _('GNOME\'s own layout, left untouched.'),
+            vertical: _('GNOME Shell runs the switch animation, the '
+                + 'overview and the touchpad swipe top to bottom; the '
+                + 'workspace thumbnails and the switcher popup stay a '
+                + 'row. Ctrl+Alt+Up/Down switch; GNOME Shell ignores the '
+                + 'left/right shortcuts (Super+Page Up/Down) in this '
+                + 'layout.'),
+            grid: _('Ctrl+Alt+arrows move through the grid and the '
+                + 'switch slides the same way. The overview and the '
+                + 'touchpad swipe still show a single row.'),
+        };
+        const model = new Gtk.StringList();
+        for (const label of [_('Left to right'), _('Top to bottom'),
+            _('Grid')])
+            model.append(label);
+        const combo = new Adw.ComboRow({title: _('Workspace layout'), model});
+        group.add(combo);
+
+        const fixedModel = new Gtk.StringList();
+        for (const label of [_('Number of rows'), _('Number of columns')])
+            fixedModel.append(label);
+        const fixedCombo = new Adw.ComboRow({title: _('Fix'),
+            model: fixedModel});
+        group.add(fixedCombo);
+
+        // One spin row for the fixed side; its key follows the combo.
+        const sides = {
+            rows: {key: GRID_ROWS_KEY, min: GRID_ROWS_MIN,
+                max: GRID_ROWS_MAX, title: _('Rows'),
+                subtitle: _('The columns follow from the number of '
+                    + 'workspaces.'),
+                note: _('GNOME adds and removes workspaces as windows open '
+                    + 'and close. In a grid, the columns in use stay whole '
+                    + 'and one empty column stays on their right: the '
+                    + 'extension removes no workspace among them and '
+                    + 'inserts none. {lock} A fixed number keeps every '
+                    + 'workspace in place.'),
+                count: _('{n} workspaces: {cols} columns of {rows}.'),
+                lineTitle: _('Show the row number'),
+                lineSubtitle: _('Each workspace\'s name starts with its '
+                    + 'row, as in « R2 · Workspace 5 »: on the top-bar '
+                    + 'label, the menu tiles and the Stream Deck keys.')},
+            columns: {key: GRID_COLUMNS_KEY, min: GRID_COLUMNS_MIN,
+                max: GRID_COLUMNS_MAX, title: _('Columns'),
+                subtitle: _('The rows follow from the number of '
+                    + 'workspaces.'),
+                note: _('GNOME adds and removes workspaces as windows open '
+                    + 'and close. In a grid, the rows in use stay whole and '
+                    + 'one empty row stays below them: the extension removes '
+                    + 'no workspace among them and inserts none. {lock} A '
+                    + 'fixed number keeps every workspace in place.'),
+                count: _('{n} workspaces: {rows} rows of {cols}.'),
+                lineTitle: _('Show the column number'),
+                lineSubtitle: _('Each workspace\'s name starts with its '
+                    + 'column, as in « C2 · Workspace 5 »: on the top-bar '
+                    + 'label, the menu tiles and the Stream Deck keys.')},
+        };
+        const side = () => sides[normalizeFixed(
+            settings.get_string(GRID_FIXED_KEY))];
+        const sideAdjustment = new Gtk.Adjustment({lower: GRID_ROWS_MIN,
+            upper: GRID_ROWS_MAX, step_increment: 1, page_increment: 1});
+        const sideRow = new Adw.SpinRow({adjustment: sideAdjustment});
+        group.add(sideRow);
+
+        const lineRow = new Adw.SwitchRow();
+        group.add(lineRow);
+
+        // The note's {lock}: what runs while the screen is locked, after
+        // KEEP_WHEN_LOCKED_KEY.
+        const lockNotes = {
+            kept: _('While the screen is locked, the extension keeps this '
+                + 'rule.'),
+            gnome: _('While the screen is locked, GNOME\'s own rule '
+                + 'applies.'),
+        };
+        const keepRow = new Adw.SwitchRow({
+            title: _('Keep the workspace layout while the screen is locked'),
+            subtitle: _('On: the layout and its workspaces stay as they are '
+                + 'while the screen is locked, and nothing of the extension '
+                + 'shows on the lock screen. Off: GNOME\'s own layout and '
+                + 'rule run while the screen is locked; with dynamic '
+                + 'workspaces in a grid, GNOME may remove an empty '
+                + 'workspace in the middle and move the windows that '
+                + 'follow to other cells.'),
+        });
+        group.add(keepRow);
+
+        const mutter = systemSettings(Gio, 'org.gnome.mutter');
+        const wmPrefs = systemSettings(Gio, WM_PREFS_SCHEMA);
+        const fixedRow = new Adw.ActionRow({
+            title: _('Dynamic workspaces are on'),
+        });
+        const fixedBtn = new Gtk.Button({valign: Gtk.Align.CENTER});
+        fixedRow.add_suffix(fixedBtn);
+        group.add(fixedRow);
+
+        const dynamicRow = new Adw.ActionRow({
+            title: _('Fixed workspaces'),
+        });
+        const dynamicBtn = new Gtk.Button({
+            label: _('Back to dynamic workspaces'),
+            valign: Gtk.Align.CENTER,
+        });
+        dynamicRow.add_suffix(dynamicBtn);
+        group.add(dynamicRow);
+
+        const state = () => layoutPrefsState({
+            mode: settings.get_string(LAYOUT_KEY),
+            fixed: settings.get_string(GRID_FIXED_KEY),
+            rows: settings.get_int(GRID_ROWS_KEY),
+            columns: settings.get_int(GRID_COLUMNS_KEY),
+            dynamic: mutter && wmPrefs
+                ? mutter.get_boolean('dynamic-workspaces') : null,
+            numWorkspaces: wmPrefs?.get_int('num-workspaces') ?? 0,
+        });
+        const sync = () => {
+            const mode = normalizeMode(settings.get_string(LAYOUT_KEY));
+            const idx = LAYOUT_MODES.indexOf(mode);
+            if (combo.get_selected() !== idx) combo.set_selected(idx);
+            combo.set_subtitle(subtitles[mode]);
+            const st = state();
+            const fixedIdx = GRID_FIXED_MODES.indexOf(st.fixed);
+            if (fixedCombo.get_selected() !== fixedIdx)
+                fixedCombo.set_selected(fixedIdx);
+            const s = sides[st.fixed];
+            sideAdjustment.lower = s.min;
+            sideAdjustment.upper = s.max;
+            sideRow.set_title(s.title);
+            sideRow.set_subtitle(s.subtitle);
+            if (sideRow.get_value() !== st.span) sideRow.set_value(st.span);
+            fixedCombo.set_visible(st.showGrid);
+            sideRow.set_visible(st.showGrid);
+            lineRow.set_title(s.lineTitle);
+            lineRow.set_subtitle(s.lineSubtitle);
+            lineRow.set_visible(st.showGrid);
+            const showLine = settings.get_boolean(GRID_SHOW_LINE_KEY);
+            if (lineRow.get_active() !== showLine)
+                lineRow.set_active(showLine);
+            const keep = settings.get_boolean(KEEP_WHEN_LOCKED_KEY);
+            if (keepRow.get_active() !== keep) keepRow.set_active(keep);
+            keepRow.set_visible(mode !== 'horizontal');
+            fixedRow.set_visible(st.showFixed);
+            fixedRow.set_subtitle(fill(s.note,
+                {lock: keep ? lockNotes.kept : lockNotes.gnome}));
+            fixedBtn.set_label(fill(
+                _('Use {rows} × {cols} fixed workspaces'),
+                {rows: st.rows, cols: st.columns}));
+            dynamicRow.set_visible(st.showDynamic);
+            dynamicRow.set_subtitle(fill(s.count,
+                {n: wmPrefs?.get_int('num-workspaces') ?? 0,
+                    rows: st.gridRows, cols: st.gridColumns}));
+        };
+        combo.connect('notify::selected', () => {
+            const value = LAYOUT_MODES[combo.get_selected()] ?? 'horizontal';
+            if (settings.get_string(LAYOUT_KEY) !== value)
+                settings.set_string(LAYOUT_KEY, value);
+        });
+        fixedCombo.connect('notify::selected', () => {
+            const value = GRID_FIXED_MODES[fixedCombo.get_selected()];
+            if (value && settings.get_string(GRID_FIXED_KEY) !== value)
+                settings.set_string(GRID_FIXED_KEY, value);
+        });
+        sideRow.connect('notify::value', () => {
+            const {key} = side();
+            const value = Math.round(sideRow.get_value());
+            if (settings.get_int(key) !== value) settings.set_int(key, value);
+        });
+        lineRow.connect('notify::active', () => {
+            const value = lineRow.get_active();
+            if (settings.get_boolean(GRID_SHOW_LINE_KEY) !== value)
+                settings.set_boolean(GRID_SHOW_LINE_KEY, value);
+        });
+        keepRow.connect('notify::active', () => {
+            const value = keepRow.get_active();
+            if (settings.get_boolean(KEEP_WHEN_LOCKED_KEY) !== value)
+                settings.set_boolean(KEEP_WHEN_LOCKED_KEY, value);
+        });
+        fixedBtn.connect('clicked', () => {
+            const st = state();
+            useFixedGrid(wmPrefs, mutter, st.rows, st.columns);
+        });
+        dynamicBtn.connect('clicked',
+            () => mutter.set_boolean('dynamic-workspaces', true));
+
+        const sigs = [
+            [settings, settings.connect(`changed::${LAYOUT_KEY}`, sync)],
+            ...[GRID_FIXED_KEY, GRID_ROWS_KEY, GRID_COLUMNS_KEY,
+                GRID_SHOW_LINE_KEY, KEEP_WHEN_LOCKED_KEY].map(key =>
+                [settings, settings.connect(`changed::${key}`, sync)]),
+        ];
+        if (mutter) {
+            sigs.push([mutter,
+                mutter.connect('changed::dynamic-workspaces', sync)]);
+        }
+        if (wmPrefs) {
+            sigs.push([wmPrefs,
+                wmPrefs.connect('changed::num-workspaces', sync)]);
+        }
+        group.connect('destroy', () => {
+            for (const [obj, id] of sigs) obj.disconnect(id);
+        });
+        sync();
+        return group;
+    }
+
+    /**
+     * The workspaces' names and colours, one row per workspace (see
+     * prefsWorkspaceCount for how many). Each name entry writes
+     * `workspace-names` of org.gnome.desktop.wm.preferences when applied,
+     * the key GNOME shares with the overview and Workspace Indicator; a
+     * colour button writes `workspace-colors` as `#rrggbb`, a theme
+     * button writes NO_COLOR and a reset button empties that workspace's
+     * entry (automatic colour, see lib/workspaces.js). Rows follow
+     * both keys while the window is open, except a name being edited.
+     * Without the GNOME schema the group only says so.
+     */
+    _buildWorkspacesGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: _('Workspaces'),
+            description: _('Names and colours of the workspaces, shown by '
+                + 'the workspaces indicator. The names are GNOME\'s own, '
+                + 'shared with the overview and the Workspace Indicator '
+                + 'extension; an empty name shows the default one. A '
+                + 'workspace without a colour of its own takes the next '
+                + 'colour of the palette, in workspace order. The '
+                + 'list follows the fixed number of workspaces, or the ones '
+                + 'already named or coloured: with dynamic workspaces, the '
+                + 'indicator\'s Rename workspaces… dialog reaches every '
+                + 'open one.'),
+        });
+        const wmPrefs = systemSettings(Gio, WM_PREFS_SCHEMA);
+        if (!wmPrefs) {
+            group.add(new Adw.ActionRow({
+                title: _('GNOME workspace settings are not installed'),
+            }));
+            return group;
+        }
+
+        const count = prefsWorkspaceCount(
+            wmPrefs.get_int('num-workspaces'),
+            wmPrefs.get_strv(NAMES_KEY), settings.get_strv(COLORS_KEY));
+        const syncs = [];
+        for (let i = 0; i < count; i++)
+            syncs.push(this._workspaceRows(group, settings, wmPrefs, i));
+
+        const sigs = [
+            [wmPrefs, wmPrefs.connect(`changed::${NAMES_KEY}`,
+                () => syncs.forEach(s => s.names()))],
+            [settings, settings.connect(`changed::${COLORS_KEY}`,
+                () => syncs.forEach(s => s.colors()))],
+        ];
+        group.connect('destroy', () => {
+            for (const [obj, id] of sigs) obj.disconnect(id);
+        });
+        return group;
+    }
+
+    /**
+     * The rows of workspace `index` in `group`: an entry for its name,
+     * then its colour. Returns {names, colors}, the functions that bring
+     * each row back to its key.
+     */
+    _workspaceRows(group, settings, wmPrefs, index) {
+        const title = fill(_('Workspace {n}'), {n: index + 1});
+        const nameRow = new Adw.EntryRow({
+            title, use_markup: false, show_apply_button: true,
+        });
+        // A change of the key, from another row or from the Shell, leaves
+        // a row holding a pending edit as it is (nameEntrySync).
+        const entry = nameEntrySync();
+        const names = () => {
+            const text = entry.sync(
+                storedName(wmPrefs.get_strv(NAMES_KEY), index),
+                nameRow.get_text());
+            if (text !== null) nameRow.set_text(text);
+        };
+        nameRow.connect('apply', () => {
+            wmPrefs.set_strv(NAMES_KEY, withName(
+                wmPrefs.get_strv(NAMES_KEY), index, nameRow.get_text()));
+            entry.applied();
+            names();
+        });
+        group.add(nameRow);
+
+        const colorRow = new Adw.ActionRow({
+            title: fill(_('Colour of {name}'), {name: title}),
+        });
+        // Gtk.ColorDialogButton comes with GTK 4.10; Gtk.ColorButton
+        // stands in for it on an older GTK.
+        const colorBtn = Gtk.ColorDialogButton
+            ? new Gtk.ColorDialogButton({
+                dialog: new Gtk.ColorDialog({with_alpha: false}),
+                valign: Gtk.Align.CENTER})
+            : new Gtk.ColorButton({use_alpha: false,
+                valign: Gtk.Align.CENTER});
+        const themeBtn = new Gtk.ToggleButton({
+            icon_name: 'action-unavailable-symbolic',
+            tooltip_text: _('Theme colour'),
+            valign: Gtk.Align.CENTER,
+        });
+        const clearBtn = new Gtk.Button({
+            icon_name: 'edit-undo-symbolic',
+            tooltip_text: _('Automatic (in order)'),
+            valign: Gtk.Align.CENTER,
+        });
+        colorRow.add_suffix(colorBtn);
+        colorRow.add_suffix(themeBtn);
+        colorRow.add_suffix(clearBtn);
+        group.add(colorRow);
+
+        const setColor = color => settings.set_strv(COLORS_KEY,
+            withColor(settings.get_strv(COLORS_KEY), index, color));
+        // `syncing` drops the notify::rgba and toggled signals the key's
+        // own update raises. The theme's colour shows a fully transparent
+        // swatch: the dialog has no alpha, so every colour it returns
+        // differs from that swatch and raises notify::rgba. An automatic
+        // colour shows its effective colour: picking that very colour
+        // raises nothing, and the workspace keeps the same colour anyway.
+        let syncing = false;
+        const colors = () => {
+            const stored = storedColor(settings.get_strv(COLORS_KEY), index);
+            const color = colorFor(settings.get_strv(COLORS_KEY), index);
+            if (stored === NO_COLOR)
+                colorRow.set_subtitle(_('Theme colour'));
+            else if (stored === '')
+                colorRow.set_subtitle(fill(_('Automatic: {color}'),
+                    {color: autoColor(index)}));
+            else
+                colorRow.set_subtitle(fill(_('Custom: {color}'), {color}));
+            const rgba = new Gdk.RGBA();
+            if (!color) {
+                rgba.alpha = 0;
+            } else if (!rgba.parse(color)) {
+                return;
+            }
+            syncing = true;
+            try {
+                colorBtn.set_rgba(rgba);
+                themeBtn.set_active(stored === NO_COLOR);
+                clearBtn.set_sensitive(stored !== '');
+            } finally {
+                syncing = false;
+            }
+        };
+        colorBtn.connect('notify::rgba', () => {
+            if (!syncing) setColor(rgbaToHex(colorBtn.get_rgba()));
+        });
+        // Released, the theme button returns the workspace to automatic.
+        themeBtn.connect('toggled', () => {
+            if (!syncing) setColor(themeBtn.get_active() ? NO_COLOR : '');
+        });
+        clearBtn.connect('clicked', () => setColor(''));
+
+        names();
+        colors();
+        return {names, colors};
+    }
+
+    /**
+     * The `terminal-app` key as a combo row, one entry per value of
+     * TERMINAL_APP_CHOICES. Every indicator that opens a terminal reads
+     * the key at the click, so a change applies at once. The saved
+     * layouts follow (_addLayoutRows).
+     */
+    _buildTerminalGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: _('Terminals'),
+            description: _('Terminal opened by every "open in terminal" '
+                + 'action and by the terminals indicator. A terminal that '
+                + 'is not installed falls back to automatic.'),
+        });
+        const labels = {
+            'auto': _('Automatic (ptyxis, gnome-terminal, xterm, then kgx)'),
+            'ptyxis': 'Ptyxis',
+            'gnome-terminal': 'GNOME Terminal',
+            'kgx': 'Console (kgx)',
+        };
+        const model = new Gtk.StringList();
+        for (const value of TERMINAL_APP_CHOICES) model.append(labels[value]);
+        const row = new Adw.ComboRow({title: _('Terminal application'),
+            model});
+        const apply = () => {
+            const idx = Math.max(0, TERMINAL_APP_CHOICES.indexOf(
+                settings.get_string('terminal-app')));
+            if (row.get_selected() !== idx) row.set_selected(idx);
+        };
+        apply();
+        row.connect('notify::selected', () => {
+            const value = TERMINAL_APP_CHOICES[row.get_selected()] || 'auto';
+            if (settings.get_string('terminal-app') !== value)
+                settings.set_string('terminal-app', value);
+        });
+        const sig = settings.connect('changed::terminal-app', apply);
+        group.connect('destroy', () => settings.disconnect(sig));
+        group.add(row);
+        this._addLayoutRows(group, settings);
+        return group;
+    }
+
+    /**
+     * The saved terminal layouts in `group`: a combo row choosing the one
+     * restored at login (`terminal-layout-autorestore`, Off = ''), then
+     * one row per layout of `terminal-layouts` with a Delete button that
+     * asks for a second click within 5 s. Both rebuild when either key
+     * changes; a store written by a newer version shows one row and no
+     * button. The combo shows Off for a name no layout has, without
+     * clearing the key.
+     */
+    _addLayoutRows(group, settings) {
+        const model = new Gtk.StringList();
+        const autoRow = new Adw.ComboRow({
+            title: _('Restore at login'),
+            subtitle: _('Terminal layout restored once when the session '
+                + 'starts. Layouts are saved from the terminals menu.'),
+            model,
+        });
+        group.add(autoRow);
+        let names = [];
+        let rows = [];
+        let syncing = false;
+        const timers = new Set();
+        const clearTimers = () => {
+            for (const id of timers) GLib.source_remove(id);
+            timers.clear();
+        };
+        const rebuild = () => {
+            const store = parseLayouts(
+                settings.get_string('terminal-layouts'));
+            names = store.layouts.map(l => l.name);
+            const auto = settings.get_string('terminal-layout-autorestore');
+            syncing = true;
+            try {
+                model.splice(0, model.get_n_items(), [_('Off'), ...names]);
+                autoRow.set_selected(Math.max(0, names.indexOf(auto) + 1));
+            } finally {
+                syncing = false;
+            }
+            clearTimers();
+            for (const r of rows) group.remove(r);
+            rows = store.newer
+                ? [new Adw.ActionRow({title: _('Saved by a newer version '
+                    + 'of the extension')})]
+                : store.layouts.map(l =>
+                    this._layoutRow(l, settings, timers));
+            for (const r of rows) group.add(r);
+        };
+        autoRow.connect('notify::selected', () => {
+            if (syncing) return;
+            const i = autoRow.get_selected();
+            const value = i > 0 ? names[i - 1] ?? '' : '';
+            if (settings.get_string('terminal-layout-autorestore') !== value)
+                settings.set_string('terminal-layout-autorestore', value);
+        });
+        const sigs = ['terminal-layouts', 'terminal-layout-autorestore']
+            .map(k => settings.connect(`changed::${k}`, rebuild));
+        group.connect('destroy', () => {
+            clearTimers();
+            for (const id of sigs) settings.disconnect(id);
+        });
+        rebuild();
+    }
+
+    /**
+     * The row of saved layout `layout`: its name, its window count and
+     * when it was saved, and a Delete button. Deleting also clears the
+     * restore at login when it names this layout. The button's 5 s timer
+     * goes into `timers`, which the caller clears on rebuild.
+     */
+    _layoutRow(layout, settings, timers) {
+        let when = '';
+        try {
+            when = GLib.DateTime.new_from_iso8601(layout.savedAt, null)
+                ?.to_local()?.format('%Y-%m-%d %H:%M') ?? '';
+        } catch (_e) {}
+        const count = fill(_('{n} window(s)'), {n: layout.windows.length});
+        const row = new Adw.ActionRow({title: layout.name,
+            subtitle: when ? `${count} · ${when}` : count});
+        const del = new Gtk.Button({label: _('Delete'),
+            valign: Gtk.Align.CENTER});
+        let confirmId = 0;
+        del.connect('clicked', () => {
+            if (!confirmId) {
+                del.set_label(_('Confirm deletion'));
+                confirmId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT,
+                    5, () => {
+                        timers.delete(confirmId);
+                        confirmId = 0;
+                        del.set_label(_('Delete'));
+                        return GLib.SOURCE_REMOVE;
+                    });
+                timers.add(confirmId);
+                return;
+            }
+            GLib.source_remove(confirmId);
+            timers.delete(confirmId);
+            confirmId = 0;
+            const res = deleteFromStore(
+                settings.get_string('terminal-layouts'), layout.name);
+            if (!res) return;
+            if (settings.get_string('terminal-layout-autorestore')
+                === layout.name)
+                settings.set_string('terminal-layout-autorestore', '');
+            if (res.removed)
+                settings.set_string('terminal-layouts', res.text);
+        });
+        row.add_suffix(del);
+        return row;
+    }
+
     _buildThemingPage(settings) {
         const page = new Adw.PreferencesPage({
             title: _('Theming'), icon_name: 'preferences-color-symbolic',
@@ -547,8 +1120,9 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
 
         const orientRow = new Adw.ComboRow({
             title: _('Stack direction'),
-            subtitle: _('Vertical: stack beside icon, up to 3, centered '
-                + 'when alone.\nHorizontal: single row beside icon.'),
+            subtitle: _('Up to 2 counts, in one rounded group with the '
+                + 'icon.\nVertical: stacked right of the icon.\n'
+                + 'Horizontal: in a row right of the icon.'),
         });
         const orientModel = new Gtk.StringList();
         orientModel.append(_('Vertical'));
@@ -579,6 +1153,7 @@ export default class ERPLibreHomePrefs extends ExtensionPreferences {
             ['erplibre',   'network-server-symbolic'],
             ['network',    'network-wired-symbolic'],
             ['device',     'input-tablet-symbolic'],
+            ['terminals',  'utilities-terminal-symbolic'],
         ];
 
         for (const [id, defaultIcon] of indicators) {

@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.5**
+**Contract version: 1.7**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -40,6 +40,10 @@ check it.
    - `po/compile_locales.py`, which needs `polib`; the others need only
      the standard library.
 
+   `tools/pick-color.js` is the extension's own: the workspaces
+   indicator runs it under `gjs -m`, and ERPLibre neither runs nor
+   installs it apart from the checkout.
+
    `tools/gsettings_strv.py` is imported, not run: it exports
    `parse_strv` and `format_strv`, which read and write a GSettings string
    array in both forms `@as []` and `['a', 'b']`.
@@ -78,9 +82,79 @@ check it.
    | `HotExit` | | `b` |
    | `ListPaths` | | `s` |
    | `ListDevices` | | `s` |
+   | `TrackerStatus` | | `s` |
+   | `AddTrackerTimerWithReason` | | `s` |
+   | `ShowProbeLog` | `ss` | `b` |
+   | `ShowAlertHistory` | `s` | `b` |
+   | `GetWorkspaces` | | `s` |
+   | `RenameWorkspace` | `i` | `b` |
+   | `ActivateWorkspace` | `i` | `b` |
 
    The interface's other methods serve the extension's own menus and
    tests and may change freely.
+
+   The object is exported while the extension is enabled and the screen
+   is unlocked. On the lock screen it is not, even though the extension
+   stays enabled there (`session-modes` lists `unlock-dialog`): every
+   call fails as it does while the extension is disabled, and the object
+   is exported again at the unlock.
+
+   The Tracker methods drive the third-party extension
+   `tracker@aliakseiz.github.com`. `ListTrackerTimers`, `AddTrackerTimer`
+   and `ResetAllTrackerTimers` answer `[]`, empty text and false on any
+   failure. `TrackerStatus` answers `{"ok": <bool>, "reason": <reason>,
+   "state": <integer>, "timers": [{"id", "name", "running", "elapsed"}]}`
+   and `AddTrackerTimerWithReason` answers `{"ok": <bool>, "reason":
+   <reason>, "id": <text>}`, `id` empty and `timers` empty unless `ok`.
+   `state` is the Shell's ExtensionState of the Tracker, -1 when absent.
+   `<reason>` is empty when `ok`, otherwise one of `tracker_absent` (the
+   Shell does not know the Tracker), `tracker_disabled` (installed, not
+   enabled), `tracker_error` (the Shell failed to load it or it does not
+   support this Shell) and `tracker_api_changed` (enabled, but its
+   private members are gone, or adding a timer adds none); a reader
+   takes a reason it does not know as a failure.
+
+   `ShowProbeLog(probe_id, payload_json)` opens, in the Shell, a window
+   with the log of one probe; `ShowAlertHistory(payload_json)` one with
+   the alert history of every probe. A new window replaces the open one.
+   Both answer false, and open nothing, when the payload is refused:
+   `probe_id` not of the pattern `[a-z][a-z0-9_.-]{0,63}`, a payload over
+   65536 bytes of UTF-8, or not a JSON object. `ShowProbeLog`'s payload
+   is `{"title": <text>, "state": <state>, "summary": <text>, "entries":
+   [<entry>]}`, `state` one of `ok`, `degraded`, `broken`, `unknown`;
+   `ShowAlertHistory`'s is `{"title": <text>, "entries": [<entry>]}`,
+   each entry also carrying `probe_id` and `probe_title`. `<entry>` is
+   `{"time": <number>, "severity": <severity>, "message": <text>,
+   "detail": <text>}`, `time` in seconds since the epoch, `severity` one
+   of `info`, `ok`, `degraded`, `broken`. Every key is optional but
+   `time`; an entry without a valid `time`, or without message nor
+   detail, is dropped. The window shows the entries newest first, the
+   200 newest at most, as plain text: markup shows as typed, control
+   characters are dropped, `detail` keeps its line breaks.
+
+   `GetWorkspaces()` answers the workspaces as the workspaces indicator
+   shows them: `{"active": <index>, "count": <integer>, "workspaces":
+   [<workspace>], "layout": {"mode", "fixed", "rows", "columns",
+   "vertical"}, "dynamic": <bool>}`, `{}` when the Shell gives no
+   workspace manager. A `<workspace>` is `{"index", "name", "color",
+   "label", "row", "col"}`: `name` the shown name (the stored one, else
+   the translated « Workspace N »), `color` the `#rrggbb` it is drawn in
+   or empty for the theme's colour, `label` the name as the top bar
+   would show it on that workspace (cut to 32 characters, preceded in a
+   grid with `workspace-grid-show-line` on by that workspace's own line
+   along the fixed side, « R2 · » or « C2 · », translated; the name
+   alone otherwise),
+   `row` and `col` its cell in Mutter's grid, from 0. `mode` is
+   `horizontal`, `vertical` or `grid`; `fixed` is `rows` or `columns` in
+   the grid, empty otherwise; `rows` and `columns` are resolved for the
+   count; `vertical` is true when the grid fills column by column;
+   `dynamic` is GNOME's `dynamic-workspaces`. Indexes count from 0.
+   `RenameWorkspace(index)` opens the indicator's rename dialog for that
+   workspace, -1 for the active one, and answers at once, before the
+   user types; a new dialog replaces the open one. `ActivateWorkspace(
+   index)` switches to that workspace. Both answer false, and do
+   nothing, for an index out of range; `RenameWorkspace` also when the
+   dialog cannot open.
 4. **Hot reload.** The copies `HotReload` loads are named
    `erplibre-home-reload-*@technolibre.ca` in the user's extensions
    directory; ERPLibre's clean-up removes that prefix.
@@ -209,7 +283,17 @@ check it.
    - the systemd user unit `erplibre-home-streamdeck.service`, in
      `$XDG_CONFIG_HOME/systemd/user/`, runs the deck program; its exit
      codes 2 (deck held by another program) and 3 (no deck with keys that
-     show images) are final, not restarted;
+     show images) are final, not restarted; the device indicator's hot
+     reload of the deck code sends SIGHUP to the unit's main process
+     (`systemctl --user kill --kill-who=main -s HUP`) only when that
+     process catches SIGHUP (`SigCgt` of `/proc/<pid>/status`) and the
+     deck lock does not name `controller` under its pid, and restarts the
+     unit otherwise; after the signal it reads the unit's journal for
+     the deck program's hot reload lines, `SIGHUP, reloading`,
+     `SIGHUP: hot reload refused, old code kept: <problem>`,
+     `SIGHUP: same files as the refused reload` and `start after a hot
+     reload failed`, and a change to their wording leaves the notice at
+     "no answer";
    - the messages name `make erplibre_home_streamdeck_install` as the
      install command;
    - `$XDG_CONFIG_HOME/erplibre-home/streamdeck.conf`, read by
@@ -441,8 +525,8 @@ no path, no environment variable, no command, no plugin to turn on.
 every 900 s otherwise, or every `heartbeat_s` of the last reply; one at a
 time per destination. A call is abandoned after 10 s and counts as
 offline: its events wait in the queue of the destination, which keeps
-1000 events or 30 days, the oldest dropping first. The extension is
-disabled at each screen lock, logout or GNOME Shell restart: at its next
+1000 events or 30 days, the oldest dropping first. The inventory service
+stops at each screen lock, logout or GNOME Shell restart: at its next
 start it compares the decks and the deck service with those it last saw,
 and reports a difference as events dated at that start. A destination
 whose token leaves the keyring queues nothing more; still without one
@@ -502,6 +586,15 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.7:** the deck's workspace page: `GetWorkspaces` reads the
+  workspaces, their names, colours, labels and cells, `RenameWorkspace`
+  opens the rename dialog and `ActivateWorkspace` switches workspace.
+
+- **1.6:** the deck doctor: `TrackerStatus` and
+  `AddTrackerTimerWithReason` give the Tracker's failure reason,
+  `ShowProbeLog` and `ShowAlertHistory` open the surveillance logs; the
+  Tracker methods of 1.5 answer as before.
 
 - **1.5:** the deck directory: the controller, the deck program and its
   plugins are read from `script/stream_deck/deck/`, the clone of the

@@ -31,7 +31,9 @@ Stream Deck features: see [Inside ERPLibre](#inside-erplibre).
 | media       | `video-x-generic-symbolic`    | Curated video / audio list opened via browser, `mpv --start=<position>`, VLC or Spotify |
 | erplibre    | `network-server-symbolic`     | Local + remote ERPLibre instances; KeepassXC-driven Selenium / xdotool login |
 | network     | `network-wired-symbolic`      | SSH host discovery (`nmap -p22` or `nc` fallback) + `~/.ssh/config` hosts    |
-| device      | `input-tablet-symbolic`       | List of Elgato Stream Deck USB devices, launch / restart controller daemon  |
+| device      | `input-tablet-symbolic`       | List of Elgato Stream Deck USB devices; start / restart of the deck program, hot reload of its code and of this extension |
+| workspaces  | none (text)                   | Name of the active workspace, coloured; the workspaces as tiles laid out as Mutter lays them out (row, column or grid), click to switch; rename one or all (GNOME's own names), colour (automatic in workspace order, the theme's, the palette or a custom colour from a colour chooser), link to prefs |
+| terminals   | `utilities-terminal-symbolic` | Terminal windows by screen (connector, monitor, GPU driving it), shells with folder, command and memory; new terminal, focus, close after confirmation; save and restore named layouts of the terminal windows |
 
 Each indicator can be toggled in the preferences window. Without ERPLibre
 around the extension, everything works except what starts ERPLibre's
@@ -45,8 +47,10 @@ It needs GNOME Shell 45 to 51 (the `shell-version` list of
 `metadata.json`: the Shell refuses another major), git,
 `glib-compile-schemas` (package
 `libglib2.0-bin` on Debian and Ubuntu) and, for the translations, `msgfmt`
-(package `gettext`). The indicators call `gnome-terminal`, `nmap` or `nc`,
-`mpv`, `keepassxc-cli` and `xdotool` when they are present. Clone the
+(package `gettext`). The indicators call a terminal (`ptyxis`,
+`gnome-terminal`, `xterm` or `kgx`, chosen by `terminal-app`), `nmap` or `nc`,
+`mpv`, `keepassxc-cli` and `xdotool` when they are present; the custom
+colour of a workspace needs `gjs` and GTK 4 (`gir1.2-gtk-4.0`). Clone the
 repository anywhere, compile the schema and the translations, and link
 the clone into the user's extensions directory under its UUID:
 
@@ -128,10 +132,15 @@ Pages: Buttons, Pencil, Media, ERPLibre, Network, Odoo inventory, Theming, Advan
 
 Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 
-- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary` (booleans; `enable-summary` defaults to `false`)
+- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary`, `enable-workspaces`, `enable-terminals` (booleans; `enable-summary` defaults to `false`)
 - `enable-film` (`b`), `films` (`s`) — deprecated, read once by the v1→v2 migration into `enable-media` and `media`
+- `terminal-app` (`s`: `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — the terminal every "open in terminal" action starts; `auto` takes the first of ptyxis, gnome-terminal, xterm, kgx, and a named terminal that is not installed falls back to `auto`; `terminals-sort` (`s`: `monitor`, `memory`) — order of the shells in the terminals menu; both stay out of the git sync
+- `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — the saved layouts of terminal windows; `terminal-layout-autorestore` (`s`) — the name of the layout restored at login, empty = none; both stay out of the git sync
+- `workspace-colors` (`as`, by workspace index) — the colour of each workspace in the workspaces indicator: `#rrggbb`, `none` for the theme's colour, empty (or missing, or invalid) for the automatic colour, the palette taken in workspace order (workspace 1 gets the first colour); stays out of the git sync. The names are not a key of this extension: they are GNOME's `workspace-names` of `org.gnome.desktop.wm.preferences`, shared with the overview and the Workspace Indicator extension
+- `workspace-layout` (`s`: `horizontal`, `vertical`, `grid`, default `horizontal`), `workspace-grid-fixed` (`s`: `rows`, `columns`, default `rows`: the side of the grid that is set), `workspace-grid-rows` and `workspace-grid-columns` (`i`, 2 to 8, default `2`), `workspace-grid-show-line` (`b`, default `false`: in a grid, each workspace's name starts with its row or column on the top-bar label, the menu tiles and the Stream Deck keys), `keep-active-when-locked` (`b`, default `true`: the layout keeps running while the screen is locked) — the layout of the workspaces, see [Workspace layout](#workspace-layout); all six stay out of the git sync
 - `button-order` (`as`) — left-to-right ordering
 - `panel-box` (`s`, default `left`) — `left` (right edge of the left section, just before the centre clock), `center` or `right`
+- `panel-icon-spacing` (`i`, 0 to 12, default `4`) — padding in pixels on each side of this extension's top-bar buttons (the theme uses 12); lower brings the icons closer; set from Buttons → Top bar → Icon spacing, applied live; stays out of the git sync
 - `paths`, `media`, `instances` (`s`, JSON arrays)
 - `recent-paths` (`s`, JSON array) — the paths the pencil launched last, at most 10
 - `media-active-tab` (`s`: `all`, `video`, `audio`), `media-sort-mode` (`s`: `last_played`, `alpha`, `play_count`, `rating`, `added`), `media-group-by` (`s`: `none`, `artist`, `album`, `genre`, `year`) — the media menu and library views
@@ -181,8 +190,8 @@ file.
 While Odoo is down or slow, the events wait in a queue per destination
 (1000 events or 30 days) and reach Odoo with the time they happened: GNOME
 Shell never waits for Odoo. A deck plugged or unplugged while the
-extension is off (screen locked, session closed) is reported at its next
-start, dated then. The wire protocol is in
+inventory is stopped (screen locked, session closed) is reported at its
+next start, dated then. The wire protocol is in
 [CONTRACT.md](CONTRACT.md), section « Odoo inventory ».
 
 ### Odoo configuration
@@ -222,8 +231,16 @@ replaced there: the layout of another model, edited by hand, stays.
 
 ## Icon badges
 
-Each visible indicator decorates its top-bar icon with a small circular
-count badge:
+Each visible indicator decorates its top-bar icon with small coloured
+count badges, at most two, placed right of the icon: stacked with
+`badge-orientation` `vertical` (the default), in a smaller font so that
+two of them fit the top bar's height, side by side with
+`horizontal`. While a count shows, the icon and its counts sit in one
+rounded pill tinted with the most urgent count's colour, so a count
+always reads as belonging to the icon on its left; an icon without a
+count stays plain.
+
+Per indicator:
 
 - **controller** — number of Stream Deck devices currently detected
 - **pencil** — first badge: configured paths; second badge (only when
@@ -238,6 +255,134 @@ count badge:
 
 The pencil dropdown also shows a per-row badge with the same colour for
 each path that has running Claude sessions.
+
+## Terminal layouts
+
+**Save layout…** in the terminals menu records, under a name (the
+number of screens is proposed), each ptyxis, gnome-terminal and kgx
+window: its terminal, its screen by connector (`eDP-1`, `DP-3`…), its
+workspace, its rectangle relative to that screen, its maximized and
+fullscreen states, and the folders of its shells. **Layouts** restores
+or deletes a saved one; replacing or deleting asks first.
+
+A restore first moves the open terminal windows that match a saved one
+(same terminal, then a matching title, then the nearest), then opens the
+others one at a time, at most 20, and places each when it appears. A
+saved window with folders only takes an open window whose title is the
+same or names one of its folders; otherwise it opens anew, so its
+folders are not lost. The windows are placed workspace by workspace,
+in ascending order: with dynamic workspaces, a missing workspace takes
+the empty last one or a new one after it, so windows saved together stay
+together and the order of the workspaces is kept, without leaving an
+empty workspace that GNOME would remove under them. A window saved on
+every workspace by its own request is put back on every workspace; one
+that was there only because it sat on a secondary screen, while
+workspaces span the primary screen only, is not. A screen of another
+size than the saved one gets the rectangles scaled to it.
+gnome-terminal reopens the extra folders as tabs of the new window,
+ptyxis adds them as tabs once the window is focused, kgx opens up to two
+extra windows. A window whose screen is absent goes to the primary
+screen, inside its bounds, and the closing notification counts it.
+
+The folders are approximate: no terminal tells which tab is in which
+window. A window gets the folder its title names, when one does; the
+other folders of its terminal process are spread over its windows, so a
+restore may regroup tabs differently.
+
+**Restore at login** (Terminals group of the preferences) names a layout
+restored once per session, five seconds after the first start of the
+terminals indicator; a screen unlock or a reload does not restore again.
+The session is the GNOME Shell process, identified by its start time,
+so a runtime directory that outlives a logout (lingering, another open
+session) does not prevent the next restore, and an indicator rebuilt
+during the five seconds (panel rearranged, settings synchronised)
+restores in its place.
+
+## Workspace layout
+
+Buttons → Workspace layout lays the workspaces out left to right
+(GNOME's own layout, which the extension then leaves untouched), top to
+bottom, or in a grid. The layout is Mutter's: the switch shortcuts move
+through it, and the workspaces indicator draws its menu from it.
+
+A grid fixes either its number of rows (**Fix: Number of rows**, the
+default) or its number of columns, 2 to 8; the other side follows the
+number of workspaces. Fixed rows fill the grid column by column, top to
+bottom then the next column on the right: with 2 rows, 6 workspaces read
+1 3 5 over 2 4 6. Fixed columns fill it row by row: with 2 columns,
+1 2 over 3 4 over 5 6.
+
+**Show the row number** (**Show the column number** when the columns are
+fixed), off by default, starts each workspace's name with its line
+along the fixed side, counted from 1: its row with fixed rows
+(`R2 · Workspace 5`), its column with fixed columns
+(`C2 · Workspace 5`). The prefix shows on the indicator's top-bar label
+(the active workspace), on each tile of its menu (that tile's own line)
+and in `label` of `GetWorkspaces`, which the Stream Deck's workspaces
+page shows on its keys. The number is the line Mutter places the
+workspace on, the one Ctrl+Alt+arrows walks: in a grid wider than 8
+columns, which the menu draws in bands of 8 stacked top to bottom, it is
+that row, not the tile's row in the menu. The prefix goes before the cut
+name, so it always shows.
+
+| Layout        | Ctrl+Alt+arrows | Switch animation        | Overview, touchpad swipe |
+|---------------|-----------------|-------------------------|--------------------------|
+| Left to right | left, right     | GNOME Shell's           | GNOME Shell's, one row   |
+| Top to bottom | up, down        | GNOME Shell's, vertical | GNOME Shell's, vertical (thumbnails a row) |
+| Grid          | all four        | along the real direction, diagonals included (the extension's) | one row |
+
+Top to bottom is native to GNOME Shell for the switch animation, the
+overview and the touchpad swipe; the overview's workspace thumbnails and
+the switcher popup shown by Ctrl+Alt+arrows stay a row in every layout.
+GNOME Shell then ignores the left/right shortcuts, Super+Page Up/Down
+included: use Ctrl+Alt+Up/Down.
+A grid is held by Mutter, but GNOME Shell draws any layout other than a
+single column as one row. The extension makes the switch animation slide
+along the real direction by overriding, in grid mode only, four members
+of GNOME Shell's workspace animation; the overview, the workspace
+thumbnails and the touchpad swipe stay a single row. Should a GNOME
+release rename one of these members, the grid keeps working with GNOME
+Shell's sideways slide, and the log says so.
+
+With dynamic workspaces, GNOME keeps a single empty workspace at the end
+and removes an empty one in the middle, which would move every later
+workspace to another cell. In grid mode the extension replaces that
+policy: the lines up to the last workspace in use (the columns with
+fixed rows, the rows with fixed columns) stay whole, even with empty
+workspaces among them, and one empty line follows them, a column on the
+right or a row below, so Ctrl+Alt+arrows from a workspace in use always
+find a workspace. Opening a window in the empty line adds one after it;
+standing in it adds none, so stepping further from there stays put. With
+fixed rows, the column of the workspace you stand on stays whole. Once
+a line past the empty one is empty and left, it goes. The extension also turns off GNOME's
+workspace insertion in a grid: moving a window left from the first
+workspace (Ctrl+Shift+Alt+Left) leaves it there, and a window dropped
+between two overview thumbnails goes to the workspace after the gap.
+Workspaces can still change place in three cases: while the screen is
+locked with **Keep the workspace layout while the screen is locked**
+off, GNOME's own policy removes empty workspaces in the middle; a GNOME
+release whose workspace tracker no
+longer matches keeps GNOME's policy, and one without the insertion call
+keeps GNOME's insertion, each said in the log; a check that fails runs
+GNOME's. A fixed number of workspaces avoids all three. The group also shows **Use R × C fixed
+workspaces**, which switches GNOME to a fixed number of workspaces, and
+**Back to dynamic workspaces** undoes it. These two
+buttons are the only places that write GNOME's own settings
+(`dynamic-workspaces`, `num-workspaces`); enabling or disabling the
+extension never does. Disabling it writes GNOME's layout back.
+
+**Keep the workspace layout while the screen is locked**, on by default
+and shown outside the left-to-right layout, keeps the layout, the grid's
+switch animation and its dynamic workspace policy running on the lock
+screen: the grid and its workspaces are as they were at the unlock.
+Nothing else of the extension runs there: the top-bar buttons, their
+menus, the dialogs, the notifications and the D-Bus interface stop at
+the lock and come back at the unlock, so the Stream Deck's calls fail
+while the screen is locked, as they do while the extension is disabled.
+Off, the layout stops at the lock: GNOME's layout and its own policy run
+until the unlock, which with dynamic workspaces in a grid may remove an
+empty workspace in the middle and move the windows that follow to other
+cells.
 
 ## D-Bus
 
@@ -262,6 +407,31 @@ gdbus call --session --dest org.gnome.Shell \
   --object-path /org/gnome/Shell/Extensions/ERPLibreHome \
   --method org.gnome.Shell.Extensions.ERPLibreHome.ListPaths
 ```
+For the Stream Deck's surveillance and doctor pages (contract 1.6):
+
+- `TrackerStatus() -> s` and `AddTrackerTimerWithReason() -> s`: JSON
+  with `ok` and a `reason` (`tracker_absent`, `tracker_disabled`,
+  `tracker_error`, `tracker_api_changed`) where `ListTrackerTimers` and
+  `AddTrackerTimer` answer only `[]` or empty text.
+- `ShowProbeLog(s probe_id, s payload_json) -> b` and
+  `ShowAlertHistory(s payload_json) -> b`: a window in the Shell with the
+  state and the history of one probe, or the alerts of every probe,
+  newest first, details in monospace, with **Copy** (to the clipboard)
+  and **Close**. The payload is shown as plain text, 64 KiB and 200
+  entries at most; CONTRACT.md gives its format.
+
+For the Stream Deck's workspace page (contract 1.7):
+
+- `GetWorkspaces() -> s`: JSON with the active index, the count, each
+  workspace's name, colour (`#rrggbb`, empty for the theme's), top-bar
+  label (with the row or column prefix when it is on) and cell in
+  Mutter's grid, the layout and whether workspaces are dynamic.
+- `RenameWorkspace(i index) -> b`: opens the workspaces indicator's
+  rename dialog for that workspace, `-1` for the active one, and answers
+  at once.
+- `ActivateWorkspace(i index) -> b`: switches to that workspace.
+
+Both answer false for an index out of range.
 
 ## KeepassXC
 
@@ -278,6 +448,8 @@ Per ERPLibre instance: `keepass_db`, `keepass_keyfile` (optional), `keepass_yubi
 - DRM streaming sites (Netflix, Crunchyroll, etc.) only work via the browser launcher.
 - Network scan does not require root but cannot find SSH on non-default ports.
 - Git sync resolves conflicts as last-write-wins; manual merges may be required.
+- In a grid layout, the overview, the workspace thumbnails and the touchpad swipe show a single row; only the switch animation follows the grid.
+- In every layout, the overview's workspace thumbnails and the switcher popup shown by Ctrl+Alt+arrows stay a row, top to bottom included.
 
 ## Development
 

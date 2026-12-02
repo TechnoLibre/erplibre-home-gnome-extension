@@ -17,7 +17,9 @@ import {projectRootFrom, makeGioReadLink, streamDeckPython}
     from '../lib/project-root.js';
 import {deckUnitPath, deckLockPath, openDeckArgv, missingDeckController,
     restartDeckArgv, deckStateArgv, deckCheckArgv, parseUnitShow,
-    awaitDeckStart, parseLockHolder, deckStartNotice}
+    awaitDeckStart, parseLockHolder, deckStartNotice, reloadDeckArgv,
+    deckMainArgv, deckReloadPlan, deckMenuEntries, deckJournalArgv,
+    deckReloadOutcome, deckReloadNotice, DECK_RELOAD_READ_AT_MS}
     from '../lib/deck-service.js';
 import {_} from '../lib/i18n.js';
 
@@ -40,10 +42,12 @@ class DeviceIndicator extends PanelMenu.Button {
     // timer: the service's USB watch (udev events, else its lsusb poll)
     // keeps the decks current and signals 'changed', and « Re-scan USB »
     // asks it for a scan at once. `device-auto-refresh-sec` is not read.
+    // `procDir` is where the main process's status is read (/proc).
     _init({extension, openPrefs, inventory = null,
-        iconName = 'input-tablet-symbolic'} = {}) {
+        iconName = 'input-tablet-symbolic', procDir = '/proc'} = {}) {
         super._init(0.0, 'Stream Deck Device');
         this._extension = extension;
+        this._procDir = procDir;
         this._openPrefs = openPrefs;
         this._inventory = inventory;
         this._settings = extension.getSettings();
@@ -55,6 +59,11 @@ class DeviceIndicator extends PanelMenu.Button {
         this._sigInventory = inventory?.connect('changed',
             () => this._refresh()) ?? 0;
         this._refresh();
+        // The unit's state changes without any signal: the deck program
+        // entries are read again each time the menu opens.
+        this.menu.connect('open-state-changed', (_menu, isOpen) => {
+            if (isOpen) this._syncDeckEntries();
+        });
         this._sigBadges = this._settings.connect(
             'changed::enable-icon-badges',
             () => this._refreshBadge());
@@ -191,6 +200,9 @@ class DeviceIndicator extends PanelMenu.Button {
                 this.menu.addMenuItem(it);
         }
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        for (const it of this._reloadItems())
+            this.menu.addMenuItem(it);
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         const rescan = new PopupMenu.PopupMenuItem(_('🔄 Re-scan USB'));
         rescan.connect('activate', () => this._rescanThenRebuild());
         this.menu.addMenuItem(rescan);
@@ -199,6 +211,159 @@ class DeviceIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(prefs);
     }
 
+    // The start or restart of the deck program, the hot reload of its code
+    // and of this extension: at the top of the menu, with or without a
+    // deck listed. The labels and the deck reload's visibility follow
+    // deckMenuEntries(), from the files at the rebuild, then from the
+    // unit's state read at each opening (_syncDeckEntries).
+    _reloadItems() {
+        this._programItem = new PopupMenu.PopupMenuItem('');
+        this._programItem.connect('activate', () => this._programClicked());
+        this._deckReloadItem = new PopupMenu.PopupMenuItem(
+            _('Reload deck code (hot reload)'));
+        this._deckReloadItem.connect('activate', () => this._reloadDeck());
+        const ext = new PopupMenu.PopupMenuItem(
+            _('Reload GNOME extension (hot reload)'));
+        ext.connect('activate', () => this._reloadExtension());
+        this._applyDeckEntries(this._deckEntriesFromFiles());
+        return [this._programItem, this._deckReloadItem, ext];
+    }
+
+    _deckEntriesFromFiles(props = null) {
+        return deckMenuEntries({unitExists: this._deckUnitExists(),
+            pidfileExists: GLib.file_test(pidfile(), GLib.FileTest.EXISTS),
+            props});
+    }
+
+    _applyDeckEntries(entries) {
+        this._deckEntries = entries;
+        const text = entries.program === 'restart'
+            ? _('Restart deck program') : _('Start deck program');
+        this._programItem.label.text = text;
+        this._deckReloadItem.visible = entries.hotReload;
+    }
+
+    // Reads the unit's state, quietly: a failed read keeps the entries
+    // the files give. The items of a menu rebuilt meanwhile are those
+    // updated, since _applyDeckEntries reads them at the end.
+    async _syncDeckEntries() {
+        this._applyDeckEntries(this._deckEntriesFromFiles());
+        if (!this._deckUnitExists())
+            return;
+        const out = await captureOutput(deckMainArgv());
+        if (this._destroyed || out === null)
+            return;
+        this._applyDeckEntries(this._deckEntriesFromFiles(parseUnitShow(out)));
+    }
+
+    _programClicked() {
+        if (this._deckEntries?.program === 'restart')
+            this._restart();
+        else
+            this._launchController();
+    }
+
+    // The text of /proc/<pid>/status, "" for a pid that is not a positive
+    // integer or a file that cannot be read.
+    _readProcStatus(pid) {
+        const p = String(pid ?? '').trim();
+        if (!/^[1-9][0-9]*$/.test(p))
+            return '';
+        try {
+            const [ok, contents] = GLib.file_get_contents(
+                `${this._procDir}/${p}/status`);
+            return ok ? new TextDecoder().decode(contents) : '';
+        } catch (_e) {
+            return '';
+        }
+    }
+
+    // SIGHUP to the unit's main process when it catches the signal and
+    // reloads on it, a restart otherwise (deckReloadPlan): a program
+    // started before hot reload existed would die of the signal, and the
+    // unit's Restart=on-failure would not start it again. A state that
+    // cannot be read reloads nothing: it says nothing of the program.
+    async _reloadDeck() {
+        const unitExists = this._deckUnitExists();
+        const restart = restartDeckArgv({unitExists});
+        if (restart === null) {
+            _notify('Stream Deck',
+                _('ERPLibre Home Stream Deck is not installed: make erplibre_home_streamdeck_install'));
+            return;
+        }
+        const show = await captureOutput(deckMainArgv());
+        if (show === null) {
+            _notify('Stream Deck',
+                _('The state of the deck program could not be read: nothing was reloaded'));
+            return;
+        }
+        const props = parseUnitShow(show);
+        const plan = deckReloadPlan({props,
+            statusText: this._readProcStatus(props.MainPID),
+            holder: parseLockHolder(this._readDeckLock())});
+        if (plan.kind === 'not-running') {
+            _notify('Stream Deck',
+                _('The deck program is not running: nothing to reload'));
+            return;
+        }
+        if (plan.kind === 'restart') {
+            _notify('Stream Deck',
+                _('The running deck program has no hot reload: it is restarted instead'));
+            this._driveUnit(restart, this._projectRoot());
+            return;
+        }
+        const since = GLib.get_real_time();
+        const sent = await runProcess(reloadDeckArgv({unitExists}),
+            {notify: _notify, title: 'Stream Deck'});
+        if (!sent.ok)
+            return;
+        _notify('Stream Deck', deckReloadNotice(
+            await this._awaitReloadAnswer(since)));
+    }
+
+    // The program's answer to the SIGHUP sent at `since` (microseconds,
+    // GLib.get_real_time()), read from the unit's journal at the times of
+    // DECK_RELOAD_READ_AT_MS: deckReloadOutcome(), null when the last read
+    // finds none. A reload is read once more, a start failure following
+    // it; a refusal or a start failure ends the reads. A journal that
+    // cannot be read counts as no answer.
+    async _awaitReloadAnswer(since) {
+        let outcome = null;
+        let last = 0;
+        for (const at of DECK_RELOAD_READ_AT_MS) {
+            await this._settle(at - last);
+            last = at;
+            const reloadedBefore = outcome?.kind === 'reloaded';
+            outcome = deckReloadOutcome(
+                await captureOutput(deckJournalArgv(since)));
+            if (outcome !== null && (outcome.kind !== 'reloaded' ||
+                reloadedBefore))
+                break;
+        }
+        return outcome;
+    }
+
+    // The path of the D-Bus method HotReload: a copy of this extension
+    // under a new UUID replaces the running one, this indicator included.
+    // It runs from an idle source, once the menu's activate handler has
+    // returned, since the swap destroys the menu it is called from.
+    _reloadExtension() {
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            if (this._destroyed)
+                return GLib.SOURCE_REMOVE;
+            let uuid = '';
+            try {
+                uuid = this._extension.HotReload?.() ?? '';
+            } catch (_e) {}
+            if (!uuid)
+                _notify('ERPLibre Home',
+                    _('The extension could not be hot reloaded'));
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // One deck: its status and its lsusb details. The deck program's
+    // entries sit at the top of the menu, for every deck at once.
     _row(dev) {
         const sub = new PopupMenu.PopupSubMenuMenuItem(
             `${dev.product || 'Stream Deck'} (${dev.serial || '?'})`);
@@ -215,14 +380,6 @@ class DeviceIndicator extends PanelMenu.Button {
             ],
         }).open());
         sub.menu.addMenuItem(status);
-
-        const open = new PopupMenu.PopupMenuItem(_('Start deck program'));
-        open.connect('activate', () => this._launchController());
-        sub.menu.addMenuItem(open);
-
-        const restart = new PopupMenu.PopupMenuItem(_('Restart deck'));
-        restart.connect('activate', () => this._restart());
-        sub.menu.addMenuItem(restart);
 
         const det = new PopupMenu.PopupMenuItem(_('Show details'));
         det.connect('activate', () => this._showDetails(dev));

@@ -30,6 +30,194 @@ migrations that are not auto-applied.
   entry labelled by its folder name, as the panel's Add path makes one.
   The group's description says what Add folders… and the Pencil menu's
   Add path… each add.
+- The device indicator's menu holds the deck program's entries at its
+  top level, with or without a deck listed: **Restart deck program**
+  (**Start deck program** when no program can be restarted, or when the
+  unit is stopped), **Reload deck code (hot reload)** and **Reload GNOME
+  extension (hot reload)**. The deck code reload sends SIGHUP to the
+  unit's main process (`systemctl --user kill --kill-who=main -s HUP`,
+  which needs no `ExecReload` in the unit), and shows only while the
+  unit runs. A program that does not catch SIGHUP would die of it, and
+  `Restart=on-failure` does not start a program ended by SIGHUP: the
+  entry reads `SigCgt` in `/proc/<MainPID>/status`, and restarts the unit
+  instead, with a notice, for such a program and for the controller,
+  which catches SIGHUP without reloading. After the signal, the unit's
+  journal gives the program's answer in a notice: code reloaded, reload
+  refused with the old code kept (and why), reloaded code that failed to
+  start, or no answer. A unit state that cannot be read reloads nothing
+  and says so. The extension reload runs the
+  `HotReload` of the D-Bus interface. The unit's state is read each time
+  the menu opens. A deck's submenu keeps **Status** and **Show
+  details**; its **Start deck program** and **Restart deck** are gone.
+- The workspace layout keeps running while the screen is locked.
+  `metadata.json` lists the `unlock-dialog` session mode, so GNOME Shell
+  no longer disables the extension at the lock. Entering the lock screen
+  stops everything the user sees or calls: the indicators and their
+  menus, every open dialog of the extension, whether a menu or D-Bus
+  opened it (closed without running its action), the notification source, the D-Bus object (calls
+  fail as while the extension is disabled), the git sync, the Claude
+  state watch and the inventory service; the unlock starts them again.
+  Mutter's layout, the grid switch animation and the grid's dynamic
+  workspace policy stay, so an empty workspace in the middle of a grid
+  is no longer removed while locked. `keep-active-when-locked` (`b`,
+  default true, out of the git sync) turns that off: GNOME's layout and
+  policy then run until the unlock, as before. Workspace layout →
+  **Keep the workspace layout while the screen is locked**, shown
+  outside the left-to-right layout; the dynamic-workspaces note says
+  which rule runs while locked. The key applies at once.
+- Contract 1.7, for the Stream Deck's workspace page.
+  `GetWorkspaces() -> s` answers JSON with the active index, the count,
+  each workspace's name, colour (`#rrggbb`, empty for the theme's),
+  top-bar label (line prefix included when it is on) and cell in
+  Mutter's grid, the layout (`mode`, `fixed`, resolved `rows` and
+  `columns`, `vertical`) and `dynamic`. `RenameWorkspace(i) -> b` opens
+  the workspaces indicator's rename dialog for a workspace (`-1`: the
+  active one), one at a time, and answers before the user types;
+  `ActivateWorkspace(i) -> b` switches workspace. Both answer false for
+  an index out of range.
+- Workspace layout: a fifth row, **Show the row number** (**Show the
+  column number** when the columns are fixed), grid only, sets
+  `workspace-grid-show-line` (`b`, default false, out of the git sync).
+  On, the workspaces indicator's top-bar label starts with the 1-based
+  line of the active workspace along the fixed side, as Mutter places
+  it (in a grid wider than 8 columns, drawn in bands in the menu, Mutter's
+  row, not the tile's): `R2 · Workspace 5` for its row with fixed rows (`L2 · …` in
+  French), `C2 · Workspace 5` for its column with fixed columns. The
+  same key prefixes each tile of the menu with that tile's own line, and
+  `label` of `GetWorkspaces` carries it for each workspace, which the
+  Stream Deck's workspace keys show. The prefix precedes the truncated
+  name, so it always shows; the screen reader hears it with the whole
+  name.
+- Contract 1.6, for the Stream Deck's surveillance and doctor pages.
+  `TrackerStatus() -> s` and `AddTrackerTimerWithReason() -> s` answer
+  JSON with `ok` and the reason of a failure (`tracker_absent`,
+  `tracker_disabled`, `tracker_error`, `tracker_api_changed`), so a
+  missing Tracker no longer reads as an empty list of timers;
+  `ListTrackerTimers`, `AddTrackerTimer` and `ResetAllTrackerTimers` keep
+  their answers for older decks. `ShowProbeLog(s, s) -> b` and
+  `ShowAlertHistory(s) -> b` open a dialog with the state and history of
+  a probe, or of every probe, newest first, details in monospace, with
+  Copy and Close; the payload (64 KiB, 200 entries at most) is validated
+  and shown as plain text, never as markup.
+- Workspaces indicator (`workspaces`, on by default, first in the default
+  `button-order`): the name of the active workspace in bold in the top
+  bar, in that workspace's colour, following switches, added and removed
+  workspaces live. The names are GNOME's own `workspace-names` key
+  (`org.gnome.desktop.wm.preferences`), shared with the overview and the
+  Workspace Indicator extension: index = workspace index, unnamed =
+  "Workspace N", trailing empty entries dropped on write. The colours are
+  `workspace-colors` (`as` by workspace index: `#rrggbb`, `none` = the
+  theme's colour, empty or invalid = automatic, the eight colours of the
+  palette taken in workspace order), out of the git sync. Its menu draws every
+  workspace as a tile laid out as Mutter lays them out (GNOME's
+  open-ended row, wrapped every 6; a column, wrapped every 10; or the
+  grid, row by row or column by column as Mutter fills it, cut into
+  bands of 8 columns stacked top to bottom when it is wider), framed in its
+  colour, the active one filled, and switches on a click (the trailing
+  empty one of dynamic workspaces is dimmed); renames
+  the active workspace or all of them in one dialog, without switching;
+  and colours the active one: automatic (in order), the theme's colour,
+  one of eight colours, or Custom…, a GTK 4 colour chooser
+  (`tools/pick-color.js`, run by `gjs -m` as an asynchronous subprocess,
+  one at a time, raised and focused once shown, also under Wayland where
+  its app id arrives after its creation, killed when the indicator goes)
+  whose answer colours the workspace active at the click, even after an
+  earlier dynamic workspace is removed, and nothing once that one is gone.
+  The Buttons page of the preferences has, per workspace, a name entry, a
+  colour picker, a theme colour toggle and a reset to automatic. A
+  stored `button-order` gets the indicator appended at its end.
+- Workspace layout (`workspace-layout`: `horizontal`, `vertical` or
+  `grid`; `workspace-grid-fixed`: `rows`, the default, or `columns`;
+  `workspace-grid-rows` and `workspace-grid-columns`, 2 to 8, default 2;
+  all out of the git sync). `horizontal`, the default, leaves GNOME's layout untouched.
+  `vertical` sets one column through Mutter's `override_workspace_layout`
+  (rows -1), which GNOME Shell runs top to bottom for the switch
+  animation, the overview, the swipes and Ctrl+Alt+Up/Down; the
+  overview's workspace thumbnails and the Ctrl+Alt+arrows switcher popup
+  stay a row in every layout. `grid` sets the fixed side and the other
+  side the workspace count needs, written again when the count changes:
+  fixed rows are filled column by column (`vertical_layout` true, 2 rows:
+  1 3 5 over 2 4 6), fixed columns row by row; the workspaces indicator
+  draws its tiles in the same order. Mutter moves through the grid with Ctrl+Alt+arrows, and the
+  switch animation, which GNOME Shell slides sideways for anything but a
+  single column, slides along the real direction, diagonals included;
+  the overview and the swipe gestures stay a single row. When GNOME
+  Shell lacks one of the members the grid animation overrides, it logs
+  once and is not tried again until the layout leaves grid. disable() writes
+  GNOME's layout back (one row) when it had been changed. GNOME's
+  `dynamic-workspaces` and `num-workspaces` are never written by
+  enable/disable: the preferences' Workspace layout group offers, for a
+  grid, an explicit « Use R × C fixed workspaces » button and « Back to
+  dynamic workspaces ».
+- Grid on dynamic workspaces: GNOME's tracker kept one empty workspace at
+  the end and removed empty ones in the middle, so a grid had no row to
+  go down to and its windows changed cells. In grid mode with
+  `dynamic-workspaces` on, the extension replaces the tracker's
+  `_checkWorkspaces` (`GridDynamicWorkspaces`): the lines up to the last
+  used workspace (columns with fixed rows, rows with fixed columns) stay
+  whole and one empty line follows them, a column on the right or a row
+  below (`gridWorkspacePlan`), extra lines are removed from the end only.
+  The active workspace is kept but sizes nothing, as in GNOME's check, so
+  standing in the empty line adds none; with fixed rows its column is
+  kept whole, as Mutter's switch sound misses the end of a ragged last
+  column. It also turns
+  `WindowManager.insertWorkspace` into a no-op in the grid: GNOME's moved
+  every window at or after the insertion one index up (the keyboard
+  prepend at the first workspace, a drop between overview thumbnails).
+  GNOME's emptiness rules, pause and minimum are kept; a tracker of
+  another shape leaves GNOME's policy in place and logs once. Workspaces
+  still change place while the screen is locked with
+  `keep-active-when-locked` off (GNOME's check runs), on the fallback to
+  GNOME's check and on a Shell without `insertWorkspace`; a fixed number
+  avoids it.
+- Terminals indicator (`terminals`, on by default, before `controller` in
+  the default `button-order`; its badge counts the ptyxis, gnome-terminal
+  and kgx windows). Its menu opens a new terminal window in the home
+  folder, the ERPLibre checkout or a recent folder; lists the windows by
+  screen, with the connector, the monitor name and the GPU driving that
+  screen (from `/sys/class/drm` and pci.ids; the GPU rendering a window
+  may be another one), each window labelled with its workspace's name
+  (GNOME's `workspace-names`, "Workspace N" when unnamed); lists the shells with their folder, foreground
+  command and memory, by terminal process or by memory
+  (`terminals-sort`); shows each terminal process's own memory, shared
+  by its windows, and a total. A window can be focused or closed, a
+  shell focused (its terminal's last window) or sent SIGHUP; each close
+  asks for confirmation first. Nothing is read while the menu is closed.
+- Terminal layouts: the terminals menu saves the terminal windows
+  under a name (**Save layout…**, the number of screens proposed;
+  replacing a name asks first) and restores or deletes one
+  (**Layouts**, deleting asks first). An entry records the terminal,
+  the screen by connector (index and monitor name as hints), the
+  workspace, the rectangle relative to that screen, the maximized and
+  fullscreen states, and shell folders, given to the window whose title
+  names them and spread otherwise: no terminal tells which tab is in
+  which window. A restore moves the matching open windows, then opens
+  the others one at a time (20 at most), each placed once Mutter shows
+  it; gnome-terminal reopens extra folders as tabs in one command, ptyxis
+  with `--tab` once the window is focused, kgx as up to two extra
+  windows. A window whose screen is absent goes to the primary screen,
+  clamped inside it, and the closing notification says how many did.
+  Windows are placed by ascending saved workspace; with dynamic
+  workspaces a missing one takes the empty last workspace or one
+  appended after it, so windows saved together stay together and no
+  empty workspace collapses under them; with a fixed number the last one
+  takes the window. Only a window that asked to be on every workspace
+  is made sticky again, not one shown on all of them because it sat on
+  a secondary screen. A saved window with folders adopts only an open
+  window whose title matches; the rectangles are scaled when the screen
+  size differs from the saved one. Layouts live in `terminal-layouts`
+  (versioned JSON; a malformed value reads as empty, one from a newer
+  version is never written over); `terminal-layout-autorestore` names
+  one restored once per session, chosen in the preferences, which also
+  list and delete the layouts. The session is the Shell process: a
+  directory under `$XDG_RUNTIME_DIR/erplibre-home/` named after its start
+  time marks it, and the pending restore survives an indicator rebuilt
+  during the delay. Both keys stay out of the git sync.
+- `terminal-app` (`auto`, `ptyxis`, `gnome-terminal`, `kgx`): the
+  terminal of every "open in terminal" action (controller, ERPLibre,
+  network, pencil, terminals). `auto` and the fallback now try ptyxis first, then
+  gnome-terminal, xterm and kgx, so these actions work on a host that
+  has only ptyxis. The key stays out of the git sync.
 - Odoo key layouts (contract 1.4, protocol 1.2): the report carries
   `state.deck_catalog`, the output of the deck program's `--catalog`
   (run with the checkout's Stream Deck venv at the start and when the
@@ -125,6 +313,27 @@ migrations that are not auto-applied.
   server…" holds the Stream Deck venv and the games' gallery server. It
   shows again as soon as the gallery answers, whichever folder started
   it.
+- The extension's top-bar icons sit closer together. `panel-icon-spacing`
+  (`i`, 0 to 12, default 4; the theme uses 12) sets the padding on each
+  side of this extension's buttons only, as an inline
+  `-natural-hpadding`/`-minimum-hpadding` style; a change restyles the
+  mounted buttons without remounting them. Buttons page → **Top bar** →
+  **Icon spacing**; the key stays out of the git sync. The badged icon
+  drops the theme's icon padding and margin (they were applied twice,
+  on the row and on the icon), hides its empty badge stack, and the
+  badge pill goes from 5 to 3 px of side padding. The summary label
+  loses its own 4 px padding.
+- Badged icons: while a count shows, the icon and its counts sit in one
+  rounded pill (999px radius, 1px 3px 1px 4px padding) tinted with the
+  most urgent count's colour at 0.3 alpha, so a count no longer reads as
+  belonging to the neighbouring icon now that the icons sit closer. The
+  count chips keep their solid colours; an icon without a count stays
+  plain. Both `badge-orientation` values keep the counts right of the
+  icon, inside the pill. Two counts stacked one above the other use an
+  8px font and the pill no vertical padding, so that the stack fits the
+  panel button's height instead of overflowing the pill's rounded ends;
+  a single count keeps the 11px font. The preferences' stack direction subtitle says
+  so, and states the real cap of two counts instead of three.
 - `CONTRACT.md` 1.5: the deck program is a repository of its own, which
   ERPLibre clones at `script/stream_deck/deck/`. The device indicator's
   controller, the inventory's `--catalog` and its list of deck plugins

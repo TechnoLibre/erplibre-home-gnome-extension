@@ -384,7 +384,7 @@ test('the gallery entry looks the venv up at each click', async () => {
         'async _launchGalleryAt', 'cwd');
     const AsyncFunction = (async () => {}).constructor;
     const launch = new AsyncFunction('GLib', 'streamDeckPython', '_notify',
-        '_', 'PROJECT_NAME', 'findTerminal', 'cwd', body);
+        '_', 'PROJECT_NAME', 'findTerminalFor', 'cwd', body);
     const present = new Set();
     const notices = [];
     let terminals = 0;
@@ -480,7 +480,7 @@ test('the TODO terminal of an instance sources its .venv.erplibre',
         const body = methodBody(extensionFile('indicators/erplibre.js'),
             'async _launchTodo', 'inst');
         const AsyncFunction = (async () => {}).constructor;
-        const launch = new AsyncFunction('findTerminal', 'GLib',
+        const launch = new AsyncFunction('findTerminalFor', 'GLib',
             'buildTerminalArgv', 'spawnDetached', '_notify', '_', 'inst',
             body);
         const built = [];

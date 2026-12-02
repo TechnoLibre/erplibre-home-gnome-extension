@@ -131,6 +131,20 @@ test('SSH terminal on a configured host runs ssh <alias>', async () => {
     assert.deepEqual(sshCommands(), [terminal('ssh gw')]);
 });
 
+test('the SSH terminal is the terminal-app of the settings', async () => {
+    fake.reset();
+    fake.programs = ['gnome-terminal', 'ptyxis'];
+    mkdirSync(join(fake.env.HOME, '.ssh'));
+    writeFileSync(join(fake.env.HOME, '.ssh', 'config'),
+        'Host gw\n    HostName 10.4.4.1\n');
+    const ind = networkIndicator({'terminal-app': 'ptyxis'});
+    item(item(ind.menu, 'gw').menu, 'SSH terminal').activate();
+    await settle();
+    assert.deepEqual(fake.spawned.map(s => s.argv), [['ptyxis',
+        '--new-window', `--working-directory=${fake.env.HOME}`, '--', 'bash',
+        '-lc', 'ssh gw; exec bash']]);
+});
+
 async function scannedIndicator(overrides) {
     fake.reset();
     fake.programs = ['gnome-terminal', 'nmap'];

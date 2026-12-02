@@ -3,7 +3,10 @@
  *
  * Registry-based: each panel button is an indicator module under
  * indicators/. extension.js wires the D-Bus interface, instantiates
- * indicators based on GSettings, and reacts to live toggles.
+ * indicators based on GSettings, and reacts to live toggles. The
+ * workspace layout runs apart from them: it may keep running while the
+ * screen is locked, where nothing else of the extension does
+ * (_syncSession).
  */
 
 import Clutter from 'gi://Clutter';
@@ -27,6 +30,9 @@ import {ClaudeStateWatcher} from './lib/claude-state.js';
 import {InventoryService} from './lib/inventory-service.js';
 import {listMpvEntriesSync, sendMpvCommand} from './lib/mpv-state.js';
 import {runSchemaMigrations} from './lib/migrations.js';
+import {PANEL_SPACING_KEY, applyPanelSpacing} from './lib/panel-style.js';
+import {WorkspaceLayoutController} from './lib/workspace-layout-shell.js';
+import {KEEP_WHEN_LOCKED_KEY} from './lib/workspace-layout.js';
 import {windowMaximizeFlags, unmaximizeWindow, maximizeWindow, defaultSeat}
     from './lib/shell-compat.js';
 import {indicatorDescriptor as controllerDescriptor}
@@ -43,8 +49,22 @@ import {indicatorDescriptor as deviceDescriptor}
     from './indicators/device.js';
 import {indicatorDescriptor as summaryDescriptor}
     from './indicators/summary.js';
+import {indicatorDescriptor as workspacesDescriptor, openWorkspaceRename}
+    from './indicators/workspaces.js';
+import {COLORS_KEY, NAMES_KEY, WM_PREFS_SCHEMA, systemSettings}
+    from './lib/workspaces.js';
+import {GRID_FIXED_KEY, GRID_SHOW_LINE_KEY, LAYOUT_KEY}
+    from './lib/workspace-layout.js';
+import {workspacesSnapshot} from './lib/workspace-snapshot.js';
+import {indicatorDescriptor as terminalsDescriptor}
+    from './indicators/terminals.js';
+import {describeWindow} from './lib/terminal-app.js';
+import {TRACKER_UUID, trackerIndicator, trackerStatus, addTrackerTimer,
+    timerRecord} from './lib/tracker-status.js';
+import {parsePayload} from './lib/probe-log.js';
+import {ProbeLogDialog} from './ui/probe-log-dialog.js';
+import {closeOpenDialogs} from './ui/open-dialogs.js';
 
-const TRACKER_UUID = 'tracker@aliakseiz.github.com';
 const MAIN_UUID = 'erplibre-home@technolibre.ca';
 const RELOAD_UUID_PREFIX = 'erplibre-home-reload-';
 const EXTENSION_TYPE_PER_USER = 2;
@@ -53,6 +73,17 @@ const EXTENSION_TYPE_PER_USER = 2;
 // export carries but the migration bookkeeping, which each machine runs.
 const SYNCED_KEYS = new Set(SCHEMA_KEYS.filter(k =>
     k !== 'schema-version' && k !== 'migration-done'));
+
+/**
+ * Whether `sessionMode` (Main.sessionMode) is the lock screen: its
+ * `isLocked` flag, or the `unlock-dialog` mode itself. A missing
+ * session mode counts as unlocked.
+ */
+export function sessionLocked(sessionMode) {
+    if (!sessionMode) return false;
+    return sessionMode.isLocked === true
+        || sessionMode.currentMode === 'unlock-dialog';
+}
 
 const IFACE_XML = `
 <node>
@@ -87,7 +118,27 @@ const IFACE_XML = `
     <method name="HotReload"><arg type="s" direction="out" name="newUuid"/></method>
     <method name="HotExit"><arg type="b" direction="out" name="success"/></method>
     <method name="ResetAllTrackerTimers"><arg type="b" direction="out" name="success"/></method>
+    <method name="TrackerStatus"><arg type="s" direction="out" name="json"/></method>
+    <method name="AddTrackerTimerWithReason"><arg type="s" direction="out" name="json"/></method>
+    <method name="ShowProbeLog">
+      <arg type="s" direction="in" name="probe_id"/>
+      <arg type="s" direction="in" name="payload_json"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
+    <method name="ShowAlertHistory">
+      <arg type="s" direction="in" name="payload_json"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
     <method name="ListWindows"><arg type="s" direction="out" name="json"/></method>
+    <method name="GetWorkspaces"><arg type="s" direction="out" name="json"/></method>
+    <method name="RenameWorkspace">
+      <arg type="i" direction="in" name="index"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
+    <method name="ActivateWorkspace">
+      <arg type="i" direction="in" name="index"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
     <method name="ApplyLayout">
       <arg type="s" direction="in" name="json"/>
       <arg type="i" direction="out" name="matched"/>
@@ -187,13 +238,12 @@ export default class ERPLibreHomeExtension extends Extension {
     #claudeState = null;
     #inventory = null;
     #configSource = null;
+    #workspaceLayout = null;
+    #userActive = false;
+    #sessionModeId = 0;
+    #keepLockedId = 0;
 
     enable() {
-        this.#dbus = Gio.DBusExportedObject.wrapJSObject(IFACE_XML, this);
-        this.#registrationId = this.#dbus.export(
-            Gio.DBus.session,
-            '/org/gnome/Shell/Extensions/ERPLibreHome');
-
         this.#settings = this.getSettings();
         setGettext((s) => this.gettext ? this.gettext(s) : s);
         // Sync schema migrations must run BEFORE indicators load
@@ -204,6 +254,62 @@ export default class ERPLibreHomeExtension extends Extension {
             console.log(`[ERPLibreHome] schema: ${m}`));
         runMigrationGjs(this.#settings).catch(e =>
             console.log(`[ERPLibreHome] migration failed: ${e.message}`));
+
+        this.#keepLockedId = this.#settings.connect(
+            `changed::${KEEP_WHEN_LOCKED_KEY}`, () => this._syncSession());
+        this.#sessionModeId = Main.sessionMode?.connect?.('updated',
+            () => this._syncSession()) ?? 0;
+        this._syncSession();
+        console.log('[ERPLibreHome] enabled');
+    }
+
+    /**
+     * Brings the two parts of the extension to what the session mode
+     * and `keep-active-when-locked` ask for. The user part (_startUser:
+     * D-Bus interface, indicators and their menus, notifications, git
+     * sync, Claude state watch, inventory service) runs only while the
+     * screen is unlocked. The layout part (_startLayout: Mutter's
+     * workspace layout, the grid switch animation, the grid's dynamic
+     * workspace policy) runs while unlocked, and while locked when the
+     * key is true. A part already in the asked state is left as it is,
+     * so a session change that keeps the lock state rebuilds nothing.
+     */
+    _syncSession() {
+        if (!this.#settings) return;
+        const locked = sessionLocked(Main.sessionMode);
+        let keep = true;
+        try {
+            keep = this.#settings.get_boolean(KEEP_WHEN_LOCKED_KEY);
+        } catch (_e) {}
+        const wantUser = !locked;
+        const wantLayout = !locked || keep;
+        if (!wantUser && this.#userActive) this._stopUser();
+        if (!wantLayout && this.#workspaceLayout) this._stopLayout();
+        if (wantUser && !this.#userActive) this._startUser();
+        if (wantLayout && !this.#workspaceLayout) this._startLayout();
+    }
+
+    /** Whether the user part runs: false while the screen is locked. */
+    get userActive() {
+        return this.#userActive;
+    }
+
+    /** Whether the workspace layout controller runs. */
+    get layoutActive() {
+        return this.#workspaceLayout !== null;
+    }
+
+    /**
+     * Starts everything the user sees or calls: the D-Bus interface, the
+     * git sync, the Claude state watch and its notifications, the
+     * inventory service and the panel indicators.
+     */
+    _startUser() {
+        this.#userActive = true;
+        this.#dbus = Gio.DBusExportedObject.wrapJSObject(IFACE_XML, this);
+        this.#registrationId = this.#dbus.export(
+            Gio.DBus.session,
+            '/org/gnome/Shell/Extensions/ERPLibreHome');
 
         this._syncDebounce = new Debouncer({delayMs: 5000,
             scheduler: (fn, ms) =>
@@ -254,6 +360,8 @@ export default class ERPLibreHomeExtension extends Extension {
         this.#registry.register(networkDescriptor);
         this.#registry.register(deviceDescriptor);
         this.#registry.register(summaryDescriptor);
+        this.#registry.register(workspacesDescriptor);
+        this.#registry.register(terminalsDescriptor);
         // Future indicators register themselves here via subsequent plans.
 
         this._buildIndicators();
@@ -271,7 +379,81 @@ export default class ERPLibreHomeExtension extends Extension {
             () => this._reorderIndicators());
         this.#signalIds.push(boxSig);
 
-        console.log('[ERPLibreHome] enabled');
+        // Restyles the mounted buttons in place: a remount would rebuild
+        // every indicator and close any menu left open.
+        const spacingSig = this.#settings.connect(
+            `changed::${PANEL_SPACING_KEY}`,
+            () => this._applySpacingToAll());
+        this.#signalIds.push(spacingSig);
+    }
+
+    /**
+     * Stops what _startUser started. The D-Bus object goes first, so no
+     * call reaches a half-stopped extension; the indicators, their menus
+     * and every open dialog of the extension close, whether a menu or
+     * D-Bus opened it (ui/open-dialogs.js); the notification source
+     * is withdrawn; a pending git sync write runs now.
+     */
+    _stopUser() {
+        this.#userActive = false;
+        if (this.#dbus) {
+            this.#dbus.unexport();
+            this.#dbus = null;
+        }
+        for (const id of this.#signalIds) this.#settings?.disconnect(id);
+        this.#signalIds = [];
+        try { this._syncDebounce?.flush(); } catch (_e) {}
+        this._syncDebounce = null;
+        for (const ind of this.#indicators.values()) {
+            try { ind.destroy(); } catch (e) {
+                console.log(`[ERPLibreHome] destroy ${e.message}`);
+            }
+        }
+        this.#indicators.clear();
+        this._virtualKeyboard = null;
+        closeOpenDialogs();
+        this._probeLogDialog = null;
+        this._renameDialog = null;
+        this._wmPrefs = undefined;
+        this._mutterPrefs = undefined;
+        try { this.#claudeState?.stop(); } catch (_e) {}
+        this.#claudeState = null;
+        try { this.#configSource?.destroy(); } catch (_e) {}
+        this.#configSource = null;
+        try { this.#inventory?.stop(); } catch (_e) {}
+        this.#inventory = null;
+        this.#registry = null;
+    }
+
+    /**
+     * Starts the workspace layout controller: Mutter's layout from
+     * `workspace-layout`, and in a grid the switch animation and the
+     * grid's dynamic workspace policy. The workspaces indicator follows
+     * the layout Mutter reports.
+     */
+    _startLayout() {
+        try {
+            this.#workspaceLayout = new WorkspaceLayoutController({
+                settings: this.#settings,
+                log: m => console.log(`[ERPLibreHome] ${m}`),
+            });
+            this.#workspaceLayout.enable();
+        } catch (e) {
+            this.#workspaceLayout = null;
+            console.log(`[ERPLibreHome] workspace layout: ${e.message}`);
+        }
+    }
+
+    /**
+     * Stops the workspace layout controller: GNOME's layout is written
+     * back and GNOME's own dynamic workspace policy runs at its next
+     * check.
+     */
+    _stopLayout() {
+        try { this.#workspaceLayout?.disable(); } catch (e) {
+            console.log(`[ERPLibreHome] workspace layout: ${e.message}`);
+        }
+        this.#workspaceLayout = null;
     }
 
     /**
@@ -311,29 +493,34 @@ export default class ERPLibreHomeExtension extends Extension {
         super.openPreferences();
     }
 
+    /**
+     * Stops both parts, whatever the session mode.
+     *
+     * metadata.json lists the `unlock-dialog` session mode, so GNOME Shell
+     * keeps the extension enabled while the screen is locked instead of
+     * calling disable() there. The extension uses it to keep the
+     * workspace layout and the grid's dynamic workspace policy running
+     * (`keep-active-when-locked`, true by default): disabled at the lock,
+     * GNOME's own policy would remove the empty workspaces in the middle
+     * of the grid and move the windows that follow to other cells.
+     * Nothing of the extension is shown or reachable on the lock screen:
+     * entering it stops the user part (_syncSession), the panel
+     * indicators, their menus and dialogs, the notifications and the
+     * D-Bus interface included; the extension adds no keybinding.
+     */
     disable() {
-        if (this.#dbus) {
-            this.#dbus.unexport();
-            this.#dbus = null;
+        if (this.#sessionModeId) {
+            try {
+                Main.sessionMode.disconnect(this.#sessionModeId);
+            } catch (_e) {}
+            this.#sessionModeId = 0;
         }
-        for (const id of this.#signalIds) this.#settings?.disconnect(id);
-        this.#signalIds = [];
-        try { this._syncDebounce?.flush(); } catch (_e) {}
-        this._syncDebounce = null;
-        for (const ind of this.#indicators.values()) {
-            try { ind.destroy(); } catch (e) {
-                console.log(`[ERPLibreHome] destroy ${e.message}`);
-            }
+        if (this.#keepLockedId) {
+            this.#settings?.disconnect(this.#keepLockedId);
+            this.#keepLockedId = 0;
         }
-        this.#indicators.clear();
-        this._virtualKeyboard = null;
-        try { this.#claudeState?.stop(); } catch (_e) {}
-        this.#claudeState = null;
-        try { this.#configSource?.destroy(); } catch (_e) {}
-        this.#configSource = null;
-        try { this.#inventory?.stop(); } catch (_e) {}
-        this.#inventory = null;
-        this.#registry = null;
+        this._stopUser();
+        this._stopLayout();
         this.#settings = null;
         console.log('[ERPLibreHome] disabled');
     }
@@ -440,10 +627,21 @@ export default class ERPLibreHomeExtension extends Extension {
             // before the centre clock; in right it lands at the system-tray
             // edge.
             Main.panel.addToStatusArea(role, ind, -1, box);
+            applyPanelSpacing(ind, this.#settings);
             this.#indicators.set(id, ind);
         } catch (e) {
             console.log(`[ERPLibreHome] mount ${id} failed: ${e.message}`);
         }
+    }
+
+    /**
+     * Write `panel-icon-spacing` on every button this extension mounted.
+     * Only the buttons held in #indicators are touched; the other panel
+     * buttons keep the theme's padding.
+     */
+    _applySpacingToAll() {
+        for (const ind of this.#indicators.values())
+            applyPanelSpacing(ind, this.#settings);
     }
 
     _unmount(id) {
@@ -543,24 +741,32 @@ export default class ERPLibreHomeExtension extends Extension {
                 Math.round(wa.height / gridRows)];
     }
 
-    // ---------- Tracker proxy methods (unchanged from previous extension) ----------
+    // ---------- Tracker proxy methods ----------
+    //
+    // ListTrackerTimers, AddTrackerTimer and ResetAllTrackerTimers answer
+    // as they always have, '[]', '' and false on any failure, for the
+    // decks built against them. TrackerStatus and AddTrackerTimerWithReason
+    // answer JSON that carries the reason (lib/tracker-status.js).
+
+    _trackerExtension() {
+        try {
+            return Main.extensionManager.lookup(TRACKER_UUID) ?? null;
+        } catch (_e) { return null; }
+    }
 
     _getTrackerIndicator() {
-        try {
-            const ext = Main.extensionManager.lookup(TRACKER_UUID);
-            if (!ext || !ext.stateObj) return null;
-            return ext.stateObj._indicator ?? null;
-        } catch (_e) { return null; }
+        return trackerIndicator(this._trackerExtension()).indicator;
     }
 
     ListTrackerTimers() {
         const ind = this._getTrackerIndicator();
-        if (!ind || !Array.isArray(ind._timers)) return '[]';
-        return JSON.stringify(ind._timers.map(t => ({
-            id: t.id, name: t.name ?? '',
-            running: !!t.running,
-            elapsed: Math.round(t.timeElapsed || 0),
-        })));
+        if (!ind) return '[]';
+        return JSON.stringify(ind._timers.map(timerRecord));
+    }
+
+    /** JSON `{ok, reason, state, timers}`, see lib/tracker-status.js. */
+    TrackerStatus() {
+        return JSON.stringify(trackerStatus(this._trackerExtension()));
     }
 
     ToggleTrackerTimer(id) {
@@ -594,28 +800,198 @@ export default class ERPLibreHomeExtension extends Extension {
     }
 
     AddTrackerTimer() {
+        const res = this._addTrackerTimer();
+        return res.ok ? res.id : '';
+    }
+
+    /** JSON `{ok, reason, id}`: AddTrackerTimer with its failure reason. */
+    AddTrackerTimerWithReason() {
+        const {ok, reason, id} = this._addTrackerTimer();
+        return JSON.stringify({ok, reason, id});
+    }
+
+    /**
+     * Adds a Tracker timer, then opens the Tracker's menu on its name
+     * entry, emptied and focused. Gives addTrackerTimer's answer; a
+     * failure to open the editor leaves the timer added and `ok`.
+     */
+    _addTrackerTimer() {
+        const res = addTrackerTimer(this._trackerExtension());
+        if (!res.ok) return res;
         const ind = this._getTrackerIndicator();
-        if (!ind || typeof ind._addNewTimer !== 'function') return '';
-        const beforeIds = new Set((ind._timers || []).map(t => t.id));
-        try { ind._addNewTimer(); } catch (_e) { return ''; }
-        const newTimer = (ind._timers || []).find(t => !beforeIds.has(t.id));
-        if (!newTimer) return '';
         try {
-            ind.menu?.open?.();
-            ind._editTimer?.(newTimer);
-            const ui = ind._timerUIElements?.get?.(newTimer.id);
+            ind?.menu?.open?.();
+            ind?._editTimer?.(res.timer);
+            const ui = ind?._timerUIElements?.get?.(res.id);
             const entry = ui?.mainRow
                 ? this._findByStyleClass(ui.mainRow, 'name-entry')
                 : null;
             if (entry) { entry.set_text(''); entry.grab_key_focus?.(); }
         } catch (_e) {}
-        return newTimer.id;
+        return res;
     }
 
     ResetAllTrackerTimers() {
         const ind = this._getTrackerIndicator();
         if (!ind || typeof ind._resetAllTimers !== 'function') return false;
         try { ind._resetAllTimers(); return true; } catch (_e) { return false; }
+    }
+
+    // ---------- Probe log windows (Stream Deck surveillance) ----------
+
+    /**
+     * Opens the log of probe `probeId` from `payloadJson` (see
+     * lib/probe-log.js `parsePayload`). False, with a journal line, when
+     * the payload is refused; the window then stays as it was.
+     */
+    ShowProbeLog(probeId, payloadJson) {
+        return this._showProbeLog(parsePayload(payloadJson, probeId));
+    }
+
+    /** Opens the alert history of every probe from `payloadJson`. */
+    ShowAlertHistory(payloadJson) {
+        return this._showProbeLog(parsePayload(payloadJson, null));
+    }
+
+    /**
+     * One log window at a time: a new one replaces the open one, so a
+     * deck key pressed twice does not stack modal dialogs.
+     */
+    _showProbeLog(parsed) {
+        if (!parsed.ok) {
+            console.log(`[ERPLibreHome] probe log refused: ${parsed.reason}`);
+            return false;
+        }
+        try {
+            this._probeLogDialog?.close();
+        } catch (_e) {}
+        const dialog = new ProbeLogDialog({value: parsed.value});
+        this._probeLogDialog = dialog;
+        dialog.connect('closed', () => {
+            if (this._probeLogDialog === dialog)
+                this._probeLogDialog = null;
+        });
+        // open() is false when the Shell cannot grab the input (screen
+        // locked, another grab): the dialog is never shown.
+        if (dialog.open() !== false)
+            return true;
+        this._probeLogDialog = null;
+        try { dialog.destroy(); } catch (_e) {}
+        return false;
+    }
+
+    // ---------- Workspaces (Stream Deck workspace page) ----------
+
+    /**
+     * The Gio.Settings of GNOME's workspace names and of Mutter, made on
+     * first use and kept until disable(); null when the schema is not
+     * installed.
+     */
+    _gnomeSettings() {
+        if (this._wmPrefs === undefined)
+            this._wmPrefs = systemSettings(Gio, WM_PREFS_SCHEMA);
+        if (this._mutterPrefs === undefined)
+            this._mutterPrefs = systemSettings(Gio, 'org.gnome.mutter');
+        return {wmPrefs: this._wmPrefs, mutter: this._mutterPrefs};
+    }
+
+    /** The workspace manager's number of workspaces, at least 1. */
+    _workspaceCount(wsMgr) {
+        return Math.max(1, wsMgr?.get_n_workspaces?.()
+            ?? wsMgr?.n_workspaces ?? 1);
+    }
+
+    /**
+     * `index` as a workspace index of the workspace manager, -1 standing
+     * for the active one; null when it is out of range.
+     */
+    _workspaceIndex(index) {
+        const wsMgr = global.workspace_manager;
+        if (!wsMgr || !Number.isInteger(index)) return null;
+        const i = index === -1 ? wsMgr.get_active_workspace_index() : index;
+        return i >= 0 && i < this._workspaceCount(wsMgr) ? i : null;
+    }
+
+    /**
+     * The workspaces as JSON (lib/workspace-snapshot.js
+     * `workspacesSnapshot`): what the workspaces indicator shows, read
+     * from the same keys and the same workspace manager. '{}' when the
+     * Shell gives no workspace manager or a read throws.
+     */
+    GetWorkspaces() {
+        try {
+            const wsMgr = global.workspace_manager;
+            if (!wsMgr) return '{}';
+            const {wmPrefs, mutter} = this._gnomeSettings();
+            const s = this.#settings;
+            return JSON.stringify(workspacesSnapshot({
+                names: wmPrefs?.get_strv(NAMES_KEY) ?? [],
+                colors: s.get_strv(COLORS_KEY),
+                active: wsMgr.get_active_workspace_index(),
+                count: this._workspaceCount(wsMgr),
+                mode: s.get_string(LAYOUT_KEY),
+                fixed: s.get_string(GRID_FIXED_KEY),
+                showLine: s.get_boolean(GRID_SHOW_LINE_KEY),
+                layout: {rows: wsMgr.layout_rows ?? 1,
+                    columns: wsMgr.layout_columns ?? -1},
+                dynamic: mutter?.get_boolean('dynamic-workspaces') === true,
+            }));
+        } catch (e) {
+            console.log(`[ERPLibreHome] GetWorkspaces: ${e.message}`);
+            return '{}';
+        }
+    }
+
+    /**
+     * Opens the rename dialog of the workspaces indicator for workspace
+     * `index` (-1: the active one) and answers at once, before the user
+     * types: the dialog lives on in the Shell. One dialog at a time: a
+     * new one replaces the open one. False for an index out of range,
+     * without GNOME's workspace names schema, or when the Shell cannot
+     * open the dialog.
+     */
+    RenameWorkspace(index) {
+        const i = this._workspaceIndex(index);
+        if (i === null) return false;
+        try { this._renameDialog?.close(); } catch (_e) {}
+        this._renameDialog = null;
+        try {
+            const dialog = openWorkspaceRename(
+                this._gnomeSettings().wmPrefs, i);
+            if (!dialog) return false;
+            this._renameDialog = dialog;
+            dialog.connect('closed', () => {
+                if (this._renameDialog === dialog)
+                    this._renameDialog = null;
+            });
+            return true;
+        } catch (e) {
+            console.log(`[ERPLibreHome] RenameWorkspace: ${e.message}`);
+            return false;
+        }
+    }
+
+    /**
+     * Switches to workspace `index` (-1: the active one, which changes
+     * nothing). The timestamp is the display's current time
+     * (get_current_time_roundtrip): a D-Bus call carries no input event
+     * whose time get_current_time could give. False for an index out of
+     * range.
+     */
+    ActivateWorkspace(index) {
+        const i = this._workspaceIndex(index);
+        if (i === null) return false;
+        try {
+            const ws = global.workspace_manager.get_workspace_by_index(i);
+            if (!ws) return false;
+            const time = global.display?.get_current_time_roundtrip?.()
+                ?? global.get_current_time?.() ?? 0;
+            ws.activate(time);
+            return true;
+        } catch (e) {
+            console.log(`[ERPLibreHome] ActivateWorkspace: ${e.message}`);
+            return false;
+        }
     }
 
     // ---------- D-Bus method extensions ----------
@@ -1101,6 +1477,16 @@ export default class ERPLibreHomeExtension extends Extension {
             }
         } catch (_e) {}
         return out;
+    }
+
+    /**
+     * The windows of _collectAllWindows that belong to a terminal of
+     * lib/terminal-app.js (ptyxis, gnome-terminal, kgx), for the
+     * terminals indicator.
+     */
+    _terminalWindows() {
+        return this._collectAllWindows()
+            .filter(w => describeWindow(w).app !== null);
     }
 
     _stackingIndexMap(windows) {

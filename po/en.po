@@ -153,7 +153,6 @@ msgstr "Focus failed: "
 msgid "Action failed: "
 msgstr "Action failed: "
 
-
 msgid "(no Stream Deck found)"
 msgstr "(no Stream Deck found)"
 
@@ -193,8 +192,41 @@ msgstr "no visual Stream Deck is plugged in"
 msgid "its start condition is not met (DECK_PROGRAM=none, no venv or no Stream Deck plugged in)"
 msgstr "its start condition is not met (DECK_PROGRAM=none, no venv or no Stream Deck plugged in)"
 
-msgid "Restart deck"
-msgstr "Restart deck"
+msgid "Restart deck program"
+msgstr "Restart deck program"
+
+msgid "Reload deck code (hot reload)"
+msgstr "Reload deck code (hot reload)"
+
+msgid "Reload GNOME extension (hot reload)"
+msgstr "Reload GNOME extension (hot reload)"
+
+msgid "The deck program is not running: nothing to reload"
+msgstr "The deck program is not running: nothing to reload"
+
+msgid "The running deck program has no hot reload: it is restarted instead"
+msgstr "The running deck program has no hot reload: it is restarted instead"
+
+msgid "The extension could not be hot reloaded"
+msgstr "The extension could not be hot reloaded"
+
+msgid "The state of the deck program could not be read: nothing was reloaded"
+msgstr "The state of the deck program could not be read: nothing was reloaded"
+
+msgid "Deck code reloaded"
+msgstr "Deck code reloaded"
+
+msgid "Hot reload refused, old code kept:"
+msgstr "Hot reload refused, old code kept:"
+
+msgid "Hot reload refused again, files unchanged since the last refusal: old code kept"
+msgstr "Hot reload refused again, files unchanged since the last refusal: old code kept"
+
+msgid "The reloaded deck code failed to start: deck dark until the source is fixed, see the unit journal"
+msgstr "The reloaded deck code failed to start: deck dark until the source is fixed, see the unit journal"
+
+msgid "No answer from the deck program to the hot reload: see the unit journal"
+msgstr "No answer from the deck program to the hot reload: see the unit journal"
 
 msgid "Show details"
 msgstr "Show details"
@@ -373,6 +405,15 @@ msgstr "Toggle each panel button on or off."
 
 msgid "Show the {label} indicator in the top bar"
 msgstr "Show the {label} indicator in the top bar"
+
+msgid "Top bar"
+msgstr "Top bar"
+
+msgid "Icon spacing"
+msgstr "Icon spacing"
+
+msgid "Pixels on each side of each button. Lower brings the icons closer; the theme uses 12."
+msgstr "Pixels on each side of each button. Lower brings the icons closer; the theme uses 12."
 
 msgid "Controller"
 msgstr "Controller"
@@ -684,11 +725,13 @@ msgid "Stack direction"
 msgstr "Stack direction"
 
 msgid ""
-"Vertical: stack beside icon, up to 3, centered when alone.\n"
-"Horizontal: single row beside icon."
+"Up to 2 counts, in one rounded group with the icon.\n"
+"Vertical: stacked right of the icon.\n"
+"Horizontal: in a row right of the icon."
 msgstr ""
-"Vertical: stack beside icon, up to 3, centered when alone.\n"
-"Horizontal: single row beside icon."
+"Up to 2 counts, in one rounded group with the icon.\n"
+"Vertical: stacked right of the icon.\n"
+"Horizontal: in a row right of the icon."
 
 msgid "Vertical"
 msgstr "Vertical"
@@ -1242,8 +1285,8 @@ msgstr "Invalid range {cidr}: skipped"
 msgid "Latency"
 msgstr "Latency"
 
-msgid "No terminal found. Install gnome-terminal, xterm or kgx."
-msgstr "No terminal found. Install gnome-terminal, xterm or kgx."
+msgid "No terminal found. Install ptyxis, gnome-terminal, xterm or kgx."
+msgstr "No terminal found. Install ptyxis, gnome-terminal, xterm or kgx."
 
 msgid "Paths, media, instances and every option go back to their defaults. This cannot be undone."
 msgstr "Paths, media, instances and every option go back to their defaults. This cannot be undone."
@@ -1361,3 +1404,422 @@ msgstr "Within this time the menu shows the last results; Refresh scan scans at 
 
 msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
 msgstr "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
+msgid "Workspaces"
+msgstr "Workspaces"
+
+msgid "Rename current workspace…"
+msgstr "Rename current workspace…"
+
+msgid "Rename workspaces…"
+msgstr "Rename workspaces…"
+
+msgid "Rename workspaces"
+msgstr "Rename workspaces"
+
+msgid "Workspace colour"
+msgstr "Workspace colour"
+
+msgid "Workspace name (empty = default name)"
+msgstr "Workspace name (empty = default name)"
+
+msgid "Names and colours of the workspaces, shown by the workspaces indicator. The names are GNOME's own, shared with the overview and the Workspace Indicator extension; an empty name shows the default one. A workspace without a colour of its own takes the next colour of the palette, in workspace order. The list follows the fixed number of workspaces, or the ones already named or coloured: with dynamic workspaces, the indicator's Rename workspaces… dialog reaches every open one."
+msgstr "Names and colours of the workspaces, shown by the workspaces indicator. The names are GNOME's own, shared with the overview and the Workspace Indicator extension; an empty name shows the default one. A workspace without a colour of its own takes the next colour of the palette, in workspace order. The list follows the fixed number of workspaces, or the ones already named or coloured: with dynamic workspaces, the indicator's Rename workspaces… dialog reaches every open one."
+
+msgid "GNOME workspace settings are not installed"
+msgstr "GNOME workspace settings are not installed"
+
+msgid "Colour of {name}"
+msgstr "Colour of {name}"
+
+msgid "Automatic (in order)"
+msgstr "Automatic (in order)"
+
+msgid "The colour chooser needs gjs, which is not installed."
+msgstr "The colour chooser needs gjs, which is not installed."
+
+msgid "Automatic: {color}"
+msgstr "Automatic: {color}"
+
+msgid "Custom: {color}"
+msgstr "Custom: {color}"
+
+msgid "Theme colour"
+msgstr "Theme colour"
+
+msgid "Blue"
+msgstr "Blue"
+
+msgid "Green"
+msgstr "Green"
+
+msgid "Yellow"
+msgstr "Yellow"
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "Red"
+msgstr "Red"
+
+msgid "Purple"
+msgstr "Purple"
+
+msgid "Brown"
+msgstr "Brown"
+
+msgid "White"
+msgstr "White"
+
+msgid "Terminals"
+msgstr "Terminals"
+
+msgid "New terminal"
+msgstr "New terminal"
+
+msgid "Sort shells by memory"
+msgstr "Sort shells by memory"
+
+msgid "Home folder"
+msgstr "Home folder"
+
+msgid "ERPLibre project"
+msgstr "ERPLibre project"
+
+msgid "Reading…"
+msgstr "Reading…"
+
+msgid "No terminal window"
+msgstr "No terminal window"
+
+msgid "The GPU named drives the screen; a window may be rendered by another GPU."
+msgstr "The GPU named drives the screen; a window may be rendered by another GPU."
+
+msgid "Shells"
+msgstr "Shells"
+
+msgid "The terminal does not tell which tab is in which window."
+msgstr "The terminal does not tell which tab is in which window."
+
+msgid "No shell could be read"
+msgstr "No shell could be read"
+
+msgid "Private (anonymous) memory; the cache of the shells is not in the total."
+msgstr "Private (anonymous) memory; the cache of the shells is not in the total."
+
+msgid "≈ approximate: the shell has no scope of its own, so the private memory of its processes is added up, pages shared since a fork more than once."
+msgstr "≈ approximate: the shell has no scope of its own, so the private memory of its processes is added up, pages shared since a fork more than once."
+
+msgid "Focus"
+msgstr "Focus"
+
+msgid "Close window…"
+msgstr "Close window…"
+
+msgid "Focus its terminal"
+msgstr "Focus its terminal"
+
+msgid "Close shell…"
+msgstr "Close shell…"
+
+msgid "Close this terminal window?"
+msgstr "Close this terminal window?"
+
+msgid "“{title}” closes with all its tabs and what runs in them."
+msgstr "“{title}” closes with all its tabs and what runs in them."
+
+msgid "Close window"
+msgstr "Close window"
+
+msgid "Close this shell?"
+msgstr "Close this shell?"
+
+msgid "The shell receives SIGHUP, as when its tab closes; what runs in it ends with it."
+msgstr "The shell receives SIGHUP, as when its tab closes; what runs in it ends with it."
+
+msgid "Close shell"
+msgstr "Close shell"
+
+msgid "The shell has already ended; nothing was closed."
+msgstr "The shell has already ended; nothing was closed."
+
+msgid "The window has already closed; nothing was closed."
+msgstr "The window has already closed; nothing was closed."
+
+msgid "Unknown screen"
+msgstr "Unknown screen"
+
+msgid "Screen {n}"
+msgstr "Screen {n}"
+
+msgid "GPU: unknown"
+msgstr "GPU: unknown"
+
+msgid "several cards match"
+msgstr "several cards match"
+
+msgid "unknown"
+msgstr "unknown"
+
+msgid "Screen driven by: {gpu}"
+msgstr "Screen driven by: {gpu}"
+
+msgid "Workspace {n}"
+msgstr "Workspace {n}"
+
+msgid "memory unknown"
+msgstr "memory unknown"
+
+msgid "(+{cache} cache)"
+msgstr "(+{cache} cache)"
+
+msgid "idle"
+msgstr "idle"
+
+msgid "running: {cmd}"
+msgstr "running: {cmd}"
+
+msgid "{name} process: {mem}, shared by its {n} window(s)"
+msgstr "{name} process: {mem}, shared by its {n} window(s)"
+
+msgid "Total: {all} (shells {shells} + terminal processes {apps})"
+msgstr "Total: {all} (shells {shells} + terminal processes {apps})"
+
+msgid "Close"
+msgstr "Close"
+
+msgid "Terminal opened by every \"open in terminal\" action and by the terminals indicator. A terminal that is not installed falls back to automatic."
+msgstr "Terminal opened by every \"open in terminal\" action and by the terminals indicator. A terminal that is not installed falls back to automatic."
+
+msgid "Automatic (ptyxis, gnome-terminal, xterm, then kgx)"
+msgstr "Automatic (ptyxis, gnome-terminal, xterm, then kgx)"
+
+msgid "Terminal application"
+msgstr "Terminal application"
+
+msgid "Save layout…"
+msgstr "Save layout…"
+
+msgid "Layouts"
+msgstr "Layouts"
+
+msgid "The layouts were saved by a newer version of the extension; they are left unchanged."
+msgstr "The layouts were saved by a newer version of the extension; they are left unchanged."
+
+msgid "Saved by a newer version of the extension"
+msgstr "Saved by a newer version of the extension"
+
+msgid "No saved layout"
+msgstr "No saved layout"
+
+msgid "Restore “{name}” ({n} window(s))"
+msgstr "Restore “{name}” ({n} window(s))"
+
+msgid "at login"
+msgstr "at login"
+
+msgid "Delete “{name}”…"
+msgstr "Delete “{name}”…"
+
+msgid "Save the terminal layout"
+msgstr "Save the terminal layout"
+
+msgid "layout name"
+msgstr "layout name"
+
+msgid "A layout needs a name; nothing was saved."
+msgstr "A layout needs a name; nothing was saved."
+
+msgid "Replace this layout?"
+msgstr "Replace this layout?"
+
+msgid "The layout “{name}” exists; the windows open now replace it."
+msgstr "The layout “{name}” exists; the windows open now replace it."
+
+msgid "Replace"
+msgstr "Replace"
+
+msgid "No terminal window to save."
+msgstr "No terminal window to save."
+
+msgid "{max} layouts are saved already; delete one first."
+msgstr "{max} layouts are saved already; delete one first."
+
+msgid "Layout “{name}” saved: {n} window(s), {f} folder(s)."
+msgstr "Layout “{name}” saved: {n} window(s), {f} folder(s)."
+
+msgid "Delete this layout?"
+msgstr "Delete this layout?"
+
+msgid "The layout “{name}” is deleted; no window closes."
+msgstr "The layout “{name}” is deleted; no window closes."
+
+msgid "A layout is already being restored."
+msgstr "A layout is already being restored."
+
+msgid "No layout named “{name}”."
+msgstr "No layout named “{name}”."
+
+msgid "1 screen"
+msgstr "1 screen"
+
+msgid "{n} screens"
+msgstr "{n} screens"
+
+msgid "Layout “{name}” restored: {moved} window(s) moved, {opened} opened."
+msgstr "Layout “{name}” restored: {moved} window(s) moved, {opened} opened."
+
+msgid "{n} window(s) placed on the primary screen: their screen is absent."
+msgstr "{n} window(s) placed on the primary screen: their screen is absent."
+
+msgid "{n} window(s) not reopened: a restore opens {max} at most."
+msgstr "{n} window(s) not reopened: a restore opens {max} at most."
+
+msgid "{n} new window(s) did not appear in time and were not placed."
+msgstr "{n} new window(s) did not appear in time and were not placed."
+
+msgid "{n} window(s) could not be opened."
+msgstr "{n} window(s) could not be opened."
+
+msgid "{n} folder(s) not reopened: this terminal opens no tabs."
+msgstr "{n} folder(s) not reopened: this terminal opens no tabs."
+
+msgid "Restore at login"
+msgstr "Restore at login"
+
+msgid "Terminal layout restored once when the session starts. Layouts are saved from the terminals menu."
+msgstr "Terminal layout restored once when the session starts. Layouts are saved from the terminals menu."
+
+msgid "Off"
+msgstr "Off"
+
+msgid "{n} window(s)"
+msgstr "{n} window(s)"
+
+msgid "Confirm deletion"
+msgstr "Confirm deletion"
+
+msgid "Workspace layout"
+msgstr "Workspace layout"
+
+msgid "How the workspaces are laid out. Mutter follows it for the switch shortcuts (Ctrl+Alt+arrows) and the workspaces indicator draws its menu from it."
+msgstr "How the workspaces are laid out. Mutter follows it for the switch shortcuts (Ctrl+Alt+arrows) and the workspaces indicator draws its menu from it."
+
+msgid "GNOME's own layout, left untouched."
+msgstr "GNOME's own layout, left untouched."
+
+msgid "GNOME Shell runs the switch animation, the overview and the touchpad swipe top to bottom; the workspace thumbnails and the switcher popup stay a row. Ctrl+Alt+Up/Down switch; GNOME Shell ignores the left/right shortcuts (Super+Page Up/Down) in this layout."
+msgstr "GNOME Shell runs the switch animation, the overview and the touchpad swipe top to bottom; the workspace thumbnails and the switcher popup stay a row. Ctrl+Alt+Up/Down switch; GNOME Shell ignores the left/right shortcuts (Super+Page Up/Down) in this layout."
+
+msgid "Ctrl+Alt+arrows move through the grid and the switch slides the same way. The overview and the touchpad swipe still show a single row."
+msgstr "Ctrl+Alt+arrows move through the grid and the switch slides the same way. The overview and the touchpad swipe still show a single row."
+
+msgid "Left to right"
+msgstr "Left to right"
+
+msgid "Top to bottom"
+msgstr "Top to bottom"
+
+msgid "Grid"
+msgstr "Grid"
+
+msgid "Fix"
+msgstr "Fix"
+
+msgid "Number of rows"
+msgstr "Number of rows"
+
+msgid "Number of columns"
+msgstr "Number of columns"
+
+msgid "Rows"
+msgstr "Rows"
+
+msgid "The columns follow from the number of workspaces."
+msgstr "The columns follow from the number of workspaces."
+
+msgid "Columns"
+msgstr "Columns"
+
+msgid "The rows follow from the number of workspaces."
+msgstr "The rows follow from the number of workspaces."
+
+msgid "Dynamic workspaces are on"
+msgstr "Dynamic workspaces are on"
+
+msgid "GNOME adds and removes workspaces as windows open and close. In a grid, the rows in use stay whole and one empty row stays below them: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+msgstr "GNOME adds and removes workspaces as windows open and close. In a grid, the rows in use stay whole and one empty row stays below them: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+
+msgid "Fixed workspaces"
+msgstr "Fixed workspaces"
+
+msgid "Back to dynamic workspaces"
+msgstr "Back to dynamic workspaces"
+
+msgid "Use {rows} × {cols} fixed workspaces"
+msgstr "Use {rows} × {cols} fixed workspaces"
+
+msgid "{n} workspaces: {rows} rows of {cols}."
+msgstr "{n} workspaces: {rows} rows of {cols}."
+
+msgid "GNOME adds and removes workspaces as windows open and close. In a grid, the columns in use stay whole and one empty column stays on their right: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+msgstr "GNOME adds and removes workspaces as windows open and close. In a grid, the columns in use stay whole and one empty column stays on their right: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+
+msgid "{n} workspaces: {cols} columns of {rows}."
+msgstr "{n} workspaces: {cols} columns of {rows}."
+
+msgid "Show the row number"
+msgstr "Show the row number"
+
+msgid "Each workspace's name starts with its row, as in « R2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+msgstr "Each workspace's name starts with its row, as in « R2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+
+msgid "Show the column number"
+msgstr "Show the column number"
+
+msgid "Each workspace's name starts with its column, as in « C2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+msgstr "Each workspace's name starts with its column, as in « C2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+
+msgid "While the screen is locked, the extension keeps this rule."
+msgstr "While the screen is locked, the extension keeps this rule."
+
+msgid "While the screen is locked, GNOME's own rule applies."
+msgstr "While the screen is locked, GNOME's own rule applies."
+
+msgid "Keep the workspace layout while the screen is locked"
+msgstr "Keep the workspace layout while the screen is locked"
+
+msgid "On: the layout and its workspaces stay as they are while the screen is locked, and nothing of the extension shows on the lock screen. Off: GNOME's own layout and rule run while the screen is locked; with dynamic workspaces in a grid, GNOME may remove an empty workspace in the middle and move the windows that follow to other cells."
+msgstr "On: the layout and its workspaces stay as they are while the screen is locked, and nothing of the extension shows on the lock screen. Off: GNOME's own layout and rule run while the screen is locked; with dynamic workspaces in a grid, GNOME may remove an empty workspace in the middle and move the windows that follow to other cells."
+
+msgid "R{n} · {name}"
+msgstr "R{n} · {name}"
+
+msgid "C{n} · {name}"
+msgstr "C{n} · {name}"
+
+msgid "Alert history"
+msgstr "Alert history"
+
+msgid "State: {state}"
+msgstr "State: {state}"
+
+msgid "No entries."
+msgstr "No entries."
+
+msgid "{n} entries not shown."
+msgstr "{n} entries not shown."
+
+msgid "ok"
+msgstr "ok"
+
+msgid "degraded"
+msgstr "degraded"
+
+msgid "broken"
+msgstr "broken"
+
+msgid "info"
+msgstr "info"
+
+msgid "Copy"
+msgstr "Copy"

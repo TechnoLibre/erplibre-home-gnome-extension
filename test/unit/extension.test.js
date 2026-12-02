@@ -2,11 +2,15 @@ import {test, beforeEach, afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {fake, makeSettings, settle, udevDevice, answer}
+import {fake, makeSettings, settle, udevDevice, answer, workspaceManager}
     from './gjs-fake.js';
 
 // After gjs-fake.js: extension.js imports gi:// modules statically.
-const {default: ERPLibreHomeExtension} = await import('../../extension.js');
+const {default: ERPLibreHomeExtension, sessionLocked} =
+    await import('../../extension.js');
+const Main = await import('resource:///org/gnome/shell/ui/main.js');
+const {openDialogCount} = await import('../../ui/open-dialogs.js');
+const GI = globalThis.__gjsFake.gi;
 
 let ext = null;
 
@@ -15,6 +19,7 @@ beforeEach(() => fake.reset());
 afterEach(() => {
     try { ext?.disable(); } catch (_e) {}
     ext = null;
+    delete Main.wm._workspaceTracker;
 });
 
 async function enabled(overrides = {}) {
@@ -102,6 +107,159 @@ test('the tiling, tracker and hot-reload methods stay exported', async () => {
         ApplyLayout: {in: 's', out: 'i'},
         GetFocusedWindowClass: {in: '', out: 's'},
     });
+});
+
+test('the deck doctor methods are exported with their signatures', async () => {
+    // Contract 1.6: the Tracker's failure reason and the probe log windows.
+    await enabled();
+    assertSignatures({
+        TrackerStatus: {in: '', out: 's'},
+        AddTrackerTimerWithReason: {in: '', out: 's'},
+        ShowProbeLog: {in: 'ss', out: 'b'},
+        ShowAlertHistory: {in: 's', out: 'b'},
+    });
+});
+
+test('ShowProbeLog opens one window and Copy puts the log on the clipboard',
+    async () => {
+        await enabled();
+        const before = fake.dialogs.length;
+        const payload = JSON.stringify({title: '<i>Tracker</i>',
+            state: 'broken', entries: [
+                {time: 1700000000, severity: 'broken', message: 'absent',
+                    detail: 'AddTrackerTimer: tracker_absent'}]});
+        assert.equal(ext.ShowProbeLog('tracker_absent', payload), true);
+        const first = fake.dialogs.at(-1);
+        assert.equal(fake.dialogs.length, before + 1);
+        assert.equal(first.opened, true);
+        // The title is shown as typed, never parsed as markup.
+        assert.ok(fake.widgets.some(w => w.type === 'Label'
+            && w.props.text === '<i>Tracker</i>'));
+        first.buttons.find(b => b.label === 'Copy').action();
+        const copied = fake.clipboard.at(-1);
+        assert.ok(copied.startsWith('<i>Tracker</i>\nState: broken\n'));
+        assert.ok(copied.includes('    AddTrackerTimer: tracker_absent'));
+        // A second window replaces the first.
+        assert.equal(ext.ShowAlertHistory('{"entries": []}'), true);
+        assert.equal(first.closed, true);
+        assert.equal(fake.dialogs.length, before + 2);
+    });
+
+test('the workspace methods are exported with their signatures', async () => {
+    // Contract 1.7: the deck's workspace page.
+    await enabled();
+    assertSignatures({
+        GetWorkspaces: {in: '', out: 's'},
+        RenameWorkspace: {in: 'i', out: 'b'},
+        ActivateWorkspace: {in: 'i', out: 'b'},
+    });
+});
+
+/** The extension enabled with `wm` as the Shell's workspace manager. */
+async function withWorkspaces(wm, overrides = {}) {
+    globalThis.global = {workspace_manager: wm, get_current_time: () => 0,
+        display: {get_current_time_roundtrip: () => 4242}};
+    return enabled(overrides);
+}
+
+test('GetWorkspaces answers the names, colours and labels the panel shows',
+    async () => {
+        const wm = workspaceManager({count: 4, active: 3});
+        try {
+            await withWorkspaces(wm, {'workspace-layout': 'grid',
+                'workspace-grid-show-line': true,
+                'workspace-colors': ['#62A0EA', 'none']});
+            fake.schemas['org.gnome.desktop.wm.preferences'].set_strv(
+                'workspace-names', ['Mail', 'Code']);
+            const snap = JSON.parse(ext.GetWorkspaces());
+            assert.equal(snap.active, 3);
+            assert.equal(snap.count, 4);
+            assert.equal(snap.dynamic, true);
+            assert.deepEqual(snap.layout, {mode: 'grid', fixed: 'rows',
+                rows: 2, columns: 2, vertical: true});
+            assert.deepEqual(snap.workspaces.map(w => [w.name, w.color]),
+                [['Mail', '#62a0ea'], ['Code', ''],
+                    ['Workspace 3', '#f8e45c'], ['Workspace 4', '#ffa348']]);
+            assert.equal(snap.workspaces[3].label, 'R2 · Workspace 4');
+            assert.deepEqual([snap.workspaces[2].row, snap.workspaces[2].col],
+                [0, 1]);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('GetWorkspaces answers {} without a workspace manager', async () => {
+    await enabled();
+    assert.equal(ext.GetWorkspaces(), '{}');
+});
+
+test('RenameWorkspace opens the indicator dialog, -1 for the active one',
+    async () => {
+        const wm = workspaceManager({count: 3, active: 1});
+        try {
+            await withWorkspaces(wm);
+            const prefs = fake.schemas['org.gnome.desktop.wm.preferences'];
+            prefs.set_strv('workspace-names', ['Mail', 'Code']);
+            const before = fake.dialogs.length;
+            assert.equal(ext.RenameWorkspace(-1), true);
+            const first = fake.dialogs.at(-1);
+            assert.equal(fake.dialogs.length, before + 1);
+            assert.ok(first.opened);
+            const entry = fake.widgets.filter(w => w.type === 'Entry').at(-1);
+            assert.equal(entry.props.text, 'Code');
+            // A second call replaces the open dialog.
+            assert.equal(ext.RenameWorkspace(2), true);
+            assert.equal(first.closed, true);
+            const second = fake.dialogs.at(-1);
+            fake.widgets.filter(w => w.type === 'Entry').at(-1)
+                .widget.set_text(' Docs ');
+            // The active workspace changes before Save: the index given
+            // is the one renamed.
+            wm.set_active(0);
+            second.buttons.find(b => b.default).action();
+            assert.deepEqual(prefs.get_strv('workspace-names'),
+                ['Mail', 'Code', 'Docs']);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('RenameWorkspace refuses an index out of range', async () => {
+    const wm = workspaceManager({count: 2});
+    try {
+        await withWorkspaces(wm);
+        const before = fake.dialogs.length;
+        for (const i of [2, -2, 36])
+            assert.equal(ext.RenameWorkspace(i), false, String(i));
+        assert.equal(fake.dialogs.length, before);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('ActivateWorkspace switches with the display\'s current time',
+    async () => {
+        const wm = workspaceManager({count: 3});
+        try {
+            await withWorkspaces(wm);
+            assert.equal(ext.ActivateWorkspace(2), true);
+            assert.equal(wm.active, 2);
+            assert.deepEqual(wm.activations, [4242]);
+            assert.equal(ext.ActivateWorkspace(3), false);
+            assert.equal(ext.ActivateWorkspace(-2), false);
+            assert.equal(wm.active, 2);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('a refused probe payload opens nothing', async () => {
+    await enabled();
+    const before = fake.dialogs.length;
+    assert.equal(ext.ShowProbeLog('Not An Id', '{}'), false);
+    assert.equal(ext.ShowProbeLog('p', '{'), false);
+    assert.equal(ext.ShowAlertHistory('x'.repeat(70000)), false);
+    assert.equal(fake.dialogs.length, before);
 });
 
 const REMOTE = {id: 'r1', type: 'remote', name: 'R', url: 'https://r.test'};
@@ -223,9 +381,106 @@ test('a failed pull leaves enable whole', async () => {
     const repo = join(fake.root, 'sync');
     fake.onSpawn = argv => (argv[0] === 'git' ? {exit: 1} : {});
     await enabled({'enable-git-sync': true, 'git-sync-path': repo});
-    assert.equal(fake.panel.length, 6);
+    assert.equal(fake.panel.length, 8);
     assert.ok(fake.spawned.some(s => s.argv[0] === 'git'));
 });
+
+test('the workspaces indicator mounts first and follows its toggle',
+    async () => {
+        await enabled();
+        assert.ok(fake.panel[0].role.endsWith('-workspaces'));
+        const ind = mounted('workspaces');
+        fake.settings.set_boolean('enable-workspaces', false);
+        assert.ok(ind.destroyed);
+        fake.settings.set_boolean('enable-workspaces', true);
+        const again = fake.panel.at(-1);
+        assert.ok(again.role.endsWith('-workspaces'));
+        assert.notEqual(again.indicator, ind);
+    });
+
+test('the workspace layout is applied from enable to disable', async () => {
+    const wm = workspaceManager({count: 4});
+    globalThis.global = {workspace_manager: wm};
+    try {
+        await enabled({'workspace-layout': 'grid'});
+        // The default grid: 2 fixed rows, filled column by column.
+        assert.deepEqual(wm.overrides, [[0, true, 2, 2]]);
+        fake.settings.set_string('workspace-layout', 'vertical');
+        assert.deepEqual(wm.overrides.at(-1), [0, true, -1, 1]);
+        ext.disable();
+        ext = null;
+        // GNOME's own layout back: one row.
+        assert.deepEqual(wm.overrides.at(-1), [0, false, 1, -1]);
+        // Neither GNOME setting is touched by enable or disable.
+        assert.equal(fake.schemas['org.gnome.mutter']
+            .get_boolean('dynamic-workspaces'), true);
+        assert.equal(fake.schemas['org.gnome.desktop.wm.preferences']
+            .get_int('num-workspaces'), 4);
+    } finally {
+        delete globalThis.global;
+    }
+});
+
+test('each mounted button carries the panel-icon-spacing padding',
+    async () => {
+        await enabled({'panel-icon-spacing': 2});
+        assert.ok(fake.panel.length > 0);
+        for (const {indicator} of fake.panel) {
+            assert.equal(indicator.get_style(),
+                '-natural-hpadding: 2px; -minimum-hpadding: 2px;');
+        }
+    });
+
+test('a panel-icon-spacing change restyles the buttons in place',
+    async () => {
+        await enabled();
+        const before = fake.panel.map(p => p.indicator);
+        for (const ind of before) {
+            assert.equal(ind.get_style(),
+                '-natural-hpadding: 4px; -minimum-hpadding: 4px;');
+        }
+        fake.settings.set_int('panel-icon-spacing', 9);
+        // No remount: the same buttons, none destroyed, none added.
+        assert.deepEqual(fake.panel.map(p => p.indicator), before);
+        for (const ind of before) {
+            assert.ok(!ind.destroyed);
+            assert.equal(ind.get_style(),
+                '-natural-hpadding: 9px; -minimum-hpadding: 9px;');
+        }
+    });
+
+test('a button mounted after a spacing change gets the new spacing',
+    async () => {
+        await enabled({'enable-workspaces': false});
+        fake.settings.set_int('panel-icon-spacing', 0);
+        fake.settings.set_boolean('enable-workspaces', true);
+        assert.equal(mounted('workspaces').get_style(),
+            '-natural-hpadding: 0px; -minimum-hpadding: 0px;');
+    });
+
+test('the terminals indicator mounts before the controller and follows '
+    + 'its toggle', async () => {
+    await enabled();
+    const roles = fake.panel.map(p => p.role.split('-').pop());
+    assert.equal(roles.indexOf('terminals'), roles.indexOf('controller') - 1);
+    const ind = mounted('terminals');
+    fake.settings.set_boolean('enable-terminals', false);
+    assert.ok(ind.destroyed);
+});
+
+test('_terminalWindows keeps the windows of ptyxis, gnome-terminal and kgx',
+    async () => {
+        await enabled();
+        const win = (wmClass, appId = null) => ({
+            get_wm_class: () => wmClass,
+            get_gtk_application_id: () => appId,
+        });
+        const all = [win('org.gnome.Ptyxis'), win('firefox'),
+            win('Gnome-terminal', 'org.gnome.Terminal'),
+            win('org.gnome.Console'), win('code')];
+        ext._collectAllWindows = () => all;
+        assert.deepEqual(ext._terminalWindows(), [all[0], all[2], all[3]]);
+    });
 
 test('enable pulls nothing when the sync is off', async () => {
     await enabled({'git-sync-path': join(fake.root, 'sync')});
@@ -493,7 +748,7 @@ test('enable-<id> and button-order apply live, without re-enable',
 
         fake.panel = [];
         const order = ['controller', 'pencil', 'media', 'erplibre',
-            'network', 'device', 'summary'];
+            'network', 'device', 'terminals', 'workspaces', 'summary'];
         fake.settings.set_strv('button-order', order);
         assert.deepEqual(panelIds(), order.filter(id => id !== 'summary'));
         fake.panel = [];
@@ -519,7 +774,7 @@ test('disable destroys every indicator and leaves nothing running',
             'network-auto-refresh-sec': 60, 'device-auto-refresh-sec': 30});
         const settings = fake.settings;
         const indicators = fake.panel.map(p => p.indicator);
-        assert.equal(indicators.length, 6);
+        assert.equal(indicators.length, 8);
         mounted('network')._startScan();
         await settle();
         const nmap = fake.spawned.find(s => s.argv[0] === 'nmap');
@@ -592,5 +847,259 @@ test('a change of any synced key schedules the sync write', async () => {
         fake.settings.set_int(key, 2);
         assert.equal(fake.timeouts.slice(before)
             .filter(t => t.ms === 5000).length, 0, key);
+    }
+});
+
+// ------------------------------------------------- screen lock
+
+/**
+ * A Shell for the lock tests: a workspace manager of `count` workspaces
+ * as `global.workspace_manager`, and GNOME Shell's WorkspaceTracker cut
+ * down to what GridDynamicWorkspaces reads, its own _checkWorkspaces
+ * counting its runs in `gnomeRuns`. `gnomeCheck` is that original
+ * member, there to tell whether the grid's policy is installed.
+ */
+function lockShell({count = 4} = {}) {
+    const wm = workspaceManager({count});
+    class Tracker {
+        constructor() {
+            this._checkWorkspacesId = 0;
+            this._pauseWorkspaceCheck = false;
+            this.gnomeRuns = 0;
+        }
+
+        get _workspaces() {
+            return wm.workspaces;
+        }
+
+        _checkWorkspaces() {
+            this.gnomeRuns++;
+            this._checkWorkspacesId = 0;
+            return false;
+        }
+
+        _queueCheckWorkspaces() {}
+    }
+    globalThis.global = {
+        workspace_manager: wm,
+        get_window_actors: () => [],
+        get_current_time: () => 0,
+        compositor: {get_laters: () => ({remove() {}})},
+    };
+    GI.Meta.prefs_get_dynamic_workspaces = () =>
+        fake.schemas['org.gnome.mutter'].get_boolean('dynamic-workspaces');
+    GI.Shell.WindowTracker = {get_default: () => ({
+        get_startup_sequences: () => []})};
+    const tracker = new Tracker();
+    Main.wm._workspaceTracker = tracker;
+    return {wm, tracker, Tracker,
+        gnomeCheck: Tracker.prototype._checkWorkspaces};
+}
+
+// Mutter's own layout, written back when the extension's layout stops.
+const GNOME_LAYOUT = [0, false, 1, -1];
+// The default grid with 4 workspaces: 2 fixed rows, column by column.
+const GRID_LAYOUT = [0, true, 2, 2];
+
+function lock() {
+    fake.sessionMode.setMode('unlock-dialog');
+}
+
+function unlock() {
+    fake.sessionMode.setMode('user');
+}
+
+test('sessionLocked reads the lock screen from the session mode', () => {
+    assert.equal(sessionLocked({currentMode: 'unlock-dialog'}), true);
+    assert.equal(sessionLocked({currentMode: 'x', isLocked: true}), true);
+    assert.equal(sessionLocked({currentMode: 'user', isLocked: false}),
+        false);
+    // A mode derived from 'user', as GNOME Classic's, is unlocked.
+    assert.equal(sessionLocked({currentMode: 'classic', parentMode: 'user',
+        isLocked: false}), false);
+    assert.equal(sessionLocked(null), false);
+});
+
+test('metadata.json keeps the extension enabled on the lock screen', () => {
+    const metadata = JSON.parse(readFileSync(new URL('../../metadata.json',
+        import.meta.url), 'utf8'));
+    assert.deepEqual(metadata['session-modes'], ['user', 'unlock-dialog']);
+});
+
+test('the lock keeps the grid and stops the panel and D-Bus, by default',
+    async () => {
+        const {wm, tracker, Tracker, gnomeCheck} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid'});
+            assert.equal(fake.settings.get_boolean('keep-active-when-locked'),
+                true);
+            const indicators = fake.panel.map(p => p.indicator);
+            assert.ok(indicators.length > 0);
+            assert.equal(fake.exported[0].exported, true);
+            assert.equal(ext.ShowAlertHistory('{"entries": []}'), true);
+            const dialog = fake.dialogs.at(-1);
+
+            lock();
+            assert.equal(ext.userActive, false);
+            assert.ok(indicators.every(i => i.destroyed));
+            assert.equal(fake.exported[0].exported, false);
+            assert.equal(dialog.closed, true);
+            // The grid stays: Mutter's layout and the grid's policy.
+            assert.equal(ext.layoutActive, true);
+            assert.deepEqual(wm.overrides.at(-1), GRID_LAYOUT);
+            assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            tracker._checkWorkspaces();
+            assert.equal(tracker.gnomeRuns, 0);
+            // An indicator toggled while locked mounts nothing.
+            const mounts = fake.panel.length;
+            fake.settings.set_boolean('enable-workspaces', false);
+            fake.settings.set_boolean('enable-workspaces', true);
+            assert.equal(fake.panel.length, mounts);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('the lock closes a dialog opened from a panel menu, its action unrun',
+    async () => {
+        const {wm} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid'});
+            const before = fake.dialogs.length;
+            mounted('workspaces')._startRenameAll();
+            assert.equal(fake.dialogs.length, before + 1);
+            const dialog = fake.dialogs.at(-1);
+            assert.equal(dialog.constructor.name, 'WorkspaceNamesDialog');
+            assert.ok(openDialogCount() >= 1);
+            const names = wm.overrides.length;
+
+            lock();
+            assert.equal(dialog.closed, true);
+            assert.equal(openDialogCount(), 0);
+            // Closing is not confirming: no name was written.
+            assert.deepEqual(fake.schemas['org.gnome.desktop.wm.preferences']
+                .get_strv('workspace-names'), []);
+            assert.equal(wm.overrides.length, names);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('the unlock rebuilds the panel and D-Bus, the grid untouched',
+    async () => {
+        const {wm, Tracker, gnomeCheck} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid'});
+            const mounted = fake.panel.length;
+            lock();
+            const writes = wm.overrides.length;
+            unlock();
+            assert.equal(ext.userActive, true);
+            assert.equal(fake.panel.length, 2 * mounted);
+            assert.ok(fake.panel.slice(mounted).every(p =>
+                !p.indicator.destroyed));
+            assert.equal(fake.exported.length, 2);
+            assert.equal(fake.exported[1].exported, true);
+            // The layout never stopped: nothing written again.
+            assert.equal(wm.overrides.length, writes);
+            assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('with keep-active-when-locked off the lock stops the grid as well',
+    async () => {
+        const {wm, tracker, Tracker, gnomeCheck} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid',
+                'keep-active-when-locked': false});
+            assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            lock();
+            assert.equal(ext.userActive, false);
+            assert.equal(ext.layoutActive, false);
+            assert.equal(fake.exported[0].exported, false);
+            // GNOME's layout and GNOME's own policy while locked.
+            assert.deepEqual(wm.overrides.at(-1), GNOME_LAYOUT);
+            assert.equal(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            tracker._checkWorkspaces();
+            assert.equal(tracker.gnomeRuns, 1);
+            unlock();
+            assert.equal(ext.userActive, true);
+            assert.equal(ext.layoutActive, true);
+            assert.deepEqual(wm.overrides.at(-1), GRID_LAYOUT);
+            assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('keep-active-when-locked applies live, the lock screen staying bare',
+    async () => {
+        const {wm, Tracker, gnomeCheck} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid'});
+            // Unlocked, the key changes nothing.
+            fake.settings.set_boolean('keep-active-when-locked', false);
+            assert.equal(ext.layoutActive, true);
+            assert.equal(ext.userActive, true);
+            fake.settings.set_boolean('keep-active-when-locked', true);
+
+            lock();
+            const mounts = fake.panel.length;
+            const exports = fake.exported.length;
+            fake.settings.set_boolean('keep-active-when-locked', false);
+            assert.equal(ext.layoutActive, false);
+            assert.deepEqual(wm.overrides.at(-1), GNOME_LAYOUT);
+            assert.equal(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            fake.settings.set_boolean('keep-active-when-locked', true);
+            assert.equal(ext.layoutActive, true);
+            assert.deepEqual(wm.overrides.at(-1), GRID_LAYOUT);
+            assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            // Neither change brought the panel or D-Bus back.
+            assert.equal(ext.userActive, false);
+            assert.equal(fake.panel.length, mounts);
+            assert.equal(fake.exported.length, exports);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('disable while locked stops everything and lets go of the session',
+    async () => {
+        const {wm, Tracker, gnomeCheck} = lockShell();
+        try {
+            await enabled({'workspace-layout': 'grid'});
+            lock();
+            ext.disable();
+            ext = null;
+            assert.deepEqual(wm.overrides.at(-1), GNOME_LAYOUT);
+            assert.equal(Tracker.prototype._checkWorkspaces, gnomeCheck);
+            assert.equal(fake.sessionMode.handlers.length, 0);
+            assert.equal(fake.settings.handlers.length, 0);
+            // An unlock after disable rebuilds nothing.
+            const mounts = fake.panel.length;
+            unlock();
+            assert.equal(fake.panel.length, mounts);
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('enable on the lock screen starts the grid only', async () => {
+    const {wm, Tracker, gnomeCheck} = lockShell();
+    try {
+        lock();
+        await enabled({'workspace-layout': 'grid'});
+        assert.equal(fake.panel.length, 0);
+        assert.equal(fake.exported.length, 0);
+        assert.equal(ext.layoutActive, true);
+        assert.deepEqual(wm.overrides.at(-1), GRID_LAYOUT);
+        assert.notEqual(Tracker.prototype._checkWorkspaces, gnomeCheck);
+        unlock();
+        assert.ok(fake.panel.length > 0);
+        assert.equal(fake.exported.at(-1).exported, true);
+    } finally {
+        delete globalThis.global;
     }
 });

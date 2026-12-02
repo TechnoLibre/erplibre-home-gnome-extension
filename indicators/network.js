@@ -10,7 +10,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {scanNmapGjs, scanNcGjs, autoDetectCidrGjs, reverseDnsGjs,
     isValidCidrV4, SCAN_TIMEOUT_MS} from '../lib/network.js';
 import {parseSshConfig, isWildcardHost} from '../lib/ssh-config.js';
-import {buildBrowserArgv, buildTerminalArgv, findTerminal,
+import {buildBrowserArgv, buildTerminalArgv, findTerminalFor,
     spawnDetached} from '../lib/spawn.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip} from '../lib/badges.js';
@@ -264,10 +264,10 @@ class NetworkIndicator extends PanelMenu.Button {
     }
 
     async _terminal() {
-        const terminal = await findTerminal();
+        const terminal = await findTerminalFor(this._settings);
         if (!terminal) {
             _notify('Stream Deck',
-                _('No terminal found. Install gnome-terminal, xterm or kgx.'));
+                _('No terminal found. Install ptyxis, gnome-terminal, xterm or kgx.'));
         }
         return terminal;
     }

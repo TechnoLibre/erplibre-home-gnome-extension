@@ -85,14 +85,14 @@ test('parseObject reads a JSON object and nothing else', () => {
 
 test('the default top-bar order', () => {
     assert.deepEqual(schemaDefaults().get('button-order').value,
-        ['summary', 'device', 'network', 'erplibre', 'media', 'pencil',
-            'controller']);
+        ['workspaces', 'summary', 'device', 'network', 'erplibre', 'media',
+            'pencil', 'terminals', 'controller']);
 });
 
-test('the six indicators are enabled by default', () => {
+test('the indicators are enabled by default, summary aside', () => {
     const keys = schemaDefaults();
     for (const id of ['controller', 'pencil', 'media', 'erplibre',
-        'network', 'device']) {
+        'network', 'device', 'workspaces', 'terminals']) {
         assert.equal(keys.get(`enable-${id}`).type, 'b', id);
         assert.equal(keys.get(`enable-${id}`).value, true, id);
     }
@@ -123,6 +123,47 @@ test('the catalogue, indicator, sync and migration defaults', () => {
     };
     for (const [name, [type, value]] of Object.entries(expected))
         assert.deepEqual(keys.get(name), {type, value}, name);
+});
+
+test('panel-icon-spacing: 4 px by default, 0 to 12, kept per machine',
+    () => {
+        assert.deepEqual(schemaDefaults().get('panel-icon-spacing'),
+            {type: 'i', value: 4});
+        const xml = readFileSync(new URL(
+            '../../schemas/org.gnome.shell.extensions.erplibre-home'
+            + '.gschema.xml', import.meta.url), 'utf8');
+        const key = /<key name="panel-icon-spacing"[\s\S]*?<\/key>/
+            .exec(xml)[0];
+        assert.match(key, /<range min="0" max="12"\/>/);
+        // The room left in the top bar differs from one screen to the
+        // next.
+        assert.ok(!SCHEMA_KEYS.includes('panel-icon-spacing'));
+    });
+
+test('the terminal keys: defaults, kept out of the git sync', () => {
+    const keys = schemaDefaults();
+    assert.deepEqual(keys.get('terminal-app'), {type: 's', value: 'auto'});
+    assert.deepEqual(keys.get('terminals-sort'),
+        {type: 's', value: 'monitor'});
+    // The terminal installed differs from one machine to the next.
+    for (const k of ['terminal-app', 'terminals-sort'])
+        assert.ok(!SCHEMA_KEYS.includes(k), k);
+});
+
+test('the terminal layouts stay on their machine', () => {
+    // A layout names the screens by connector and the folders of this
+    // machine: copied to another, it would open windows on screens and
+    // in folders that are not there.
+    const keys = schemaDefaults();
+    for (const k of ['terminal-layouts', 'terminal-layout-autorestore']) {
+        assert.deepEqual(keys.get(k), {type: 's', value: ''}, k);
+        assert.ok(!SCHEMA_KEYS.includes(k), k);
+    }
+    const exported = exportSettingsAsObj(makeSettings({
+        'terminal-layouts': '{"version": 1, "layouts": []}',
+        'terminal-layout-autorestore': 'desk'}));
+    assert.ok(!('terminal-layouts' in exported.settings));
+    assert.ok(!('terminal-layout-autorestore' in exported.settings));
 });
 
 test('the inventory destinations stay out of the git sync', () => {
@@ -200,9 +241,15 @@ test('the legacy migration never lowers schema-version', async () => {
     assert.equal(old.get_int('schema-version'), 1);
 });
 
-// Kept on this machine: the inventory enrolment is per workstation.
+// Kept on this machine: the inventory enrolment is per workstation, and
+// the terminal installed, its windows, the room left in the top bar and
+// the workspace layout differ from one machine to the next.
 const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
-    'inventory-apply-request'];
+    'inventory-apply-request', 'terminal-app', 'panel-icon-spacing',
+    'terminals-sort', 'terminal-layouts', 'terminal-layout-autorestore',
+    'workspace-layout', 'workspace-grid-fixed', 'workspace-grid-rows',
+    'workspace-grid-columns', 'workspace-colors', 'workspace-grid-show-line',
+    'keep-active-when-locked'];
 
 test('SCHEMA_KEYS is every gschema key but the local ones', () => {
     const expected = [...schemaDefaults().keys()]

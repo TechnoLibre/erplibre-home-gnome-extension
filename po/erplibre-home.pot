@@ -145,7 +145,6 @@ msgstr ""
 msgid "Action failed: "
 msgstr ""
 
-
 msgid "(no Stream Deck found)"
 msgstr ""
 
@@ -185,7 +184,40 @@ msgstr ""
 msgid "its start condition is not met (DECK_PROGRAM=none, no venv or no Stream Deck plugged in)"
 msgstr ""
 
-msgid "Restart deck"
+msgid "Restart deck program"
+msgstr ""
+
+msgid "Reload deck code (hot reload)"
+msgstr ""
+
+msgid "Reload GNOME extension (hot reload)"
+msgstr ""
+
+msgid "The deck program is not running: nothing to reload"
+msgstr ""
+
+msgid "The running deck program has no hot reload: it is restarted instead"
+msgstr ""
+
+msgid "The extension could not be hot reloaded"
+msgstr ""
+
+msgid "The state of the deck program could not be read: nothing was reloaded"
+msgstr ""
+
+msgid "Deck code reloaded"
+msgstr ""
+
+msgid "Hot reload refused, old code kept:"
+msgstr ""
+
+msgid "Hot reload refused again, files unchanged since the last refusal: old code kept"
+msgstr ""
+
+msgid "The reloaded deck code failed to start: deck dark until the source is fixed, see the unit journal"
+msgstr ""
+
+msgid "No answer from the deck program to the hot reload: see the unit journal"
 msgstr ""
 
 msgid "Show details"
@@ -364,6 +396,15 @@ msgid "Toggle each panel button on or off."
 msgstr ""
 
 msgid "Show the {label} indicator in the top bar"
+msgstr ""
+
+msgid "Top bar"
+msgstr ""
+
+msgid "Icon spacing"
+msgstr ""
+
+msgid "Pixels on each side of each button. Lower brings the icons closer; the theme uses 12."
 msgstr ""
 
 msgid "Controller"
@@ -646,8 +687,9 @@ msgid "Stack direction"
 msgstr ""
 
 msgid ""
-"Vertical: stack beside icon, up to 3, centered when alone.\n"
-"Horizontal: single row beside icon."
+"Up to 2 counts, in one rounded group with the icon.\n"
+"Vertical: stacked right of the icon.\n"
+"Horizontal: in a row right of the icon."
 msgstr ""
 
 msgid "Vertical"
@@ -1200,7 +1242,7 @@ msgstr ""
 msgid "Latency"
 msgstr ""
 
-msgid "No terminal found. Install gnome-terminal, xterm or kgx."
+msgid "No terminal found. Install ptyxis, gnome-terminal, xterm or kgx."
 msgstr ""
 
 msgid "Paths, media, instances and every option go back to their defaults. This cannot be undone."
@@ -1318,4 +1360,424 @@ msgid "Within this time the menu shows the last results; Refresh scan scans at o
 msgstr ""
 
 msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
+msgstr ""
+
+msgid "Workspaces"
+msgstr ""
+
+msgid "Rename current workspace…"
+msgstr ""
+
+msgid "Rename workspaces…"
+msgstr ""
+
+msgid "Rename workspaces"
+msgstr ""
+
+msgid "Workspace colour"
+msgstr ""
+
+msgid "Workspace name (empty = default name)"
+msgstr ""
+
+msgid "Names and colours of the workspaces, shown by the workspaces indicator. The names are GNOME's own, shared with the overview and the Workspace Indicator extension; an empty name shows the default one. A workspace without a colour of its own takes the next colour of the palette, in workspace order. The list follows the fixed number of workspaces, or the ones already named or coloured: with dynamic workspaces, the indicator's Rename workspaces… dialog reaches every open one."
+msgstr ""
+
+msgid "GNOME workspace settings are not installed"
+msgstr ""
+
+msgid "Colour of {name}"
+msgstr ""
+
+msgid "Automatic (in order)"
+msgstr ""
+
+msgid "The colour chooser needs gjs, which is not installed."
+msgstr ""
+
+msgid "Automatic: {color}"
+msgstr ""
+
+msgid "Custom: {color}"
+msgstr ""
+
+msgid "Theme colour"
+msgstr ""
+
+msgid "Blue"
+msgstr ""
+
+msgid "Green"
+msgstr ""
+
+msgid "Yellow"
+msgstr ""
+
+msgid "Orange"
+msgstr ""
+
+msgid "Red"
+msgstr ""
+
+msgid "Purple"
+msgstr ""
+
+msgid "Brown"
+msgstr ""
+
+msgid "White"
+msgstr ""
+
+msgid "Terminals"
+msgstr ""
+
+msgid "New terminal"
+msgstr ""
+
+msgid "Sort shells by memory"
+msgstr ""
+
+msgid "Home folder"
+msgstr ""
+
+msgid "ERPLibre project"
+msgstr ""
+
+msgid "Reading…"
+msgstr ""
+
+msgid "No terminal window"
+msgstr ""
+
+msgid "The GPU named drives the screen; a window may be rendered by another GPU."
+msgstr ""
+
+msgid "Shells"
+msgstr ""
+
+msgid "The terminal does not tell which tab is in which window."
+msgstr ""
+
+msgid "No shell could be read"
+msgstr ""
+
+msgid "Private (anonymous) memory; the cache of the shells is not in the total."
+msgstr ""
+
+msgid "≈ approximate: the shell has no scope of its own, so the private memory of its processes is added up, pages shared since a fork more than once."
+msgstr ""
+
+msgid "Focus"
+msgstr ""
+
+msgid "Close window…"
+msgstr ""
+
+msgid "Focus its terminal"
+msgstr ""
+
+msgid "Close shell…"
+msgstr ""
+
+msgid "Close this terminal window?"
+msgstr ""
+
+msgid "“{title}” closes with all its tabs and what runs in them."
+msgstr ""
+
+msgid "Close window"
+msgstr ""
+
+msgid "Close this shell?"
+msgstr ""
+
+msgid "The shell receives SIGHUP, as when its tab closes; what runs in it ends with it."
+msgstr ""
+
+msgid "Close shell"
+msgstr ""
+
+msgid "The shell has already ended; nothing was closed."
+msgstr ""
+
+msgid "The window has already closed; nothing was closed."
+msgstr ""
+
+msgid "Unknown screen"
+msgstr ""
+
+msgid "Screen {n}"
+msgstr ""
+
+msgid "GPU: unknown"
+msgstr ""
+
+msgid "several cards match"
+msgstr ""
+
+msgid "unknown"
+msgstr ""
+
+msgid "Screen driven by: {gpu}"
+msgstr ""
+
+msgid "Workspace {n}"
+msgstr ""
+
+msgid "memory unknown"
+msgstr ""
+
+msgid "(+{cache} cache)"
+msgstr ""
+
+msgid "idle"
+msgstr ""
+
+msgid "running: {cmd}"
+msgstr ""
+
+msgid "{name} process: {mem}, shared by its {n} window(s)"
+msgstr ""
+
+msgid "Total: {all} (shells {shells} + terminal processes {apps})"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Terminal opened by every \"open in terminal\" action and by the terminals indicator. A terminal that is not installed falls back to automatic."
+msgstr ""
+
+msgid "Automatic (ptyxis, gnome-terminal, xterm, then kgx)"
+msgstr ""
+
+msgid "Terminal application"
+msgstr ""
+
+msgid "Save layout…"
+msgstr ""
+
+msgid "Layouts"
+msgstr ""
+
+msgid "The layouts were saved by a newer version of the extension; they are left unchanged."
+msgstr ""
+
+msgid "Saved by a newer version of the extension"
+msgstr ""
+
+msgid "No saved layout"
+msgstr ""
+
+msgid "Restore “{name}” ({n} window(s))"
+msgstr ""
+
+msgid "at login"
+msgstr ""
+
+msgid "Delete “{name}”…"
+msgstr ""
+
+msgid "Save the terminal layout"
+msgstr ""
+
+msgid "layout name"
+msgstr ""
+
+msgid "A layout needs a name; nothing was saved."
+msgstr ""
+
+msgid "Replace this layout?"
+msgstr ""
+
+msgid "The layout “{name}” exists; the windows open now replace it."
+msgstr ""
+
+msgid "Replace"
+msgstr ""
+
+msgid "No terminal window to save."
+msgstr ""
+
+msgid "{max} layouts are saved already; delete one first."
+msgstr ""
+
+msgid "Layout “{name}” saved: {n} window(s), {f} folder(s)."
+msgstr ""
+
+msgid "Delete this layout?"
+msgstr ""
+
+msgid "The layout “{name}” is deleted; no window closes."
+msgstr ""
+
+msgid "A layout is already being restored."
+msgstr ""
+
+msgid "No layout named “{name}”."
+msgstr ""
+
+msgid "1 screen"
+msgstr ""
+
+msgid "{n} screens"
+msgstr ""
+
+msgid "Layout “{name}” restored: {moved} window(s) moved, {opened} opened."
+msgstr ""
+
+msgid "{n} window(s) placed on the primary screen: their screen is absent."
+msgstr ""
+
+msgid "{n} window(s) not reopened: a restore opens {max} at most."
+msgstr ""
+
+msgid "{n} new window(s) did not appear in time and were not placed."
+msgstr ""
+
+msgid "{n} window(s) could not be opened."
+msgstr ""
+
+msgid "{n} folder(s) not reopened: this terminal opens no tabs."
+msgstr ""
+
+msgid "Restore at login"
+msgstr ""
+
+msgid "Terminal layout restored once when the session starts. Layouts are saved from the terminals menu."
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "{n} window(s)"
+msgstr ""
+
+msgid "Confirm deletion"
+msgstr ""
+
+msgid "Workspace layout"
+msgstr ""
+
+msgid "How the workspaces are laid out. Mutter follows it for the switch shortcuts (Ctrl+Alt+arrows) and the workspaces indicator draws its menu from it."
+msgstr ""
+
+msgid "GNOME's own layout, left untouched."
+msgstr ""
+
+msgid "GNOME Shell runs the switch animation, the overview and the touchpad swipe top to bottom; the workspace thumbnails and the switcher popup stay a row. Ctrl+Alt+Up/Down switch; GNOME Shell ignores the left/right shortcuts (Super+Page Up/Down) in this layout."
+msgstr ""
+
+msgid "Ctrl+Alt+arrows move through the grid and the switch slides the same way. The overview and the touchpad swipe still show a single row."
+msgstr ""
+
+msgid "Left to right"
+msgstr ""
+
+msgid "Top to bottom"
+msgstr ""
+
+msgid "Grid"
+msgstr ""
+
+msgid "Fix"
+msgstr ""
+
+msgid "Number of rows"
+msgstr ""
+
+msgid "Number of columns"
+msgstr ""
+
+msgid "Rows"
+msgstr ""
+
+msgid "The columns follow from the number of workspaces."
+msgstr ""
+
+msgid "Columns"
+msgstr ""
+
+msgid "The rows follow from the number of workspaces."
+msgstr ""
+
+msgid "Dynamic workspaces are on"
+msgstr ""
+
+msgid "GNOME adds and removes workspaces as windows open and close. In a grid, the rows in use stay whole and one empty row stays below them: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+msgstr ""
+
+msgid "Fixed workspaces"
+msgstr ""
+
+msgid "Back to dynamic workspaces"
+msgstr ""
+
+msgid "Use {rows} × {cols} fixed workspaces"
+msgstr ""
+
+msgid "{n} workspaces: {rows} rows of {cols}."
+msgstr ""
+
+msgid "GNOME adds and removes workspaces as windows open and close. In a grid, the columns in use stay whole and one empty column stays on their right: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+msgstr ""
+
+msgid "{n} workspaces: {cols} columns of {rows}."
+msgstr ""
+
+msgid "Show the row number"
+msgstr ""
+
+msgid "Each workspace's name starts with its row, as in « R2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+msgstr ""
+
+msgid "Show the column number"
+msgstr ""
+
+msgid "Each workspace's name starts with its column, as in « C2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+msgstr ""
+
+msgid "While the screen is locked, the extension keeps this rule."
+msgstr ""
+
+msgid "While the screen is locked, GNOME's own rule applies."
+msgstr ""
+
+msgid "Keep the workspace layout while the screen is locked"
+msgstr ""
+
+msgid "On: the layout and its workspaces stay as they are while the screen is locked, and nothing of the extension shows on the lock screen. Off: GNOME's own layout and rule run while the screen is locked; with dynamic workspaces in a grid, GNOME may remove an empty workspace in the middle and move the windows that follow to other cells."
+msgstr ""
+
+msgid "R{n} · {name}"
+msgstr ""
+
+msgid "C{n} · {name}"
+msgstr ""
+
+msgid "Alert history"
+msgstr ""
+
+msgid "State: {state}"
+msgstr ""
+
+msgid "No entries."
+msgstr ""
+
+msgid "{n} entries not shown."
+msgstr ""
+
+msgid "ok"
+msgstr ""
+
+msgid "degraded"
+msgstr ""
+
+msgid "broken"
+msgstr ""
+
+msgid "info"
+msgstr ""
+
+msgid "Copy"
 msgstr ""

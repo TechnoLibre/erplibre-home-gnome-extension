@@ -32,7 +32,9 @@ fonctions Stream Deck : voir [Dans ERPLibre](#dans-erplibre).
 | media       | `video-x-generic-symbolic`    | Liste vidéo / audio ouverte via navigateur, `mpv --start=<position>`, VLC ou Spotify |
 | erplibre    | `network-server-symbolic`     | Instances ERPLibre locales + distantes ; login Selenium / xdotool via KeepassXC |
 | network     | `network-wired-symbolic`      | Découverte SSH (`nmap -p22` ou `nc` en repli) + hôtes de `~/.ssh/config`      |
-| device      | `input-tablet-symbolic`       | Liste des Stream Deck USB Elgato, démarrage / redémarrage du daemon contrôleur |
+| device      | `input-tablet-symbolic`       | Liste des Stream Deck USB Elgato ; démarrage / redémarrage du programme du deck, rechargement à chaud de son code et de cette extension |
+| workspaces  | aucune (texte)                | Nom de l'espace de travail actif, en couleur ; les espaces en tuiles disposées comme Mutter les dispose (rangée, colonne ou grille), un clic pour changer ; renommer l'un ou tous (les noms de GNOME), couleur (automatique dans l'ordre des espaces, celle du thème, la palette ou une couleur personnalisée par un sélecteur de couleur), lien vers les préférences |
+| terminals   | `utilities-terminal-symbolic` | Fenêtres de terminal par écran (connecteur, moniteur, GPU qui le pilote), shells avec dossier, commande et mémoire ; nouveau terminal, afficher, fermer après confirmation ; enregistrer et restaurer des dispositions nommées des fenêtres de terminal |
 
 Chaque indicateur peut être activé ou désactivé dans la fenêtre de
 préférences. Sans ERPLibre autour de l'extension, tout fonctionne sauf ce
@@ -47,8 +49,11 @@ Il faut GNOME Shell 45 à 51 (la liste `shell-version` de
 `metadata.json` : le Shell refuse une autre version majeure), git,
 `glib-compile-schemas` (paquet
 `libglib2.0-bin` sur Debian et Ubuntu) et, pour les traductions, `msgfmt`
-(paquet `gettext`). Les indicateurs appellent `gnome-terminal`, `nmap` ou
-`nc`, `mpv`, `keepassxc-cli` et `xdotool` quand ils sont présents. Cloner
+(paquet `gettext`). Les indicateurs appellent un terminal (`ptyxis`,
+`gnome-terminal`, `xterm` ou `kgx`, choisi par `terminal-app`), `nmap` ou
+`nc`, `mpv`, `keepassxc-cli` et `xdotool` quand ils sont présents ; la
+couleur personnalisée d'un espace de travail demande `gjs` et GTK 4
+(`gir1.2-gtk-4.0`). Cloner
 le dépôt n'importe où, compiler le schéma et les traductions, et lier le
 clone dans le répertoire des extensions de l'utilisateur sous son UUID :
 
@@ -132,10 +137,15 @@ Pages : Buttons, Pencil, Media, ERPLibre, Network, Inventaire Odoo, Theming, Adv
 
 Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 
-- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary` (booléens ; `enable-summary` vaut `false` par défaut)
+- `enable-controller`, `enable-pencil`, `enable-media`, `enable-erplibre`, `enable-network`, `enable-device`, `enable-summary`, `enable-workspaces`, `enable-terminals` (booléens ; `enable-summary` vaut `false` par défaut)
 - `enable-film` (`b`), `films` (`s`) — dépréciées, lues une fois par la migration v1→v2 vers `enable-media` et `media`
+- `terminal-app` (`s` : `auto`, `ptyxis`, `gnome-terminal`, `kgx`) — le terminal que lance chaque action « ouvrir dans un terminal » ; `auto` prend le premier de ptyxis, gnome-terminal, xterm, kgx, et un terminal nommé absent revient à `auto` ; `terminals-sort` (`s` : `monitor`, `memory`) — ordre des shells dans le menu des terminaux ; les deux restent hors de la synchronisation git
+- `terminal-layouts` (`s`, JSON `{"version": 1, "layouts": [...]}`) — les dispositions enregistrées des fenêtres de terminal ; `terminal-layout-autorestore` (`s`) — le nom de la disposition restaurée à l'ouverture de session, vide = aucune ; les deux restent hors de la synchronisation git
+- `workspace-colors` (`as`, par index d'espace de travail) — la couleur de chaque espace de travail dans l'indicateur workspaces : `#rrggbb`, `none` pour la couleur du thème, vide (ou absente, ou invalide) pour la couleur automatique, la palette prise dans l'ordre des espaces (l'espace 1 reçoit la première couleur) ; reste hors de la synchronisation git. Les noms ne sont pas une clé de cette extension : ce sont les `workspace-names` de GNOME, dans `org.gnome.desktop.wm.preferences`, partagés avec la vue d'ensemble et l'extension Workspace Indicator
+- `workspace-layout` (`s` : `horizontal`, `vertical`, `grid`, défaut `horizontal`), `workspace-grid-fixed` (`s` : `rows`, `columns`, défaut `rows` : le côté de la grille qui est fixé), `workspace-grid-rows` et `workspace-grid-columns` (`i`, 2 à 8, défaut `2`), `workspace-grid-show-line` (`b`, défaut `false` : en grille, le nom de chaque espace commence par sa ligne ou sa colonne sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck), `keep-active-when-locked` (`b`, défaut `true` : la disposition continue pendant le verrouillage de l'écran) — la disposition des espaces de travail, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; les six restent hors de la synchronisation git
 - `button-order` (`as`) — ordre gauche → droite
 - `panel-box` (`s`, défaut `left`) — `left` (côté droit de la zone gauche, juste avant l'horloge centrale), `center` ou `right`
+- `panel-icon-spacing` (`i`, 0 à 12, défaut `4`) — marge en pixels de chaque côté des boutons de cette extension dans la barre du haut (le thème en met 12) ; plus bas rapproche les icônes ; réglée dans Buttons → Barre du haut → Espacement des icônes, appliquée à chaud ; reste hors de la synchronisation git
 - `paths`, `media`, `instances` (`s`, JSON)
 - `recent-paths` (`s`, JSON) — les derniers chemins lancés par le crayon, 10 au plus
 - `media-active-tab` (`s` : `all`, `video`, `audio`), `media-sort-mode` (`s` : `last_played`, `alpha`, `play_count`, `rating`, `added`), `media-group-by` (`s` : `none`, `artist`, `album`, `genre`, `year`) — les vues du menu et de la bibliothèque média
@@ -185,7 +195,7 @@ même, puis supprime la destination et son fichier d'état.
 Quand Odoo est arrêté ou lent, les événements attendent dans une file par
 destination (1000 événements ou 30 jours) et arrivent dans Odoo avec
 l'heure où ils ont eu lieu : GNOME Shell n'attend jamais Odoo. Un deck
-branché ou débranché pendant que l'extension est arrêtée (écran verrouillé,
+branché ou débranché pendant que l'inventaire est arrêté (écran verrouillé,
 session fermée) est signalé à son démarrage suivant, daté de ce moment. Le
 protocole est dans [CONTRACT.md](CONTRACT.md), section « Odoo inventory ».
 
@@ -231,8 +241,14 @@ la disposition d'un autre modèle, éditée à la main, reste.
 
 ## Pastilles de comptage
 
-Chaque indicateur visible affiche une petite pastille circulaire sur
-l'icône de la barre du haut :
+Chaque indicateur visible accompagne son icône de la barre du haut de
+petites pastilles de comptage colorées, deux au plus, à droite de
+l'icône : empilées avec `badge-orientation` `vertical` (le défaut),
+dans une police plus petite pour que deux tiennent dans la hauteur de la
+barre, côte à côte avec `horizontal`. Tant qu'un compte s'affiche, l'icône et ses
+comptes tiennent dans une même pilule arrondie, teintée de la couleur du
+compte le plus urgent : un compte se lit toujours comme celui de l'icône
+à sa gauche. Une icône sans compte reste nue :
 
 - **controller** — nombre de Stream Decks détectés
 - **pencil** — première pastille : chemins configurés ; deuxième
@@ -247,6 +263,148 @@ l'icône de la barre du haut :
 
 Le menu déroulant du crayon ajoute aussi une pastille par ligne pour
 les chemins qui ont des sessions Claude actives.
+
+## Dispositions des terminaux
+
+**Enregistrer la disposition…** dans le menu des terminaux enregistre,
+sous un nom (le nombre d'écrans est proposé), chaque fenêtre ptyxis,
+gnome-terminal et kgx : son terminal, son écran par connecteur (`eDP-1`,
+`DP-3`…), son espace de travail, son rectangle relatif à cet écran, ses
+états maximisé et plein écran, et les dossiers de ses shells.
+**Dispositions** restaure ou supprime une disposition enregistrée ;
+remplacer ou supprimer demande d'abord.
+
+Une restauration déplace d'abord les fenêtres de terminal ouvertes qui
+correspondent à une fenêtre enregistrée (même terminal, puis un titre
+qui correspond, puis la plus proche), puis ouvre les autres une à une,
+20 au plus, et place chacune quand elle apparaît. Une fenêtre
+enregistrée qui a des dossiers ne prend qu'une fenêtre ouverte dont le
+titre est le même ou nomme un de ses dossiers ; sinon elle s'ouvre de
+nouveau, et ses dossiers ne sont pas perdus. Les fenêtres sont placées
+espace de travail par espace de travail, en ordre croissant : avec des
+espaces de travail dynamiques, un espace manquant prend le dernier,
+vide, ou un nouveau après lui, de sorte que les fenêtres enregistrées
+ensemble restent ensemble et que l'ordre des espaces est gardé, sans
+laisser sous elles d'espace vide que GNOME retirerait. Une fenêtre
+enregistrée sur tous les espaces à sa propre demande y est remise ;
+celle qui n'y était que parce qu'elle était sur un écran secondaire,
+quand les espaces ne couvrent que l'écran principal, ne l'est pas. Sur
+un écran d'une autre taille que celui enregistré, les rectangles sont
+mis à l'échelle. gnome-terminal rouvre
+les dossiers supplémentaires en onglets de la nouvelle fenêtre, ptyxis
+les ajoute en onglets une fois la fenêtre activée, kgx ouvre jusqu'à
+deux fenêtres de plus. Une fenêtre dont l'écran est absent va sur
+l'écran principal, dans ses limites, et la notification de fin la
+compte.
+
+Les dossiers sont approximatifs : aucun terminal ne dit quel onglet est
+dans quelle fenêtre. Une fenêtre reçoit le dossier que nomme son titre,
+s'il en nomme un ; les autres dossiers de son processus de terminal sont
+répartis entre ses fenêtres, de sorte qu'une restauration peut regrouper
+les onglets autrement.
+
+**Restaurer à l'ouverture de session** (groupe Terminaux des
+préférences) nomme une disposition restaurée une fois par session, cinq
+secondes après le premier démarrage de l'indicateur des terminaux ; un
+déverrouillage d'écran ou un rechargement ne restaure pas de nouveau.
+La session est le processus GNOME Shell, reconnu à son heure de
+démarrage : un répertoire d'exécution qui survit à une déconnexion
+(lingering, autre session ouverte) n'empêche pas la restauration
+suivante, et un indicateur reconstruit pendant les cinq secondes
+(panneau réarrangé, réglages synchronisés) restaure à sa place.
+
+## Disposition des espaces de travail
+
+Buttons → Disposition des espaces de travail dispose les espaces de
+gauche à droite (la disposition de GNOME, que l'extension laisse alors
+telle quelle), de haut en bas, ou en grille. La disposition est celle
+de Mutter : les raccourcis de changement la parcourent, et l'indicateur
+des espaces de travail en tire son menu.
+
+Une grille fixe soit son nombre de lignes (**Fixer : Nombre de lignes**,
+le défaut), soit son nombre de colonnes, de 2 à 8 ; l'autre côté suit le
+nombre d'espaces de travail. Des lignes fixes remplissent la grille
+colonne par colonne, de haut en bas puis la colonne suivante à droite :
+avec 2 lignes, 6 espaces se lisent 1 3 5 sur 2 4 6. Des colonnes fixes la
+remplissent ligne par ligne : avec 2 colonnes, 1 2 sur 3 4 sur 5 6.
+
+**Afficher le numéro de ligne** (**Afficher le numéro de colonne** quand
+les colonnes sont fixées), désactivé par défaut, fait commencer le nom
+de chaque espace par sa ligne le long du côté fixé, comptée à partir de
+1 : sa ligne avec des lignes fixes (`L2 · Espace de travail 5`), sa
+colonne avec des colonnes fixes (`C2 · Espace de travail 5`). Le préfixe
+paraît sur l'étiquette de l'indicateur dans la barre supérieure (l'espace
+actif), sur chaque tuile de son menu (la ligne de cette tuile) et dans
+`label` de `GetWorkspaces`, que la page des espaces du Stream Deck
+affiche sur ses touches. Le numéro est la ligne où Mutter place l'espace,
+celle que parcourt Ctrl+Alt+flèches : dans une grille de plus de 8
+colonnes, que le menu dessine en bandes de 8 empilées de haut en bas,
+c'est cette ligne, et non celle de la tuile dans le menu. Le préfixe
+précède le nom coupé, il paraît donc toujours.
+
+| Disposition        | Ctrl+Alt+flèches | Animation du changement   | Vue d'ensemble, balayage du pavé |
+|--------------------|------------------|---------------------------|----------------------------------|
+| De gauche à droite | gauche, droite   | celle de GNOME Shell      | celles de GNOME Shell, une rangée |
+| De haut en bas     | haut, bas        | celle de GNOME Shell, verticale | celles de GNOME Shell, verticales (vignettes en rangée) |
+| Grille             | les quatre       | dans le sens réel, diagonales comprises (celle de l'extension) | une rangée |
+
+De haut en bas est natif dans GNOME Shell pour l'animation du
+changement, la vue d'ensemble et le balayage du pavé tactile ; les
+vignettes des espaces de la vue d'ensemble et la fenêtre du sélecteur
+qu'affiche Ctrl+Alt+flèches restent une rangée dans toute disposition.
+GNOME Shell ignore alors les raccourcis gauche/droite, Super+Page
+préc./suiv. compris : utiliser Ctrl+Alt+Haut/Bas. Une grille est tenue par Mutter, mais GNOME Shell
+dessine toute disposition autre qu'une colonne unique comme une rangée.
+L'extension fait glisser l'animation du changement dans le sens réel en
+remplaçant, en mode grille seulement, quatre membres de l'animation des
+espaces de travail de GNOME Shell ; la vue d'ensemble, les vignettes des
+espaces et le balayage du pavé tactile restent une rangée. Si une version
+de GNOME renomme l'un de ces membres, la grille fonctionne toujours avec
+le glissement latéral de GNOME Shell, et le journal le dit.
+
+Avec les espaces dynamiques, GNOME garde un seul espace vide à la fin et
+retire un espace vide du milieu, ce qui déplacerait chaque espace
+suivant dans une autre case. En mode grille, l'extension remplace cette
+règle : jusqu'au dernier espace utilisé, les colonnes (lignes fixes) ou
+les lignes (colonnes fixes) restent entières, même avec des espaces vides
+parmi elles, et une colonne vide reste à leur droite, ou une ligne vide
+en dessous ; Ctrl+Alt+flèches depuis un espace utilisé trouvent toujours
+un espace. Ouvrir une fenêtre dans cette colonne ou ligne vide en ajoute
+une autre ; s'y trouver n'en ajoute aucune, donc avancer plus loin
+depuis là ne bouge pas. En lignes fixes, la colonne de l'espace où l'on
+se trouve reste entière. Une colonne ou une ligne au-delà de la vide s'en
+va une fois vide et quittée. L'extension coupe aussi
+l'insertion d'espaces de GNOME en grille : déplacer une fenêtre vers la
+gauche depuis le premier espace (Ctrl+Maj+Alt+Gauche) la laisse là, et
+une fenêtre déposée entre deux vignettes de la vue d'ensemble va dans
+l'espace qui suit l'écart. Des espaces peuvent encore changer de place
+dans trois cas : écran verrouillé avec **Garder la disposition pendant
+le verrouillage** désactivé, la règle de GNOME retire les espaces vides
+du milieu ; une version de GNOME
+dont le suivi des espaces ne correspond plus garde la règle de GNOME, et
+une version sans l'appel d'insertion garde l'insertion de GNOME, chacune
+le disant dans le journal ; une vérification qui échoue exécute celle de
+GNOME. Un nombre fixe d'espaces évite les trois. Le groupe propose aussi **Utiliser R × C espaces de
+travail fixes**, qui passe GNOME à un nombre fixe d'espaces, et
+**Revenir aux espaces de travail dynamiques** le défait. Ces deux
+boutons sont les
+seuls endroits qui écrivent les réglages de GNOME (`dynamic-workspaces`,
+`num-workspaces`) ; activer ou désactiver l'extension ne le fait jamais.
+La désactiver remet la disposition de GNOME.
+
+**Garder la disposition pendant le verrouillage**, activé par défaut et
+affiché hors de la disposition de gauche à droite, garde la disposition,
+l'animation du changement de la grille et sa règle des espaces
+dynamiques sur l'écran de verrouillage : la grille et ses espaces sont
+au déverrouillage tels qu'avant. Rien d'autre de l'extension n'y tourne :
+les boutons de la barre supérieure, leurs menus, les fenêtres de
+dialogue, les notifications et l'interface D-Bus s'arrêtent au
+verrouillage et reviennent au déverrouillage ; les appels du Stream Deck
+échouent donc écran verrouillé, comme quand l'extension est désactivée.
+Désactivé, la disposition s'arrête au verrouillage : la disposition et
+la règle de GNOME s'appliquent jusqu'au déverrouillage, ce qui, avec des
+espaces dynamiques en grille, peut retirer un espace vide du milieu et
+déplacer les fenêtres qui suivent dans d'autres cases.
 
 ## D-Bus
 
@@ -271,6 +429,33 @@ gdbus call --session --dest org.gnome.Shell \
   --object-path /org/gnome/Shell/Extensions/ERPLibreHome \
   --method org.gnome.Shell.Extensions.ERPLibreHome.ListPaths
 ```
+Pour les pages de surveillance et de docteur du Stream Deck (contrat 1.6) :
+
+- `TrackerStatus() -> s` et `AddTrackerTimerWithReason() -> s` : un JSON
+  avec `ok` et une raison `reason` (`tracker_absent`, `tracker_disabled`,
+  `tracker_error`, `tracker_api_changed`) là où `ListTrackerTimers` et
+  `AddTrackerTimer` ne répondent que `[]` ou un texte vide.
+- `ShowProbeLog(s probe_id, s payload_json) -> b` et
+  `ShowAlertHistory(s payload_json) -> b` : une fenêtre dans le Shell
+  avec l'état et l'historique d'une sonde, ou les alertes de toutes les
+  sondes, les plus récentes d'abord, détails en chasse fixe, avec
+  **Copier** (vers le presse-papiers) et **Fermer**. La charge s'affiche
+  en texte brut, 64 Kio et 200 entrées au plus ; CONTRACT.md en donne
+  le format.
+
+Pour la page des espaces de travail du Stream Deck (contrat 1.7) :
+
+- `GetWorkspaces() -> s` : un JSON avec l'index actif, le nombre,
+  et pour chaque espace de travail son nom, sa couleur (`#rrggbb`, vide
+  pour celle du thème), son étiquette de la barre supérieure (avec le
+  préfixe de ligne ou de colonne s'il est activé) et sa case dans la
+  grille de Mutter, la disposition et si les espaces sont dynamiques.
+- `RenameWorkspace(i index) -> b` : ouvre la fenêtre de renommage de
+  l'indicateur des espaces de travail pour cet espace, `-1` pour l'actif,
+  et répond aussitôt.
+- `ActivateWorkspace(i index) -> b` : bascule vers cet espace de travail.
+
+Les deux répondent faux pour un index hors limites.
 
 ## KeepassXC
 
@@ -287,6 +472,8 @@ Par instance ERPLibre : `keepass_db`, `keepass_keyfile` (optionnel), `keepass_yu
 - Les sites de streaming DRM (Netflix, Crunchyroll, etc.) ne fonctionnent que via le navigateur.
 - Le scan réseau n'exige pas root mais ne trouve pas SSH sur des ports non standards.
 - La sync Git résout les conflits en mode dernier-écrit-gagne ; un merge manuel peut être requis.
+- En grille, la vue d'ensemble, les vignettes des espaces et le balayage du pavé tactile montrent une seule rangée ; seule l'animation du changement suit la grille.
+- Dans toute disposition, de haut en bas comprise, les vignettes des espaces de la vue d'ensemble et la fenêtre du sélecteur qu'affiche Ctrl+Alt+flèches restent une rangée.
 
 ## Développement
 

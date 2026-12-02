@@ -39,12 +39,16 @@ function find(root, kind, text) {
 }
 
 const IDS = ['controller', 'pencil', 'media', 'erplibre', 'network',
-    'device', 'summary'];
+    'device', 'terminals', 'workspaces', 'summary'];
 
 test('the Buttons page has one SwitchRow per indicator, bound', () => {
     const {Buttons} = fill();
+    // The page also holds the workspace layout's switches: count the rows
+    // bound to an enable-<id> key.
     const rows = tree(Buttons).filter(w => w.kind === 'Adw.SwitchRow');
-    assert.equal(rows.length, IDS.length);
+    const indicatorRows = rows.filter(r => settings.bindings.some(b =>
+        b.object === r && b.key.startsWith('enable-')));
+    assert.equal(indicatorRows.length, IDS.length);
     for (const id of IDS) {
         const b = settings.bindings.find(x => x.key === `enable-${id}`);
         assert.ok(b, id);
@@ -191,7 +195,7 @@ test('Theming: a Browse button sets an SVG as the icon', () => {
     const {Theming} = fill();
     const browse = tree(Theming).filter(w => w.kind === 'Gtk.Button' &&
         texts(w).includes('Browse…'));
-    assert.equal(browse.length, 6, 'one per indicator');
+    assert.equal(browse.length, 7, 'one per indicator');
     const before = made.length;
     browse[1].emit('clicked');
     const chooser = made.slice(before).find(w =>

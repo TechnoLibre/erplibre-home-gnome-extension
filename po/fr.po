@@ -153,7 +153,6 @@ msgstr "Échec du focus : "
 msgid "Action failed: "
 msgstr "Action échouée : "
 
-
 msgid "(no Stream Deck found)"
 msgstr "(aucun Stream Deck détecté)"
 
@@ -193,8 +192,41 @@ msgstr "aucun Stream Deck à écran n'est branché"
 msgid "its start condition is not met (DECK_PROGRAM=none, no venv or no Stream Deck plugged in)"
 msgstr "sa condition de démarrage n'est pas remplie (DECK_PROGRAM=none, venv absent ou aucun Stream Deck branché)"
 
-msgid "Restart deck"
-msgstr "Redémarrer le deck"
+msgid "Restart deck program"
+msgstr "Redémarrer le programme du deck"
+
+msgid "Reload deck code (hot reload)"
+msgstr "Recharger le code du deck (à chaud)"
+
+msgid "Reload GNOME extension (hot reload)"
+msgstr "Recharger l'extension GNOME (à chaud)"
+
+msgid "The deck program is not running: nothing to reload"
+msgstr "Le programme du deck ne tourne pas : rien à recharger"
+
+msgid "The running deck program has no hot reload: it is restarted instead"
+msgstr "Le programme du deck en cours n'a pas de rechargement à chaud : il est redémarré à la place"
+
+msgid "The extension could not be hot reloaded"
+msgstr "L'extension n'a pas pu être rechargée à chaud"
+
+msgid "The state of the deck program could not be read: nothing was reloaded"
+msgstr "L'état du programme du deck n'a pas pu être lu : rien n'a été rechargé"
+
+msgid "Deck code reloaded"
+msgstr "Code du deck rechargé"
+
+msgid "Hot reload refused, old code kept:"
+msgstr "Rechargement à chaud refusé, l'ancien code est conservé :"
+
+msgid "Hot reload refused again, files unchanged since the last refusal: old code kept"
+msgstr "Rechargement à chaud de nouveau refusé, fichiers inchangés depuis le dernier refus : l'ancien code est conservé"
+
+msgid "The reloaded deck code failed to start: deck dark until the source is fixed, see the unit journal"
+msgstr "Le code du deck rechargé n'a pas démarré : deck éteint jusqu'à la correction de la source, voir le journal de l'unité"
+
+msgid "No answer from the deck program to the hot reload: see the unit journal"
+msgstr "Aucune réponse du programme du deck au rechargement à chaud : voir le journal de l'unité"
 
 msgid "Show details"
 msgstr "Afficher les détails"
@@ -373,6 +405,15 @@ msgstr "Activer ou désactiver chaque bouton de la barre."
 
 msgid "Show the {label} indicator in the top bar"
 msgstr "Afficher l'indicateur {label} dans la barre du haut"
+
+msgid "Top bar"
+msgstr "Barre du haut"
+
+msgid "Icon spacing"
+msgstr "Espacement des icônes"
+
+msgid "Pixels on each side of each button. Lower brings the icons closer; the theme uses 12."
+msgstr "Pixels de chaque côté de chaque bouton. Plus bas rapproche les icônes ; le thème utilise 12."
 
 msgid "Controller"
 msgstr "Contrôleur"
@@ -687,11 +728,13 @@ msgid "Stack direction"
 msgstr "Sens de l'empilement"
 
 msgid ""
-"Vertical: stack beside icon, up to 3, centered when alone.\n"
-"Horizontal: single row beside icon."
+"Up to 2 counts, in one rounded group with the icon.\n"
+"Vertical: stacked right of the icon.\n"
+"Horizontal: in a row right of the icon."
 msgstr ""
-"Vertical : empilé à côté de l'icône, jusqu'à 3, centré quand seul.\n"
-"Horizontal : ligne unique à côté de l'icône."
+"Jusqu'à 2 comptes, regroupés avec l'icône dans une pastille arrondie.\n"
+"Vertical : empilés à droite de l'icône.\n"
+"Horizontal : en ligne à droite de l'icône."
 
 msgid "Vertical"
 msgstr "Vertical"
@@ -1246,8 +1289,8 @@ msgstr "Plage invalide {cidr} : ignorée"
 msgid "Latency"
 msgstr "Latence"
 
-msgid "No terminal found. Install gnome-terminal, xterm or kgx."
-msgstr "Aucun terminal trouvé. Installez gnome-terminal, xterm ou kgx."
+msgid "No terminal found. Install ptyxis, gnome-terminal, xterm or kgx."
+msgstr "Aucun terminal trouvé. Installez ptyxis, gnome-terminal, xterm ou kgx."
 
 msgid "Paths, media, instances and every option go back to their defaults. This cannot be undone."
 msgstr "Chemins, médias, instances et toutes les options reviennent à leurs valeurs par défaut. Impossible à annuler."
@@ -1365,3 +1408,422 @@ msgstr "Dans ce délai, le menu montre les derniers résultats ; Relancer le sca
 
 msgid "Add folders… adds several at once, labelled by their names; Add path… in the Pencil menu adds one with a label of your choice."
 msgstr "Ajouter des dossiers… en ajoute plusieurs d'un coup, nommés d'après leur dossier ; Ajouter un chemin… du menu Crayon en ajoute un avec le libellé de votre choix."
+msgid "Workspaces"
+msgstr "Espaces de travail"
+
+msgid "Rename current workspace…"
+msgstr "Renommer l'espace de travail actuel…"
+
+msgid "Rename workspaces…"
+msgstr "Renommer les espaces de travail…"
+
+msgid "Rename workspaces"
+msgstr "Renommer les espaces de travail"
+
+msgid "Workspace colour"
+msgstr "Couleur de l'espace de travail"
+
+msgid "Workspace name (empty = default name)"
+msgstr "Nom de l'espace de travail (vide = nom par défaut)"
+
+msgid "Names and colours of the workspaces, shown by the workspaces indicator. The names are GNOME's own, shared with the overview and the Workspace Indicator extension; an empty name shows the default one. A workspace without a colour of its own takes the next colour of the palette, in workspace order. The list follows the fixed number of workspaces, or the ones already named or coloured: with dynamic workspaces, the indicator's Rename workspaces… dialog reaches every open one."
+msgstr "Noms et couleurs des espaces de travail, affichés par l'indicateur des espaces de travail. Les noms sont ceux de GNOME, partagés avec la vue d'ensemble et l'extension Workspace Indicator ; un nom vide affiche le nom par défaut. Un espace de travail sans couleur propre prend la couleur suivante de la palette, dans l'ordre des espaces de travail. La liste suit le nombre fixe d'espaces de travail, ou ceux déjà nommés ou colorés : avec les espaces de travail dynamiques, la boîte Renommer les espaces de travail… de l'indicateur les atteint tous."
+
+msgid "GNOME workspace settings are not installed"
+msgstr "Les réglages des espaces de travail de GNOME ne sont pas installés"
+
+msgid "Colour of {name}"
+msgstr "Couleur de {name}"
+
+msgid "Automatic (in order)"
+msgstr "Automatique (dans l'ordre)"
+
+msgid "The colour chooser needs gjs, which is not installed."
+msgstr "Le sélecteur de couleur a besoin de gjs, qui n'est pas installé."
+
+msgid "Automatic: {color}"
+msgstr "Automatique : {color}"
+
+msgid "Custom: {color}"
+msgstr "Personnalisée : {color}"
+
+msgid "Theme colour"
+msgstr "Couleur du thème"
+
+msgid "Blue"
+msgstr "Bleu"
+
+msgid "Green"
+msgstr "Vert"
+
+msgid "Yellow"
+msgstr "Jaune"
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "Red"
+msgstr "Rouge"
+
+msgid "Purple"
+msgstr "Violet"
+
+msgid "Brown"
+msgstr "Brun"
+
+msgid "White"
+msgstr "Blanc"
+
+msgid "Terminals"
+msgstr "Terminaux"
+
+msgid "New terminal"
+msgstr "Nouveau terminal"
+
+msgid "Sort shells by memory"
+msgstr "Trier les shells par mémoire"
+
+msgid "Home folder"
+msgstr "Dossier personnel"
+
+msgid "ERPLibre project"
+msgstr "Projet ERPLibre"
+
+msgid "Reading…"
+msgstr "Lecture…"
+
+msgid "No terminal window"
+msgstr "Aucune fenêtre de terminal"
+
+msgid "The GPU named drives the screen; a window may be rendered by another GPU."
+msgstr "Le GPU nommé pilote l'écran ; une fenêtre peut être rendue par un autre GPU."
+
+msgid "Shells"
+msgstr "Shells"
+
+msgid "The terminal does not tell which tab is in which window."
+msgstr "Le terminal n'indique pas quel onglet est dans quelle fenêtre."
+
+msgid "No shell could be read"
+msgstr "Aucun shell n'a pu être lu"
+
+msgid "Private (anonymous) memory; the cache of the shells is not in the total."
+msgstr "Mémoire privée (anonyme) ; le cache des shells n'est pas dans le total."
+
+msgid "≈ approximate: the shell has no scope of its own, so the private memory of its processes is added up, pages shared since a fork more than once."
+msgstr "≈ approximatif : le shell n'a pas de scope à lui, la mémoire privée de ses processus est additionnée, les pages partagées depuis un fork plus d'une fois."
+
+msgid "Focus"
+msgstr "Afficher"
+
+msgid "Close window…"
+msgstr "Fermer la fenêtre…"
+
+msgid "Focus its terminal"
+msgstr "Afficher son terminal"
+
+msgid "Close shell…"
+msgstr "Fermer le shell…"
+
+msgid "Close this terminal window?"
+msgstr "Fermer cette fenêtre de terminal ?"
+
+msgid "“{title}” closes with all its tabs and what runs in them."
+msgstr "« {title} » se ferme avec tous ses onglets et ce qui s'y exécute."
+
+msgid "Close window"
+msgstr "Fermer la fenêtre"
+
+msgid "Close this shell?"
+msgstr "Fermer ce shell ?"
+
+msgid "The shell receives SIGHUP, as when its tab closes; what runs in it ends with it."
+msgstr "Le shell reçoit SIGHUP, comme à la fermeture de son onglet ; ce qui s'y exécute se termine avec lui."
+
+msgid "Close shell"
+msgstr "Fermer le shell"
+
+msgid "The shell has already ended; nothing was closed."
+msgstr "Le shell est déjà terminé ; rien n'a été fermé."
+
+msgid "The window has already closed; nothing was closed."
+msgstr "La fenêtre est déjà fermée ; rien n'a été fermé."
+
+msgid "Unknown screen"
+msgstr "Écran inconnu"
+
+msgid "Screen {n}"
+msgstr "Écran {n}"
+
+msgid "GPU: unknown"
+msgstr "GPU : inconnu"
+
+msgid "several cards match"
+msgstr "plusieurs cartes correspondent"
+
+msgid "unknown"
+msgstr "inconnu"
+
+msgid "Screen driven by: {gpu}"
+msgstr "Écran piloté par : {gpu}"
+
+msgid "Workspace {n}"
+msgstr "Espace de travail {n}"
+
+msgid "memory unknown"
+msgstr "mémoire inconnue"
+
+msgid "(+{cache} cache)"
+msgstr "(+{cache} de cache)"
+
+msgid "idle"
+msgstr "inactif"
+
+msgid "running: {cmd}"
+msgstr "en cours : {cmd}"
+
+msgid "{name} process: {mem}, shared by its {n} window(s)"
+msgstr "Processus {name} : {mem}, partagé par ses {n} fenêtre(s)"
+
+msgid "Total: {all} (shells {shells} + terminal processes {apps})"
+msgstr "Total : {all} (shells {shells} + processus des terminaux {apps})"
+
+msgid "Close"
+msgstr "Fermer"
+
+msgid "Terminal opened by every \"open in terminal\" action and by the terminals indicator. A terminal that is not installed falls back to automatic."
+msgstr "Terminal ouvert par chaque action « ouvrir dans un terminal » et par l'indicateur des terminaux. Un terminal non installé revient au choix automatique."
+
+msgid "Automatic (ptyxis, gnome-terminal, xterm, then kgx)"
+msgstr "Automatique (ptyxis, gnome-terminal, xterm, puis kgx)"
+
+msgid "Terminal application"
+msgstr "Application de terminal"
+
+msgid "Save layout…"
+msgstr "Enregistrer la disposition…"
+
+msgid "Layouts"
+msgstr "Dispositions"
+
+msgid "The layouts were saved by a newer version of the extension; they are left unchanged."
+msgstr "Les dispositions ont été enregistrées par une version plus récente de l'extension ; elles restent inchangées."
+
+msgid "Saved by a newer version of the extension"
+msgstr "Enregistrées par une version plus récente de l'extension"
+
+msgid "No saved layout"
+msgstr "Aucune disposition enregistrée"
+
+msgid "Restore “{name}” ({n} window(s))"
+msgstr "Restaurer « {name} » ({n} fenêtre(s))"
+
+msgid "at login"
+msgstr "à l'ouverture de session"
+
+msgid "Delete “{name}”…"
+msgstr "Supprimer « {name} »…"
+
+msgid "Save the terminal layout"
+msgstr "Enregistrer la disposition des terminaux"
+
+msgid "layout name"
+msgstr "nom de la disposition"
+
+msgid "A layout needs a name; nothing was saved."
+msgstr "Une disposition doit avoir un nom ; rien n'a été enregistré."
+
+msgid "Replace this layout?"
+msgstr "Remplacer cette disposition ?"
+
+msgid "The layout “{name}” exists; the windows open now replace it."
+msgstr "La disposition « {name} » existe ; les fenêtres ouvertes maintenant la remplacent."
+
+msgid "Replace"
+msgstr "Remplacer"
+
+msgid "No terminal window to save."
+msgstr "Aucune fenêtre de terminal à enregistrer."
+
+msgid "{max} layouts are saved already; delete one first."
+msgstr "{max} dispositions sont déjà enregistrées ; supprimez-en une d'abord."
+
+msgid "Layout “{name}” saved: {n} window(s), {f} folder(s)."
+msgstr "Disposition « {name} » enregistrée : {n} fenêtre(s), {f} dossier(s)."
+
+msgid "Delete this layout?"
+msgstr "Supprimer cette disposition ?"
+
+msgid "The layout “{name}” is deleted; no window closes."
+msgstr "La disposition « {name} » est supprimée ; aucune fenêtre ne se ferme."
+
+msgid "A layout is already being restored."
+msgstr "Une disposition est déjà en cours de restauration."
+
+msgid "No layout named “{name}”."
+msgstr "Aucune disposition nommée « {name} »."
+
+msgid "1 screen"
+msgstr "1 écran"
+
+msgid "{n} screens"
+msgstr "{n} écrans"
+
+msgid "Layout “{name}” restored: {moved} window(s) moved, {opened} opened."
+msgstr "Disposition « {name} » restaurée : {moved} fenêtre(s) déplacée(s), {opened} ouverte(s)."
+
+msgid "{n} window(s) placed on the primary screen: their screen is absent."
+msgstr "{n} fenêtre(s) placée(s) sur l'écran principal : leur écran est absent."
+
+msgid "{n} window(s) not reopened: a restore opens {max} at most."
+msgstr "{n} fenêtre(s) non rouverte(s) : une restauration en ouvre {max} au plus."
+
+msgid "{n} new window(s) did not appear in time and were not placed."
+msgstr "{n} nouvelle(s) fenêtre(s) non apparue(s) à temps, donc non placée(s)."
+
+msgid "{n} window(s) could not be opened."
+msgstr "{n} fenêtre(s) impossible(s) à ouvrir."
+
+msgid "{n} folder(s) not reopened: this terminal opens no tabs."
+msgstr "{n} dossier(s) non rouvert(s) : ce terminal n'ouvre pas d'onglets."
+
+msgid "Restore at login"
+msgstr "Restaurer à l'ouverture de session"
+
+msgid "Terminal layout restored once when the session starts. Layouts are saved from the terminals menu."
+msgstr "Disposition des terminaux restaurée une fois au début de la session. Les dispositions s'enregistrent depuis le menu des terminaux."
+
+msgid "Off"
+msgstr "Désactivé"
+
+msgid "{n} window(s)"
+msgstr "{n} fenêtre(s)"
+
+msgid "Confirm deletion"
+msgstr "Confirmer la suppression"
+
+msgid "Workspace layout"
+msgstr "Disposition des espaces de travail"
+
+msgid "How the workspaces are laid out. Mutter follows it for the switch shortcuts (Ctrl+Alt+arrows) and the workspaces indicator draws its menu from it."
+msgstr "Disposition des espaces de travail. Mutter la suit pour les raccourcis de changement (Ctrl+Alt+flèches) et l'indicateur des espaces de travail en tire son menu."
+
+msgid "GNOME's own layout, left untouched."
+msgstr "La disposition de GNOME, laissée telle quelle."
+
+msgid "GNOME Shell runs the switch animation, the overview and the touchpad swipe top to bottom; the workspace thumbnails and the switcher popup stay a row. Ctrl+Alt+Up/Down switch; GNOME Shell ignores the left/right shortcuts (Super+Page Up/Down) in this layout."
+msgstr "GNOME Shell fait défiler l'animation du changement, la vue d'ensemble et le balayage du pavé tactile de haut en bas ; les vignettes des espaces et la fenêtre du sélecteur restent une rangée. Ctrl+Alt+Haut/Bas changent d'espace ; GNOME Shell ignore les raccourcis gauche/droite (Super+Page préc./suiv.) dans cette disposition."
+
+msgid "Ctrl+Alt+arrows move through the grid and the switch slides the same way. The overview and the touchpad swipe still show a single row."
+msgstr "Ctrl+Alt+flèches parcourent la grille et le changement glisse dans le même sens. La vue d'ensemble et le balayage du pavé tactile montrent toujours une seule rangée."
+
+msgid "Left to right"
+msgstr "De gauche à droite"
+
+msgid "Top to bottom"
+msgstr "De haut en bas"
+
+msgid "Grid"
+msgstr "Grille"
+
+msgid "Fix"
+msgstr "Fixer"
+
+msgid "Number of rows"
+msgstr "Nombre de lignes"
+
+msgid "Number of columns"
+msgstr "Nombre de colonnes"
+
+msgid "Rows"
+msgstr "Lignes"
+
+msgid "The columns follow from the number of workspaces."
+msgstr "Les colonnes découlent du nombre d'espaces de travail."
+
+msgid "Columns"
+msgstr "Colonnes"
+
+msgid "The rows follow from the number of workspaces."
+msgstr "Les lignes découlent du nombre d'espaces de travail."
+
+msgid "Dynamic workspaces are on"
+msgstr "Les espaces de travail dynamiques sont activés"
+
+msgid "GNOME adds and removes workspaces as windows open and close. In a grid, the rows in use stay whole and one empty row stays below them: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+msgstr "GNOME ajoute et retire des espaces de travail au gré des fenêtres ouvertes et fermées. Dans une grille, les lignes utilisées restent entières et une ligne vide reste en dessous : l'extension n'y retire aucun espace et n'en insère aucun. {lock} Un nombre fixe garde chaque espace à sa place."
+
+msgid "Fixed workspaces"
+msgstr "Espaces de travail fixes"
+
+msgid "Back to dynamic workspaces"
+msgstr "Revenir aux espaces de travail dynamiques"
+
+msgid "Use {rows} × {cols} fixed workspaces"
+msgstr "Utiliser {rows} × {cols} espaces de travail fixes"
+
+msgid "{n} workspaces: {rows} rows of {cols}."
+msgstr "{n} espaces de travail : {rows} lignes de {cols}."
+
+msgid "GNOME adds and removes workspaces as windows open and close. In a grid, the columns in use stay whole and one empty column stays on their right: the extension removes no workspace among them and inserts none. {lock} A fixed number keeps every workspace in place."
+msgstr "GNOME ajoute et retire des espaces de travail au gré des fenêtres ouvertes et fermées. Dans une grille, les colonnes utilisées restent entières et une colonne vide reste à leur droite : l'extension n'y retire aucun espace et n'en insère aucun. {lock} Un nombre fixe garde chaque espace à sa place."
+
+msgid "{n} workspaces: {cols} columns of {rows}."
+msgstr "{n} espaces de travail : {cols} colonnes de {rows}."
+
+msgid "Show the row number"
+msgstr "Afficher le numéro de ligne"
+
+msgid "Each workspace's name starts with its row, as in « R2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+msgstr "Le nom de chaque espace de travail commence par sa ligne, comme dans « L2 · Espace de travail 5 » : sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck."
+
+msgid "Show the column number"
+msgstr "Afficher le numéro de colonne"
+
+msgid "Each workspace's name starts with its column, as in « C2 · Workspace 5 »: on the top-bar label, the menu tiles and the Stream Deck keys."
+msgstr "Le nom de chaque espace de travail commence par sa colonne, comme dans « C2 · Espace de travail 5 » : sur l'étiquette de la barre supérieure, les tuiles du menu et les touches du Stream Deck."
+
+msgid "While the screen is locked, the extension keeps this rule."
+msgstr "Écran verrouillé, l'extension garde cette règle."
+
+msgid "While the screen is locked, GNOME's own rule applies."
+msgstr "Écran verrouillé, la règle de GNOME s'applique."
+
+msgid "Keep the workspace layout while the screen is locked"
+msgstr "Garder la disposition pendant le verrouillage"
+
+msgid "On: the layout and its workspaces stay as they are while the screen is locked, and nothing of the extension shows on the lock screen. Off: GNOME's own layout and rule run while the screen is locked; with dynamic workspaces in a grid, GNOME may remove an empty workspace in the middle and move the windows that follow to other cells."
+msgstr "Activé : la disposition et ses espaces de travail restent tels quels pendant le verrouillage, et rien de l'extension n'apparaît sur l'écran de verrouillage. Désactivé : la disposition et la règle de GNOME s'appliquent pendant le verrouillage ; avec des espaces de travail dynamiques en grille, GNOME peut retirer un espace vide du milieu et déplacer les fenêtres qui suivent dans d'autres cases."
+
+msgid "R{n} · {name}"
+msgstr "L{n} · {name}"
+
+msgid "C{n} · {name}"
+msgstr "C{n} · {name}"
+
+msgid "Alert history"
+msgstr "Historique des alertes"
+
+msgid "State: {state}"
+msgstr "État : {state}"
+
+msgid "No entries."
+msgstr "Aucune entrée."
+
+msgid "{n} entries not shown."
+msgstr "{n} entrées non affichées."
+
+msgid "ok"
+msgstr "ok"
+
+msgid "degraded"
+msgstr "dégradé"
+
+msgid "broken"
+msgstr "en panne"
+
+msgid "info"
+msgstr "info"
+
+msgid "Copy"
+msgstr "Copier"

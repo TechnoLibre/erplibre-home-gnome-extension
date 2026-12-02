@@ -47,8 +47,9 @@
  *   and runs them with `emit(signal)`; each panel record carries the
  *   widget count at its mount, so the widgets of one indicator are the
  *   slice between two;
- *   Gio.DBusExportedObject.wrapJSObject records {xml, object} in
- *   `fake.exported`; each Soup message records
+ *   Gio.DBusExportedObject.wrapJSObject records {xml, object, exported}
+ *   in `fake.exported`, `exported` true between export() and
+ *   unexport(); each Soup message records
  *   {method, uri, headers} in `fake.http`; each ModalDialog subclass
  *   instance lands in `fake.dialogs`. A MessageTray.Notification added to
  *   its source lands in `fake.notifications`, with its `actions` ({label,
@@ -71,6 +72,14 @@
  * - GLib.compute_hmac_for_string computes the HMAC with node's crypto;
  *   Gio.Credentials gives `fake.uid` as the process's Unix user.
  * - Extension.openPreferences counts its calls in `fake.prefsOpened`.
+ * - ui/workspaceAnimation.js gives a MonitorGroup and a
+ *   WorkspaceAnimationController cut down from the Shell's: each
+ *   animateSwitch lands in `fake.switches` as {group, start, end}, on the
+ *   monitor `fake.monitor` ({index, x, y, width, height}). An St widget's
+ *   connect() keeps its handlers and emit(signal) runs them.
+ * - Meta.DisplayCorner and Meta.MotionDirection hold Mutter's values.
+ * - Main.sessionMode is `fake.sessionMode`: setMode('unlock-dialog') locks
+ *   the screen and setMode('user') unlocks it, each emitting 'updated'.
  * - Anything else is loose: any property, call or `new` of it gives another
  *   loose value, so widget-building code runs without being asserted on.
  *
@@ -78,6 +87,17 @@
  * gschema defaults; a set_* call fires the `changed::<key>` handlers and
  * the plain `changed` ones, in the order they were connected; `bind`
  * records {key, object, property, flags} in `settings.bindings`.
+ * `Gio.SettingsSchemaSource.get_default().lookup(id)` gives a schema for
+ * an id `fake.schemas` holds, null otherwise. `new Gio.Settings` with
+ * that `settings_schema`, or with a `schema_id`, gives the stand-in of
+ * `fake.schemas` under that id; it throws for an id it does not hold, as
+ * GIO aborts on a schema that is not installed. reset() fills it with the
+ * GNOME keys the code reads: org.gnome.desktop.wm.preferences
+ * (`workspace-names`, `num-workspaces`) and org.gnome.mutter
+ * (`dynamic-workspaces`).
+ *
+ * `workspaceManager({count, active})` gives a Meta.WorkspaceManager
+ * stand-in; see its comment.
  */
 
 import {registerHooks} from 'node:module';
@@ -149,6 +169,45 @@ function removeRoot(root) {
     if (root) fs.rmSync(root, {recursive: true, force: true});
 }
 
+/**
+ * Main.sessionMode of GNOME Shell, cut down to what extension.js reads:
+ * `currentMode`, `parentMode`, `isLocked`, and the 'updated' signal
+ * (connect/disconnect keep `handlers`). setMode(mode) sets the mode,
+ * `isLocked` true for 'unlock-dialog' only, then emits 'updated' as the
+ * Shell does after each mode change. reset() goes back to 'user' and
+ * drops the handlers.
+ */
+function makeSessionMode() {
+    let nextId = 0;
+    const mode = {
+        currentMode: 'user',
+        parentMode: null,
+        isLocked: false,
+        handlers: [],
+        connect(signal, cb) {
+            mode.handlers.push({id: ++nextId, signal, cb});
+            return nextId;
+        },
+        disconnect(id) {
+            const i = mode.handlers.findIndex(h => h.id === id);
+            if (i >= 0) mode.handlers.splice(i, 1);
+        },
+        setMode(name) {
+            mode.currentMode = name;
+            mode.isLocked = name === 'unlock-dialog';
+            for (const h of mode.handlers.filter(x => x.signal === 'updated'))
+                h.cb(mode);
+        },
+        reset() {
+            mode.currentMode = 'user';
+            mode.parentMode = null;
+            mode.isLocked = false;
+            mode.handlers = [];
+        },
+    };
+    return mode;
+}
+
 export const fake = {
     spawned: [],
     onSpawn: () => ({}),
@@ -162,6 +221,8 @@ export const fake = {
     http: [],
     dialogs: [],
     notifications: [],
+    switches: [],
+    monitor: null,
     secrets: new Map(),
     secretError: null,
     secretLocked: false,
@@ -179,6 +240,8 @@ export const fake = {
     settings: null,
     // Calls of Extension.openPreferences, the base class's.
     prefsOpened: 0,
+    schemas: {},
+    sessionMode: makeSessionMode(),
     uid: 1000,
     root: '',
     env: {},
@@ -190,8 +253,9 @@ export const fake = {
         removeRoot(this.root);
         for (const k of ['spawned', 'timeouts', 'notified', 'panel',
             'clipboard', 'widgets', 'exported', 'http', 'dialogs',
-            'notifications'])
+            'notifications', 'switches'])
             this[k] = [];
+        this.monitor = {index: 0, x: 0, y: 0, width: 1000, height: 600};
         this.onSpawn = () => ({});
         this.programs = [];
         this.secrets = new Map();
@@ -204,6 +268,8 @@ export const fake = {
         this.moveFails = false;
         this.settings = null;
         this.prefsOpened = 0;
+        this.sessionMode.reset();
+        this.schemas = defaultSystemSchemas();
         this.uid = 1000;
         const {root, env} = freshEnv();
         this.root = root;
@@ -212,6 +278,29 @@ export const fake = {
 };
 fake.reset();
 process.on('exit', () => removeRoot(fake.root));
+
+/**
+ * `w` with the placement methods of a Meta.Window: move_resize_frame,
+ * change_workspace_by_index, move_to_monitor, (un)maximize,
+ * set_maximize_flags, (un)stick and (un)make_fullscreen record each call
+ * as [name, ...args] in `w.calls`; get_frame_rect gives `rect` ({x, y,
+ * width, height}), which move_resize_frame updates. Returns `w`.
+ */
+export function placeable(w, rect = {x: 0, y: 0, width: 800, height: 600}) {
+    w.calls = [];
+    w.rect = {...rect};
+    const rec = name => (...args) => { w.calls.push([name, ...args]); };
+    for (const name of ['change_workspace_by_index', 'move_to_monitor',
+        'unmaximize', 'maximize', 'set_maximize_flags', 'stick', 'unstick',
+        'make_fullscreen', 'unmake_fullscreen'])
+        w[name] = rec(name);
+    w.move_resize_frame = (user, x, y, width, height) => {
+        w.calls.push(['move_resize_frame', user, x, y, width, height]);
+        w.rect = {x, y, width, height};
+    };
+    w.get_frame_rect = () => ({...w.rect});
+    return w;
+}
 
 /** Let the pending callbacks and promise chains of the fakes run. */
 export async function settle(rounds = 20) {
@@ -571,7 +660,24 @@ class Credentials {
     get_unix_user() { return fake.uid; }
 }
 
+class FakeGioSettings {
+    constructor({schema_id, settings_schema} = {}) {
+        const id = settings_schema?.get_id() ?? schema_id;
+        const store = fake.schemas[id];
+        if (!store) throw new Error(`gjs-fake: schema ${id} not installed`);
+        return store;
+    }
+}
+
+const SettingsSchemaSource = {
+    get_default: () => ({
+        lookup: id => (fake.schemas[id] ? {get_id: () => id} : null),
+    }),
+};
+
 const Gio = looseObject({
+    Settings: FakeGioSettings,
+    SettingsSchemaSource,
     SubprocessFlags,
     Credentials,
     Subprocess: looseObject({new: (argv, flags) => newSubprocess(argv, flags)}),
@@ -588,8 +694,13 @@ const Gio = looseObject({
     DBus: looseObject({session: loose()}),
     DBusExportedObject: {
         wrapJSObject(xml, object) {
-            fake.exported.push({xml, object});
-            return {export: () => 1, unexport() {}, emit_signal() {}};
+            const record = {xml, object, exported: false};
+            fake.exported.push(record);
+            return {
+                export: () => { record.exported = true; return 1; },
+                unexport() { record.exported = false; },
+                emit_signal() {},
+            };
         },
     },
 });
@@ -626,6 +737,9 @@ function widgetClass(type) {
         emit(signal, ...args) {
             for (const cb of this.handlers[signal] ?? []) cb(this, ...args);
         }
+        get_style() { return this._style ?? this.props.style ?? null; }
+        set_style(style) { this._style = style; }
+        destroy() { this.destroyed = true; }
     };
 }
 
@@ -856,9 +970,14 @@ class MenuItem {
     connect(signal, cb) { this.handlers[signal] = cb; return 1; }
     disconnect() {}
     activate() { this.handlers.activate?.(this); }
+    /** A switch item's toggle(): flips its state and emits 'toggled'. */
+    toggle() {
+        this.state = !(this.state ?? this.params === true);
+        this.handlers.toggled?.(this, this.state);
+    }
     add_child() {}
     insert_child_at_index() {}
-    setOrnament() {}
+    setOrnament(ornament) { this.ornament = ornament; }
     setSensitive() {}
     destroy() {}
 }
@@ -872,6 +991,8 @@ class Button {
     }
     add_child() {}
     remove_child() {}
+    get_style() { return this._style ?? null; }
+    set_style(style) { this._style = style; }
     connect() { return 1; }
     disconnect() {}
     destroy() { this.destroyed = true; }
@@ -947,6 +1068,71 @@ class ExtensionPreferences {
     gettext(s) { return s; }
 }
 
+// ui/workspaceAnimation.js of GNOME Shell, cut down to what
+// lib/workspace-layout-shell.js overrides: a MonitorGroup lays its
+// workspaces out left to right and moves its container along x, and
+// animateSwitch orders the pair as the Shell does, then records the
+// group with its start and end progress in `fake.switches`.
+const _SPACING = 100;
+
+class FakeActor {
+    constructor() { this.x = 0; this.y = 0; }
+    set_position(x, y) { this.x = x; this.y = y; }
+}
+
+class MonitorGroup {
+    constructor(...args) { this._init(...args); }
+    _init(monitor, workspaceIndices) {
+        this._monitor = monitor;
+        this._container = new FakeActor();
+        this._workspaceGroups = [];
+        this.notified = 0;
+        const wm = globalThis.global.workspace_manager;
+        let x = 0;
+        for (const i of workspaceIndices) {
+            const group = new FakeActor();
+            group.workspace = wm.get_workspace_by_index(i);
+            group.set_position(x, 0);
+            this._workspaceGroups.push(group);
+            x += this.baseDistance;
+        }
+        this.progress = this.getWorkspaceProgress(wm.get_active_workspace());
+    }
+    get baseDistance() { return this._monitor.width + _SPACING; }
+    get progress() { return -this._container.x / this.baseDistance; }
+    set progress(p) {
+        this._container.x = -Math.round(p * this.baseDistance);
+        this.notify('progress');
+    }
+    notify() { this.notified++; }
+    get index() { return this._monitor.index; }
+    getWorkspaceProgress(workspace) {
+        const group = this._workspaceGroups.find(g =>
+            g.workspace.index() === workspace.index());
+        return this._getWorkspaceGroupProgress(group);
+    }
+    _getWorkspaceGroupProgress(group) {
+        return group.x / this.baseDistance;
+    }
+}
+
+class WorkspaceAnimationController {
+    animateSwitch(from, to, direction) {
+        const D = GI.Meta.MotionDirection;
+        const first = [D.UP, D.LEFT, D.UP_LEFT, D.UP_RIGHT]
+            .includes(direction);
+        const wm = globalThis.global.workspace_manager;
+        const group = new MonitorGroup(fake.monitor,
+            first ? [to, from] : [from, to]);
+        group.progress = group.getWorkspaceProgress(
+            wm.get_workspace_by_index(from));
+        const start = group.progress;
+        const end = group.getWorkspaceProgress(wm.get_workspace_by_index(to));
+        fake.switches.push({group, start, end});
+        return group;
+    }
+}
+
 const RESOURCES = {
     'resource:///org/gnome/shell/ui/main.js': {
         notify: (title, body) => fake.notified.push([title, body]),
@@ -960,9 +1146,13 @@ const RESOURCES = {
         messageTray: loose(),
         overview: loose(),
         wm: loose(),
+        sessionMode: fake.sessionMode,
         activateWindow() {},
     },
     'resource:///org/gnome/shell/ui/panelMenu.js': {Button},
+    'resource:///org/gnome/shell/ui/workspaceAnimation.js': {
+        MonitorGroup, WorkspaceAnimationController,
+        WORKSPACE_SPACING: _SPACING},
     'resource:///org/gnome/shell/ui/popupMenu.js': {
         PopupMenuItem: MenuItem,
         PopupSubMenuMenuItem: MenuItem,
@@ -986,6 +1176,11 @@ const GI = {
     Clutter: loose(), Meta: loose(), Shell: loose(), Gtk: loose(),
     Adw: loose(),
 };
+// The enum values of Mutter 18 (Meta typelib).
+GI.Meta.DisplayCorner = {TOPLEFT: 0, TOPRIGHT: 1, BOTTOMLEFT: 2,
+    BOTTOMRIGHT: 3};
+GI.Meta.MotionDirection = {UP: -1, DOWN: -2, LEFT: -3, RIGHT: -4,
+    UP_LEFT: -5, UP_RIGHT: -6, DOWN_LEFT: -7, DOWN_RIGHT: -8};
 
 globalThis.__gjsFake = {gi: GI, resources: RESOURCES};
 
@@ -1054,7 +1249,14 @@ export function schemaDefaults() {
 
 /** A Gio.Settings stand-in: the gschema defaults, then `overrides`. */
 export function makeSettings(overrides = {}) {
-    const keys = schemaDefaults();
+    return settingsStore(schemaDefaults(), overrides);
+}
+
+/**
+ * A Gio.Settings stand-in for the keys of `keys` (a Map name → {type,
+ * value}, as schemaDefaults gives), `overrides` set over their values.
+ */
+export function settingsStore(keys, overrides = {}) {
     const values = new Map([...keys].map(([k, v]) => [k, v.value]));
     for (const [k, v] of Object.entries(overrides)) values.set(k, v);
     const handlers = [];
@@ -1104,4 +1306,117 @@ export function makeSettings(overrides = {}) {
         bindings,
     };
     return settings;
+}
+
+/** The GNOME schemas fake.reset() installs, at GNOME's defaults. */
+function defaultSystemSchemas() {
+    return {
+        'org.gnome.desktop.wm.preferences': settingsStore(new Map([
+            ['workspace-names', {type: 'as', value: []}],
+            ['num-workspaces', {type: 'i', value: 4}],
+        ])),
+        'org.gnome.mutter': settingsStore(new Map([
+            ['dynamic-workspaces', {type: 'b', value: true}],
+        ])),
+    };
+}
+
+/**
+ * A Meta.WorkspaceManager stand-in with `count` workspaces, `active`
+ * the active one. Each workspace has index(), list_windows() (its
+ * `windows` array, empty at first) and activate(time), which records
+ * `time` in `wm.activations` and makes it active. set_count(n) and
+ * set_active(i) change the manager and emit the signals Mutter emits:
+ * 'workspace-added' or 'workspace-removed' then 'notify::n-workspaces',
+ * and 'active-workspace-changed'. connect/disconnect keep `handlers`.
+ * append_new_workspace(activate, time) adds one at the end, and
+ * remove_workspace(workspace, time) takes that workspace out wherever it
+ * is, recording its index in `wm.removed`; both emit the signals of
+ * set_count.
+ * `layout_rows` and `layout_columns` start at Mutter's 1 and -1;
+ * override_workspace_layout(corner, vertical, rows, columns) records its
+ * arguments in `wm.overrides`, sets them and emits 'notify::layout-rows'
+ * and 'notify::layout-columns'.
+ */
+export function workspaceManager({count = 1, active = 0} = {}) {
+    const handlers = [];
+    let nextId = 0;
+    const workspaces = [];
+    const wm = {
+        handlers,
+        activations: [],
+        overrides: [],
+        layout_rows: 1,
+        layout_columns: -1,
+        override_workspace_layout(corner, vertical, rows, columns) {
+            wm.overrides.push([corner, vertical, rows, columns]);
+            wm.layout_rows = rows;
+            wm.layout_columns = columns;
+            wm.emit('notify::layout-rows');
+            wm.emit('notify::layout-columns');
+        },
+        active,
+        get n_workspaces() { return workspaces.length; },
+        get_n_workspaces: () => workspaces.length,
+        get_active_workspace_index: () => wm.active,
+        get_active_workspace: () => workspaces[wm.active] ?? null,
+        get_workspace_by_index: i => workspaces[i] ?? null,
+        connect(signal, cb) {
+            handlers.push({id: ++nextId, signal, cb});
+            return nextId;
+        },
+        disconnect(id) {
+            const i = handlers.findIndex(h => h.id === id);
+            if (i >= 0) handlers.splice(i, 1);
+        },
+        emit(signal, ...args) {
+            for (const h of handlers.filter(x => x.signal === signal))
+                h.cb(wm, ...args);
+        },
+        set_active(i) {
+            wm.active = i;
+            wm.emit('active-workspace-changed');
+        },
+        set_count(n) {
+            const added = n > workspaces.length;
+            while (workspaces.length < n) workspaces.push(makeWs());
+            workspaces.length = n;
+            if (wm.active >= n) wm.active = n - 1;
+            wm.emit(added ? 'workspace-added' : 'workspace-removed');
+            wm.emit('notify::n-workspaces');
+        },
+        removed: [],
+        append_new_workspace(_activate, _time) {
+            const ws = makeWs();
+            workspaces.push(ws);
+            wm.emit('workspace-added');
+            wm.emit('notify::n-workspaces');
+            return ws;
+        },
+        remove_workspace(ws, _time) {
+            const i = workspaces.indexOf(ws);
+            if (i < 0) return;
+            wm.removed.push(i);
+            workspaces.splice(i, 1);
+            if (wm.active >= workspaces.length)
+                wm.active = workspaces.length - 1;
+            wm.emit('workspace-removed');
+            wm.emit('notify::n-workspaces');
+        },
+        workspaces,
+    };
+    const makeWs = () => {
+        const ws = {
+            windows: [],
+            index: () => workspaces.indexOf(ws),
+            list_windows: () => [...ws.windows],
+            activate: time => {
+                wm.activations.push(time);
+                wm.set_active(ws.index());
+            },
+        };
+        return ws;
+    };
+    for (let i = 0; i < count; i++) workspaces.push(makeWs());
+    return wm;
 }
