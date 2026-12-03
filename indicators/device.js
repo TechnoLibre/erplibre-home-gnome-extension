@@ -13,7 +13,8 @@ import {inventorySummary, CONTRACT_VERSION}
 import {readText} from '../lib/usb-watch.js';
 import {DECK_INIT_REL, DECK_REPO_REL, EXTENSION_REPO_REL,
     ERPLIBRE_VERSION_REL, ODOO_VERSION_REL, DECK_RUNNING_REL,
-    parseDeckVersion, parseDeckRunning, runsDeckProgram, parseContractVersion,
+    parseDeckVersion, parseDeckRunning, runsDeckProgram, deckRunningFromLock,
+    parseContractVersion,
     parseVersionFile, parsePythonVersion,
     repoHeadArgv, parseRepoHead, versionRows, formatRow, versionsText}
     from '../lib/versions.js';
@@ -326,18 +327,24 @@ class DeviceIndicator extends PanelMenu.Button {
         });
     }
 
-    // The running deck program's record, {version, sha, pid}, or null
-    // when it is missing, does not parse, or its pid no longer runs the
-    // deck program (runsDeckProgram of /proc/<pid>/cmdline): a deck
-    // killed without a stop leaves its record behind, and its pid may
-    // since run another program.
+    // The running deck program's record, {version, sha, pid}; without a
+    // record that holds, the deck lock's, {pid, recorded: false}
+    // (deckRunningFromLock); null when neither names a running deck. A
+    // record holds while its pid runs the deck program (runsDeckProgram
+    // of /proc/<pid>/cmdline): a deck killed without a stop leaves its
+    // record behind, and its pid may since run another program. A deck
+    // before contract 1.11 writes no record but holds the lock.
     async _readRunningDeck() {
         const record = parseDeckRunning(await readText(
             `${GLib.get_user_state_dir()}/${DECK_RUNNING_REL}`));
-        if (record === null)
+        if (record !== null &&
+            runsDeckProgram(await readText(`/proc/${record.pid}/cmdline`)))
+            return record;
+        const holder = parseLockHolder(this._readDeckLock());
+        if (holder === null || !/^[1-9][0-9]*$/.test(holder.pid))
             return null;
-        return runsDeckProgram(
-            await readText(`/proc/${record.pid}/cmdline`)) ? record : null;
+        return deckRunningFromLock(holder,
+            await readText(`/proc/${holder.pid}/cmdline`));
     }
 
     // One item per row, a click copying its line, then « Copy all ».

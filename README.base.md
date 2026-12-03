@@ -88,7 +88,10 @@ process runs and its command line names `erplibre_streamdeck`); when the deck cl
 « Stream Deck clone » gives the clone's version and commit, not loaded:
 a reload of the deck loads it. Without a deck program running, the line
 reads « not running » and « Stream Deck clone » gives the clone's
-version. The extension's line gives the commit the running code
+version. A deck program before contract 1.11 writes no record: the
+extension then finds it by the deck lock
+(`$XDG_RUNTIME_DIR/erplibre-home/deck.lock`, held as `tiler`), and the line reads « running, version not recorded »
+beside the clone's. The extension's line gives the commit the running code
 was loaded from; when its checkout has moved since, a line « Extension
 checkout » gives the checkout's version and commit, not loaded yet:
 the device menu's hot reload or a new login loads it. A
@@ -128,7 +131,11 @@ processus tourne et que sa ligne de commande nomme
 commit, une ligne « Clone du Stream Deck » donne la version et le commit
 du clone, non chargés : un rechargement du deck les charge. Sans
 programme du deck en marche, la ligne indique « arrêté » et « Clone du
-Stream Deck » donne la version du clone. La ligne de
+Stream Deck » donne la version du clone. Un programme du deck antérieur
+au contrat 1.11 n'écrit pas d'enregistrement : l'extension le trouve
+alors par le verrou du deck (`$XDG_RUNTIME_DIR/erplibre-home/deck.lock`,
+tenu sous le nom `tiler`), et la ligne indique « en marche, version non
+enregistrée » à côté de celle du clone. La ligne de
 l'extension donne le commit d'où le code en cours a été chargé ; quand
 son dépôt a avancé depuis, une ligne « Dépôt de l'extension » donne la
 version et le commit du dépôt, pas encore chargés : le rechargement à

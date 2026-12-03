@@ -1892,6 +1892,9 @@ msgstr "Stream Deck program"
 msgid "not running"
 msgstr "not running"
 
+msgid "running, version not recorded"
+msgstr "running, version not recorded"
+
 msgid "Stream Deck clone"
 msgstr "Stream Deck clone"
 

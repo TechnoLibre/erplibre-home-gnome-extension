@@ -58,7 +58,11 @@ processus tourne et que sa ligne de commande nomme
 commit, une ligne « Clone du Stream Deck » donne la version et le commit
 du clone, non chargés : un rechargement du deck les charge. Sans
 programme du deck en marche, la ligne indique « arrêté » et « Clone du
-Stream Deck » donne la version du clone. La ligne de
+Stream Deck » donne la version du clone. Un programme du deck antérieur
+au contrat 1.11 n'écrit pas d'enregistrement : l'extension le trouve
+alors par le verrou du deck (`$XDG_RUNTIME_DIR/erplibre-home/deck.lock`,
+tenu sous le nom `tiler`), et la ligne indique « en marche, version non
+enregistrée » à côté de celle du clone. La ligne de
 l'extension donne le commit d'où le code en cours a été chargé ; quand
 son dépôt a avancé depuis, une ligne « Dépôt de l'extension » donne la
 version et le commit du dépôt, pas encore chargés : le rechargement à
