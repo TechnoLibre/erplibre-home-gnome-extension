@@ -31,7 +31,7 @@ import {AutoReloadController} from './lib/auto-reload-shell.js';
 import {ClaudeStateWatcher} from './lib/claude-state.js';
 import {InventoryService} from './lib/inventory-service.js';
 import {listMpvEntriesSync, sendMpvCommand} from './lib/mpv-state.js';
-import {runSchemaMigrations} from './lib/migrations.js';
+import {migrateGridPrefix, runSchemaMigrations} from './lib/migrations.js';
 import {PANEL_SPACING_KEY, applyPanelSpacing} from './lib/panel-style.js';
 import {WorkspaceLayoutController} from './lib/workspace-layout-shell.js';
 import {KEEP_WHEN_LOCKED_KEY} from './lib/workspace-layout.js';
@@ -307,6 +307,14 @@ export default class ERPLibreHomeExtension extends Extension {
         // can stay fire-and-forget.
         runSchemaMigrations(this.#settings, m =>
             console.log(`[ERPLibreHome] schema: ${m}`));
+        // Before the layout part reads the grid switches.
+        try {
+            if (migrateGridPrefix(this.#settings))
+                console.log('[ERPLibreHome] grid prefix: the column kept');
+        } catch (e) {
+            console.log(`[ERPLibreHome] grid prefix migration failed: ${
+                e.message}`);
+        }
         runMigrationGjs(this.#settings).catch(e =>
             console.log(`[ERPLibreHome] migration failed: ${e.message}`));
 

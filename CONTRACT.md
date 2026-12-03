@@ -167,11 +167,14 @@ check it.
    "label", "row", "col", "place"}`: `name` the shown name (the stored
    one, else the translated « Workspace N »), `color` the `#rrggbb` it is
    drawn in or empty for the theme's colour, `label` the name as the top
-   bar would show it on that workspace (cut to 32 characters, preceded in
-   a grid by that workspace's own row with `workspace-grid-show-line` on,
-   « R2 · », its column with `workspace-grid-show-column` on, « C3 · »,
-   or both, « R2C3 · », whatever side is fixed, translated; the name
-   alone otherwise),
+   bar would show it on that workspace (at most 32 characters, preceded
+   in a grid by that workspace's own row with `workspace-grid-show-line`
+   on, « R2 · », its column with `workspace-grid-show-column` on,
+   « C3 · », or both, « R2C3 · », whatever side is fixed, translated; the
+   name alone otherwise; the prefix counts within the 32 and is never
+   cut, the name is cut to the room it leaves, « … » last; a prefix
+   that alone takes the 32 or more still shows whole, followed by
+   « … », and the label is then longer than 32),
    `row` and `col` its cell in Mutter's grid, from 0, in every mode, and
    `place` that cell as a short translated text whatever the two
    switches: « R2C3 » (row 2, column 3, from 1) in the grid, « C3 » in

@@ -1065,6 +1065,38 @@ test('a second enable does not rerun the v1 to v2 migration', async () => {
     assert.equal(settings.get_string('media'), '[]');
 });
 
+test('enable keeps the column of a fixed-columns grid once', async () => {
+    await enabled({'workspace-grid-fixed': 'columns',
+        'workspace-grid-show-line': true});
+    const settings = fake.settings;
+    assert.equal(settings.get_boolean('workspace-grid-show-column'), true);
+    assert.equal(settings.get_boolean('workspace-grid-show-line'), false);
+    assert.equal(settings.get_boolean('workspace-grid-prefix-migrated'),
+        true);
+    // The user then asks for the row: a second enable keeps it.
+    settings.set_boolean('workspace-grid-show-line', true);
+    settings.set_boolean('workspace-grid-show-column', false);
+    ext.disable();
+    ext = new ERPLibreHomeExtension({
+        uuid: 'erplibre-home@technolibre.ca', path: fake.root});
+    ext.enable();
+    await settle();
+    assert.equal(settings.get_boolean('workspace-grid-show-line'), true);
+    assert.equal(settings.get_boolean('workspace-grid-show-column'), false);
+});
+
+test('enable leaves the switches of a fixed-rows grid as they are',
+    async () => {
+        await enabled({'workspace-grid-fixed': 'rows',
+            'workspace-grid-show-line': true});
+        assert.equal(fake.settings.get_boolean('workspace-grid-show-line'),
+            true);
+        assert.equal(fake.settings.get_boolean('workspace-grid-show-column'),
+            false);
+        assert.equal(fake.settings.get_boolean(
+            'workspace-grid-prefix-migrated'), true);
+    });
+
 /** One ERPLibre checkout under fake.root, answered by the glob scan. */
 async function enabledWithCheckout(overrides = {}) {
     const dir = join(fake.root, 'erplibre01');

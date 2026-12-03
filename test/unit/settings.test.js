@@ -251,7 +251,8 @@ const LOCAL_ONLY = ['inventory-destinations', 'inventory-pilot',
     'terminal-labels',
     'workspace-layout', 'workspace-grid-fixed', 'workspace-grid-rows',
     'workspace-grid-columns', 'workspace-colors', 'workspace-grid-show-line',
-    'workspace-grid-show-column', 'keep-active-when-locked',
+    'workspace-grid-show-column', 'workspace-grid-prefix-migrated',
+    'keep-active-when-locked',
     'auto-reload-on-commit', 'auto-reload-run-tests', 'auto-reload-clean'];
 
 test('SCHEMA_KEYS is every gschema key but the local ones', () => {

@@ -357,7 +357,22 @@ migrations that are not auto-applied.
 - Workspace layout: **Show the row number** (`workspace-grid-show-line`)
   now always prefixes the row, whatever side is fixed; with fixed
   columns it used to prefix the column, which **Show the column number**
-  now does.
+  now does. Enable carries the old setting over once per machine: fixed
+  columns with the row switch on and the column switch off become the
+  column switch on and the row switch off, so the labels keep their
+  column. The new local key `workspace-grid-prefix-migrated` (`b`,
+  default false, out of the git sync) records it; `schema-version` is
+  not bumped, so exports stay readable by older versions.
+- Workspaces: the row or column prefix counts within the label's length
+  instead of adding to it: 32 characters on the top-bar label and in
+  `label` of `GetWorkspaces`, 14 on a menu tile (`R2 · Customer…`). The
+  prefix is never cut, the name is cut to the room it leaves; default
+  names such as `Workspace 1` are cut on the tiles once prefixed. The
+  terminals menu still names the workspace whole.
+- English counts take the singular for 0 too, as French does: `0 deck`,
+  `0 terminal`. `en.po` has `Plural-Forms: nplurals=2; plural=(n > 1)`
+  and `ngettext` follows the same rule without a catalogue, in node as
+  in a Shell whose locale has none.
 - Network menu: opening it scans only when no scan has run since the
   extension started, the last one found no network, or it ended at
   least `network-open-scan-age-sec` ago (new key, default 3600, 0 scans

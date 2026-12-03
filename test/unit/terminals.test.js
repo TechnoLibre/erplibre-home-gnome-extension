@@ -132,15 +132,16 @@ test('the descriptor: id terminals, on by default', () => {
     assert.equal(indicatorDescriptor.defaultEnabled, true);
 });
 
-test('the tooltip counts the terminal windows, singular for one',
+test('the tooltip counts the terminal windows, singular for 0 and 1',
     () => {
         const tip = n => indicator({windows: Array.from({length: n},
             (_x, i) => metaWindow({id: i + 1, title: `t${i}`}))})
             .ind._tooltipText();
         assert.deepEqual([0, 1, 2, 3].map(tip),
-            ['0 terminals', '1 terminal', '2 terminals', '3 terminals']);
-        // The French catalogue's rule: the singular for 0 too.
-        setNgettext((s, p, n) => (n > 1 ? p : s));
+            ['0 terminal', '1 terminal', '2 terminals', '3 terminals']);
+        // A locale without a catalogue: gettext answers the msgids
+        // by its own rule, the plural for 0; the singular stays.
+        setNgettext((s, p, n) => (n !== 1 ? p : s));
         try {
             assert.deepEqual([0, 1, 2].map(tip),
                 ['0 terminal', '1 terminal', '2 terminals']);

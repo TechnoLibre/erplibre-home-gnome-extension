@@ -325,6 +325,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `enable-icon-badges` (`b`, default `true`) — show count circles on top-bar icons; `badge-orientation` (`s`: `vertical`, `horizontal`)
 - `enable-claude-state-watch` (`b`, default `true`) — watch Claude session state files for the pencil badge; `enable-claude-desktop-notify` (`b`, default `true`) — notify when a session needs attention
 - `schema-version` (`i`), `migration-done` (`b`) — the migrations already run
+- `workspace-grid-prefix-migrated` (`b`, default `false`) — set once `workspace-grid-show-line` has been carried over to its current meaning on this machine, see [Workspace layout](#workspace-layout); stays out of the git sync
 - `inventory-destinations` (`s`, JSON array) — the Odoo instances that receive the Stream Deck inventory; no token there, the tokens live in the GNOME keyring
 - `inventory-pilot` (`s`) — the id of the destination whose Odoo configures the Stream Deck, empty for none; `inventory-apply-request` (`s`) — written by the preferences to apply a revision or keep the local values, emptied by the extension
 
@@ -426,8 +427,8 @@ Per indicator:
 - **terminals** — number of terminal windows
 
 Hovering an icon shows the same counts in words, the noun agreeing with
-the count by the language's rule: `1 deck`, `2 decks`, `3 terminals`;
-in English `0 decks`, in French `0 deck`, `0 terminal`.
+the count, singular for 0 and 1 in both languages: `0 deck`, `1 deck`,
+`2 decks`, `3 terminals` (French `0 terminal`, `3 terminaux`).
 
 The pencil dropdown also shows a per-row badge with the same colour for
 each path that has running Claude sessions.
@@ -450,8 +451,9 @@ left is dropped.
 Each window line ends with its workspace as the workspaces indicator
 names it: its GNOME name, preceded in the grid layout by its row, its
 column or both when **Show the row number** or **Show the column
-number** is on (`build · R1C2 · Code`, `L1C2` in French). The open
-menu follows those switches as they change.
+number** is on (`build · R1C2 · Code`, `L1C2` in French). The name is
+whole there, never cut: a menu line has room the top bar and the tiles
+lack. The open menu follows those switches as they change.
 
 ## Terminal layouts
 
@@ -519,8 +521,17 @@ on each tile of its menu (that tile's own cell) and in `label` of
 keys. The numbers are the cell Mutter places the workspace in, the one
 Ctrl+Alt+arrows walks: in a grid wider than 8 columns, which the menu
 draws in bands of 8 stacked top to bottom, the row is Mutter's, not the
-tile's row in the menu. The prefix goes before the cut name, so it
-always shows.
+tile's row in the menu. The prefix counts within the length of what
+shows it, 32 characters on the top-bar label and in `label`, 14 on a
+tile: it is never cut, the name is cut to the room it leaves, `…` last
+(`R2 · Customer…` on a tile). The screen reader hears the whole name.
+
+**Show the row number** used to prefix the column when the columns are
+fixed. At the first enable of this version, a machine with fixed
+columns, the row switch on and the column switch off gets the column
+switch on and the row switch off, so its labels keep their column; any
+other setting is left as it is, and the change is made once
+(`workspace-grid-prefix-migrated`).
 
 | Layout        | Ctrl+Alt+arrows | Switch animation        | Overview, touchpad swipe |
 |---------------|-----------------|-------------------------|--------------------------|
@@ -780,6 +791,7 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `enable-icon-badges` (`b`, défaut `true`) — affiche les pastilles de comptage sur les icônes ; `badge-orientation` (`s` : `vertical`, `horizontal`)
 - `enable-claude-state-watch` (`b`, défaut `true`) — surveille les fichiers d'état Claude pour le badge du crayon ; `enable-claude-desktop-notify` (`b`, défaut `true`) — notifie quand une session demande attention
 - `schema-version` (`i`), `migration-done` (`b`) — les migrations déjà faites
+- `workspace-grid-prefix-migrated` (`b`, défaut `false`) — activée une fois `workspace-grid-show-line` reportée à son sens actuel sur cette machine, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; reste hors de la synchronisation git
 - `inventory-destinations` (`s`, JSON) — les instances Odoo qui reçoivent l'inventaire des Stream Deck ; aucun jeton là, les jetons vivent dans le trousseau GNOME
 - `inventory-pilot` (`s`) — l'id de la destination dont l'Odoo configure le Stream Deck, vide pour aucune ; `inventory-apply-request` (`s`) — écrite par les préférences pour appliquer une révision ou garder les valeurs locales, vidée par l'extension
 
@@ -884,9 +896,9 @@ compte le plus urgent : un compte se lit toujours comme celui de l'icône
 - **terminals** — nombre de fenêtres de terminal
 
 Le survol d'une icône donne les mêmes comptes en toutes lettres, le nom
-accordé au compte selon la règle de la langue : `0 deck`, `1 deck`,
-`2 decks`, `0 terminal`, `1 terminal`, `3 terminaux` ; en anglais
-`0 decks`.
+accordé au compte, au singulier pour 0 et 1 dans les deux langues :
+`0 deck`, `1 deck`, `2 decks`, `0 terminal`, `1 terminal`,
+`3 terminaux`.
 
 Le menu déroulant du crayon ajoute aussi une pastille par ligne pour
 les chemins qui ont des sessions Claude actives.
@@ -911,8 +923,9 @@ Chaque ligne de fenêtre finit par son espace de travail tel que le nomme
 l'indicateur des espaces : son nom GNOME, précédé dans la disposition en
 grille de sa ligne, de sa colonne ou des deux quand **Afficher le numéro
 de ligne** ou **Afficher le numéro de colonne** est activé
-(`build · L1C2 · Code`). Le menu ouvert suit ces interrupteurs dès
-qu'ils changent.
+(`build · L1C2 · Code`). Le nom y est entier, jamais coupé : une ligne
+de menu a la place qui manque à la barre supérieure et aux tuiles. Le
+menu ouvert suit ces interrupteurs dès qu'ils changent.
 
 ## Dispositions des terminaux
 
@@ -990,7 +1003,18 @@ Deck affiche sur ses touches. Les numéros sont la case où Mutter place
 l'espace, celle que parcourt Ctrl+Alt+flèches : dans une grille de plus
 de 8 colonnes, que le menu dessine en bandes de 8 empilées de haut en
 bas, la ligne est celle de Mutter, et non celle de la tuile dans le
-menu. Le préfixe précède le nom coupé, il paraît donc toujours.
+menu. Le préfixe compte dans la longueur de ce qui l'affiche,
+32 caractères sur l'étiquette de la barre supérieure et dans `label`,
+14 sur une tuile : il n'est jamais coupé, le nom est coupé à la place
+qu'il laisse, `…` en dernier (`L2 · Customer…` sur une tuile). Le
+lecteur d'écran entend le nom entier.
+
+**Afficher le numéro de ligne** préfixait la colonne quand les colonnes
+étaient fixées. Au premier lancement de cette version, une machine aux
+colonnes fixées, l'interrupteur de ligne activé et celui de colonne
+désactivé, voit celui de colonne activé et celui de ligne désactivé :
+ses étiquettes gardent leur colonne. Tout autre réglage reste tel quel,
+et le changement n'a lieu qu'une fois (`workspace-grid-prefix-migrated`).
 
 | Disposition        | Ctrl+Alt+flèches | Animation du changement   | Vue d'ensemble, balayage du pavé |
 |--------------------|------------------|---------------------------|----------------------------------|

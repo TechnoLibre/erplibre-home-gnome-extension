@@ -2,7 +2,7 @@
 // lib/workspace-snapshot.js, and gridCell of lib/workspace-layout.js.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {MAX_WORKSPACE_LABEL, NO_COLOR, autoColor, truncateLabel}
+import {MAX_WORKSPACE_LABEL, NO_COLOR, autoColor}
     from '../../lib/workspaces.js';
 import {gridCell, resolveLayout} from '../../lib/workspace-layout.js';
 import {cellText, currentPrefixOf, placeText, prefixOf, withCellPrefix,
@@ -20,6 +20,27 @@ test('cellText: the row, the column, both or neither', () => {
 test('withCellPrefix: the place before the name, none when empty', () => {
     assert.equal(withCellPrefix('Mail', 'R2C3'), 'R2C3 · Mail');
     assert.equal(withCellPrefix('Mail', ''), 'Mail');
+    // No limit given: nothing is cut.
+    assert.equal(withCellPrefix('x'.repeat(40), 'R2'),
+        `R2 · ${'x'.repeat(40)}`);
+});
+
+test('withCellPrefix: the prefix counts within the limit, never cut', () => {
+    // « R2 · » takes 5 of the 14: the name keeps 8 and '…'.
+    assert.equal(withCellPrefix('Customer support queue', 'R2', 14),
+        'R2 · Customer…');
+    assert.equal([...withCellPrefix('Customer support queue', 'L2C3', 14)]
+        .length, 14);
+    // A name that fits with its prefix is left whole.
+    assert.equal(withCellPrefix('Workspace 1', 'R2', 16),
+        'R2 · Workspace 1');
+    assert.equal(withCellPrefix('Workspace 10', 'R2', 16),
+        'R2 · Workspace …');
+    // Without a prefix the name has the whole limit.
+    assert.equal(withCellPrefix('Customer support queue', '', 14),
+        'Customer supp…');
+    // A prefix as long as the limit still shows whole, the name as '…'.
+    assert.equal(withCellPrefix('Mail', 'R2C3', 7), 'R2C3 · …');
 });
 
 test('prefixOf: each switch on its own, whatever side is fixed', () => {
@@ -68,12 +89,14 @@ test('workspaceLabel: the cut name, the cell prefix only in a grid', () => {
     const long = 'x'.repeat(MAX_WORKSPACE_LABEL + 5);
     const grid = {mode: 'grid', fixed: 'rows', layout: {rows: 2, columns: 2},
         count: 4, showRow: true};
-    assert.equal(workspaceLabel({...grid, names: ['', long], index: 1}),
-        `R2 · ${truncateLabel(long)}`);
+    // The prefix counts within MAX_WORKSPACE_LABEL.
+    const cut = workspaceLabel({...grid, names: ['', long], index: 1});
+    assert.equal(cut, `R2 · ${'x'.repeat(MAX_WORKSPACE_LABEL - 6)}…`);
+    assert.equal([...cut].length, MAX_WORKSPACE_LABEL);
     assert.equal(workspaceLabel({...grid, names: [], index: 0}),
         'R1 · Workspace 1');
     assert.equal(workspaceLabel({...grid, showColumn: true, names: ['', long],
-        index: 1}), `R2C1 · ${truncateLabel(long)}`);
+        index: 1}), `R2C1 · ${'x'.repeat(MAX_WORKSPACE_LABEL - 8)}…`);
     assert.equal(workspaceLabel({...grid, showRow: false, names: [],
         index: 0}), 'Workspace 1');
     assert.equal(workspaceLabel({...grid, mode: 'horizontal', names: [],

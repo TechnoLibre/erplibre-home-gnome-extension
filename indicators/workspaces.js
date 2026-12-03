@@ -10,10 +10,10 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {RenameDialog} from '../ui/rename-dialog.js';
 import {WorkspaceNamesDialog} from '../ui/workspace-names-dialog.js';
 import {_} from '../lib/i18n.js';
-import {COLORS_KEY, NAMES_KEY, NO_COLOR, WM_PREFS_SCHEMA, WORKSPACE_PALETTE,
-    autoColor, colorFor, isPaletteColor, labelStyle, nameFor,
-    normalizeColor, storedColor, storedName, swatchStyle, systemSettings,
-    tileStyle, truncateLabel, truncateTileLabel, withColor, withName}
+import {COLORS_KEY, MAX_TILE_LABEL, MAX_WORKSPACE_LABEL, NAMES_KEY,
+    NO_COLOR, WM_PREFS_SCHEMA, WORKSPACE_PALETTE, autoColor, colorFor,
+    isPaletteColor, labelStyle, nameFor, normalizeColor, storedColor,
+    storedName, swatchStyle, systemSettings, tileStyle, withColor, withName}
     from '../lib/workspaces.js';
 import {GRID_COLUMNS_KEY, GRID_FIXED_KEY, GRID_ROWS_KEY,
     GRID_SHOW_COLUMN_KEY, GRID_SHOW_LINE_KEY, LAYOUT_KEY, layoutVertical,
@@ -177,8 +177,8 @@ class WorkspacesIndicator extends PanelMenu.Button {
         const active = this._activeIndex();
         const color = colorFor(colors, active);
         const prefix = this._prefixOf();
-        this._label.set_text(withCellPrefix(
-            truncateLabel(nameFor(names, active)), prefix(active)));
+        this._label.set_text(withCellPrefix(nameFor(names, active),
+            prefix(active), MAX_WORKSPACE_LABEL));
         this._label.set_style(labelStyle(color));
         this._fillTiles(names, colors, active, prefix);
         this._fillColorItems(storedColor(colors, active), active);
@@ -190,8 +190,8 @@ class WorkspacesIndicator extends PanelMenu.Button {
      * column or both when the layout is a grid and
      * `workspace-grid-show-line` or `workspace-grid-show-column` is on;
      * '' otherwise. The keys and Mutter's layout are read once, here, for
-     * the label and every tile of one refresh. Callers put the prefix
-     * before the already truncated name, so it always shows.
+     * the label and every tile of one refresh. withCellPrefix counts the
+     * prefix within the label's or the tile's length and never cuts it.
      */
     _prefixOf() {
         return currentPrefixOf(this._settings, this._wsMgr);
@@ -275,9 +275,10 @@ class WorkspacesIndicator extends PanelMenu.Button {
      * the number of workspaces or their placement changes, and updated in
      * place otherwise: clicking a tile switches workspace, which calls
      * this while that tile is still emitting 'clicked'. Each tile shows
-     * its name cut to MAX_TILE_LABEL, preceded by its own row and column
-     * when `prefix` (_prefixOf) gives them; the screen reader gets the
-     * whole name with the same prefix.
+     * its name preceded by its own row and column when `prefix`
+     * (_prefixOf) gives them, the whole at most MAX_TILE_LABEL characters
+     * with the name cut to the room the prefix leaves; the screen reader
+     * gets the whole name with the same prefix.
      */
     _fillTiles(names, colors, active, prefix = () => '') {
         const item = this._tilesItem;
@@ -310,7 +311,7 @@ class WorkspacesIndicator extends PanelMenu.Button {
         for (const {index, button, label} of this._tiles) {
             const name = nameFor(names, index);
             const place = prefix(index);
-            label.set_text(withCellPrefix(truncateTileLabel(name), place));
+            label.set_text(withCellPrefix(name, place, MAX_TILE_LABEL));
             button.accessible_name = withCellPrefix(name, place);
             button.set_style(tileStyle(colorFor(colors, index),
                 index === active));
