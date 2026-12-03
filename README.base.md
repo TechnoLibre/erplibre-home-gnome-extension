@@ -65,7 +65,7 @@ fonctions Stream Deck : voir [Dans ERPLibre](#dans-erplibre).
 | media       | `video-x-generic-symbolic`    | Curated video / audio list opened via browser, `mpv --start=<position>`, VLC or Spotify |
 | erplibre    | `network-server-symbolic`     | Local + remote ERPLibre instances; KeepassXC-driven Selenium / xdotool login |
 | network     | `network-wired-symbolic`      | SSH host discovery (`nmap -p22` or `nc` fallback) + `~/.ssh/config` hosts    |
-| device      | `input-tablet-symbolic`       | List of Elgato Stream Deck USB devices; start / restart of the deck program, hot reload of its code and of this extension |
+| device      | `input-tablet-symbolic`       | List of Elgato Stream Deck USB devices; start / restart of the deck program, hot reload of its code and of this extension; versions of the components with their commits |
 | workspaces  | none (text)                   | Name of the active workspace, coloured; the workspaces as tiles laid out as Mutter lays them out (row, column or grid), click to switch; rename one or all (GNOME's own names), colour (automatic in workspace order, the theme's, the palette or a custom colour from a colour chooser), link to prefs |
 | terminals   | `utilities-terminal-symbolic` | Terminal windows by screen (connector, monitor, GPU driving it), shells with folder, command and memory; new terminal, focus, close after confirmation; save and restore named layouts of the terminal windows |
 
@@ -75,6 +75,19 @@ programs: the controller's Games sub-menu (ERPLibre's game gallery) and
 the device indicator's start and restart of the Stream Deck program. Those
 entries say that the Stream Deck level is not installed.
 
+The device menu's « ℹ Versions » submenu, just before « ⚙ Open prefs »,
+gives one line per component, read each time the menu opens: the Stream
+Deck program (`CONTRACT_VERSION` of its package in the deck clone, on
+disk), the Python of its venv,
+this extension, ERPLibre (`.erplibre-semver-version`), Odoo
+(`.odoo-version`, when present) and GNOME Shell. A version kept in a git
+clone carries its commit, `v1.9.a1b2c3d`; `?` stands for a version that
+cannot be read. The extension's line gives the commit the running code
+was loaded from; when its checkout has moved since, a line « Extension
+checkout » gives the checkout's version and commit, not loaded yet:
+the device menu's hot reload or a new login loads it. A
+click on a line copies it, « Copy all » copies every line.
+
 <!-- [fr] -->
 | Id          | Icône par défaut              | Rôle                                                                          |
 |-------------|-------------------------------|-------------------------------------------------------------------------------|
@@ -83,7 +96,7 @@ entries say that the Stream Deck level is not installed.
 | media       | `video-x-generic-symbolic`    | Liste vidéo / audio ouverte via navigateur, `mpv --start=<position>`, VLC ou Spotify |
 | erplibre    | `network-server-symbolic`     | Instances ERPLibre locales + distantes ; login Selenium / xdotool via KeepassXC |
 | network     | `network-wired-symbolic`      | Découverte SSH (`nmap -p22` ou `nc` en repli) + hôtes de `~/.ssh/config`      |
-| device      | `input-tablet-symbolic`       | Liste des Stream Deck USB Elgato ; démarrage / redémarrage du programme du deck, rechargement à chaud de son code et de cette extension |
+| device      | `input-tablet-symbolic`       | Liste des Stream Deck USB Elgato ; démarrage / redémarrage du programme du deck, rechargement à chaud de son code et de cette extension ; versions des composants avec leurs commits |
 | workspaces  | aucune (texte)                | Nom de l'espace de travail actif, en couleur ; les espaces en tuiles disposées comme Mutter les dispose (rangée, colonne ou grille), un clic pour changer ; renommer l'un ou tous (les noms de GNOME), couleur (automatique dans l'ordre des espaces, celle du thème, la palette ou une couleur personnalisée par un sélecteur de couleur), lien vers les préférences |
 | terminals   | `utilities-terminal-symbolic` | Fenêtres de terminal par écran (connecteur, moniteur, GPU qui le pilote), shells avec dossier, commande et mémoire ; nouveau terminal, afficher, fermer après confirmation ; enregistrer et restaurer des dispositions nommées des fenêtres de terminal |
 
@@ -93,6 +106,20 @@ qui lance les programmes d'ERPLibre : le sous-menu Games du contrôleur (la
 galerie de jeux d'ERPLibre) et le démarrage et redémarrage du programme
 Stream Deck par l'indicateur device. Ces entrées disent que le niveau
 Stream Deck n'est pas installé.
+
+Le sous-menu « ℹ Versions » du menu device, juste avant « ⚙ Ouvrir les
+préférences », donne une ligne par composant, lue à chaque ouverture du
+menu : le programme Stream Deck (`CONTRACT_VERSION` de son paquet dans
+le clone du deck, sur disque), le
+Python de son venv, cette extension, ERPLibre
+(`.erplibre-semver-version`), Odoo (`.odoo-version`, s'il existe) et
+GNOME Shell. Une version tenue dans un clone git porte son commit,
+`v1.9.a1b2c3d` ; `?` tient lieu d'une version illisible. La ligne de
+l'extension donne le commit d'où le code en cours a été chargé ; quand
+son dépôt a avancé depuis, une ligne « Dépôt de l'extension » donne la
+version et le commit du dépôt, pas encore chargés : le rechargement à
+chaud du menu device ou une nouvelle connexion les charge. Un clic sur
+une ligne la copie, « Tout copier » copie toutes les lignes.
 
 <!-- [end] -->
 <!-- [en] -->
@@ -396,6 +423,11 @@ Per indicator:
 - **erplibre** — local + remote instance count
 - **network** — `~/.ssh/config` hosts + last network scan host count
 - **device** — number of Stream Deck devices
+- **terminals** — number of terminal windows
+
+Hovering an icon shows the same counts in words, the noun agreeing with
+the count by the language's rule: `1 deck`, `2 decks`, `3 terminals`;
+in English `0 decks`, in French `0 deck`, `0 terminal`.
 
 The pencil dropdown also shows a per-row badge with the same colour for
 each path that has running Claude sessions.
@@ -414,6 +446,12 @@ and its exact title, the one the window had when the menu or the Stream
 Deck last read it, and stays unnamed when two windows of that process
 share that title. The entry of a terminal process that has no window
 left is dropped.
+
+Each window line ends with its workspace as the workspaces indicator
+names it: its GNOME name, preceded in the grid layout by its row, its
+column or both when **Show the row number** or **Show the column
+number** is on (`build · R1C2 · Code`, `L1C2` in French). The open
+menu follows those switches as they change.
 
 ## Terminal layouts
 
@@ -843,6 +881,12 @@ compte le plus urgent : un compte se lit toujours comme celui de l'icône
 - **erplibre** — instances locales + distantes
 - **network** — hôtes `~/.ssh/config` + résultats du dernier scan
 - **device** — nombre de Stream Decks
+- **terminals** — nombre de fenêtres de terminal
+
+Le survol d'une icône donne les mêmes comptes en toutes lettres, le nom
+accordé au compte selon la règle de la langue : `0 deck`, `1 deck`,
+`2 decks`, `0 terminal`, `1 terminal`, `3 terminaux` ; en anglais
+`0 decks`.
 
 Le menu déroulant du crayon ajoute aussi une pastille par ligne pour
 les chemins qui ont des sessions Claude actives.
@@ -862,6 +906,13 @@ terminal et son titre exact, celui qu'avait la fenêtre quand le menu ou
 le Stream Deck l'a lue pour la dernière fois, et reste sans fenêtre quand deux fenêtres
 de ce processus partagent ce titre. L'entrée d'un processus de terminal
 qui n'a plus de fenêtre est retirée.
+
+Chaque ligne de fenêtre finit par son espace de travail tel que le nomme
+l'indicateur des espaces : son nom GNOME, précédé dans la disposition en
+grille de sa ligne, de sa colonne ou des deux quand **Afficher le numéro
+de ligne** ou **Afficher le numéro de colonne** est activé
+(`build · L1C2 · Code`). Le menu ouvert suit ces interrupteurs dès
+qu'ils changent.
 
 ## Dispositions des terminaux
 

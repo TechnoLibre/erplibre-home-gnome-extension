@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {appLabel, buildModel, fill, formatBytes, screenGpuLine, screenTitle,
     shortenPath, tabLabel, tabMemoryText, totalLabel, windowLabel}
     from '../../lib/terminal-model.js';
+import {prefixOf} from '../../lib/workspace-snapshot.js';
 
 const MiB = 1024 * 1024;
 
@@ -159,4 +160,30 @@ test('fill takes values literally, in one pass', () => {
     assert.equal(fill('{a} and {b}', {a: 1}), '1 and {b}');
     assert.equal(windowLabel({title: 'a $& b', app: 'kgx', workspace: 0}),
         'a $& b · Workspace 1');
+});
+
+test('windowLabel: the workspace place before its name when given', () => {
+    const w = {title: 'b', app: 'ptyxis', workspace: 1};
+    const grid = prefixOf({mode: 'grid', fixed: 'columns',
+        layout: {rows: 2, columns: 2}, count: 4, showRow: true,
+        showColumn: true});
+    assert.equal(windowLabel(w, ['Mail', 'Code'], grid), 'b · R1C2 · Code');
+    assert.equal(windowLabel(w, [], grid), 'b · R1C2 · Workspace 2');
+    // The row switch alone, then the column switch alone.
+    assert.equal(windowLabel(w, ['Mail', 'Code'], prefixOf({mode: 'grid',
+        fixed: 'columns', layout: {rows: 2, columns: 2}, count: 4,
+        showRow: true})), 'b · R1 · Code');
+    assert.equal(windowLabel(w, ['Mail', 'Code'], prefixOf({mode: 'grid',
+        fixed: 'columns', layout: {rows: 2, columns: 2}, count: 4,
+        showColumn: true})), 'b · C2 · Code');
+    // Both switches off, or a layout that is not the grid: the name only.
+    assert.equal(windowLabel(w, ['Mail', 'Code'], prefixOf({mode: 'grid',
+        fixed: 'columns', layout: {rows: 2, columns: 2}, count: 4})),
+    'b · Code');
+    assert.equal(windowLabel(w, ['Mail', 'Code'], prefixOf({
+        mode: 'horizontal', layout: {rows: 1, columns: -1}, count: 4,
+        showRow: true, showColumn: true})), 'b · Code');
+    // A window on every workspace has neither place nor name.
+    assert.equal(windowLabel({title: 'b', app: 'kgx', workspace: null},
+        [], grid), 'b');
 });

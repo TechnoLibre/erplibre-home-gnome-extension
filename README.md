@@ -31,7 +31,7 @@ Stream Deck features: see [Inside ERPLibre](#inside-erplibre).
 | media       | `video-x-generic-symbolic`    | Curated video / audio list opened via browser, `mpv --start=<position>`, VLC or Spotify |
 | erplibre    | `network-server-symbolic`     | Local + remote ERPLibre instances; KeepassXC-driven Selenium / xdotool login |
 | network     | `network-wired-symbolic`      | SSH host discovery (`nmap -p22` or `nc` fallback) + `~/.ssh/config` hosts    |
-| device      | `input-tablet-symbolic`       | List of Elgato Stream Deck USB devices; start / restart of the deck program, hot reload of its code and of this extension |
+| device      | `input-tablet-symbolic`       | List of Elgato Stream Deck USB devices; start / restart of the deck program, hot reload of its code and of this extension; versions of the components with their commits |
 | workspaces  | none (text)                   | Name of the active workspace, coloured; the workspaces as tiles laid out as Mutter lays them out (row, column or grid), click to switch; rename one or all (GNOME's own names), colour (automatic in workspace order, the theme's, the palette or a custom colour from a colour chooser), link to prefs |
 | terminals   | `utilities-terminal-symbolic` | Terminal windows by screen (connector, monitor, GPU driving it), shells with folder, command and memory; new terminal, focus, close after confirmation; save and restore named layouts of the terminal windows |
 
@@ -40,6 +40,19 @@ around the extension, everything works except what starts ERPLibre's
 programs: the controller's Games sub-menu (ERPLibre's game gallery) and
 the device indicator's start and restart of the Stream Deck program. Those
 entries say that the Stream Deck level is not installed.
+
+The device menu's « ℹ Versions » submenu, just before « ⚙ Open prefs »,
+gives one line per component, read each time the menu opens: the Stream
+Deck program (`CONTRACT_VERSION` of its package in the deck clone, on
+disk), the Python of its venv,
+this extension, ERPLibre (`.erplibre-semver-version`), Odoo
+(`.odoo-version`, when present) and GNOME Shell. A version kept in a git
+clone carries its commit, `v1.9.a1b2c3d`; `?` stands for a version that
+cannot be read. The extension's line gives the commit the running code
+was loaded from; when its checkout has moved since, a line « Extension
+checkout » gives the checkout's version and commit, not loaded yet:
+the device menu's hot reload or a new login loads it. A
+click on a line copies it, « Copy all » copies every line.
 
 ## Install
 
@@ -254,6 +267,11 @@ Per indicator:
 - **erplibre** — local + remote instance count
 - **network** — `~/.ssh/config` hosts + last network scan host count
 - **device** — number of Stream Deck devices
+- **terminals** — number of terminal windows
+
+Hovering an icon shows the same counts in words, the noun agreeing with
+the count by the language's rule: `1 deck`, `2 decks`, `3 terminals`;
+in English `0 decks`, in French `0 deck`, `0 terminal`.
 
 The pencil dropdown also shows a per-row badge with the same colour for
 each path that has running Claude sessions.
@@ -272,6 +290,12 @@ and its exact title, the one the window had when the menu or the Stream
 Deck last read it, and stays unnamed when two windows of that process
 share that title. The entry of a terminal process that has no window
 left is dropped.
+
+Each window line ends with its workspace as the workspaces indicator
+names it: its GNOME name, preceded in the grid layout by its row, its
+column or both when **Show the row number** or **Show the column
+number** is on (`build · R1C2 · Code`, `L1C2` in French). The open
+menu follows those switches as they change.
 
 ## Terminal layouts
 

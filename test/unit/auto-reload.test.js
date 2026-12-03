@@ -589,6 +589,22 @@ test('a copy starts from the commit it was built from', async () => {
     assert.equal(await ctl.check(), 'none');
 });
 
+test('the loaded commit is the extension repository\'s, never a parent\'s',
+    () => {
+        const src = checkout();
+        answerPrograms();
+        let {ctl} = controller(src);
+        assert.equal(ctl.loadedSha, SHA_A);
+        ctl.stop();
+        // A source folder without .git, inside another repository: its
+        // HEAD is not the extension's commit.
+        const inner = `${src}/ext`;
+        write(`${inner}/metadata.json`, `${JSON.stringify(META)}\n`);
+        ({ctl} = controller(inner, {selfDir: inner}));
+        assert.equal(ctl.loadedSha, null);
+        ctl.stop();
+    });
+
 test('turned on, the switch loads the commits made from then on',
     async () => {
         const src = checkout();

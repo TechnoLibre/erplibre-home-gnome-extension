@@ -1302,8 +1302,10 @@ msgstr ""
 msgid "command"
 msgstr ""
 
-msgid "devices"
-msgstr ""
+msgid "device"
+msgid_plural "devices"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "down"
 msgstr ""
@@ -1314,8 +1316,10 @@ msgstr ""
 msgid "git pull failed. Manual merge required."
 msgstr ""
 
-msgid "instances"
-msgstr ""
+msgid "instance"
+msgid_plural "instances"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "lsusb gave no details for this device."
 msgstr ""
@@ -1324,16 +1328,22 @@ msgid "lsusb is missing: install usbutils"
 msgstr ""
 
 msgid "scanned"
-msgstr ""
+msgid_plural "scanned"
+msgstr[0] ""
+msgstr[1] ""
 
-msgid "ssh hosts"
-msgstr ""
+msgid "ssh host"
+msgid_plural "ssh hosts"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "up"
 msgstr ""
 
-msgid "videos"
-msgstr ""
+msgid "video"
+msgid_plural "videos"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "xdotool is experimental: it types into whichever window has the focus."
 msgstr ""
@@ -1826,3 +1836,39 @@ msgstr ""
 
 msgid "Commit {sha} changes {keys} in metadata.json, which only a new login loads: log out and back in to use it."
 msgstr ""
+
+msgid "ℹ Versions"
+msgstr ""
+
+msgid "Copy all"
+msgstr ""
+
+msgid "Stream Deck program"
+msgstr ""
+
+msgid "Stream Deck Python"
+msgstr ""
+
+msgid "ERPLibre Home extension"
+msgstr ""
+
+msgid "Extension checkout"
+msgstr ""
+
+msgid "not loaded: hot reload or log out"
+msgstr ""
+
+msgid "deck"
+msgid_plural "decks"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "path"
+msgid_plural "paths"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "terminal"
+msgid_plural "terminals"
+msgstr[0] ""
+msgstr[1] ""

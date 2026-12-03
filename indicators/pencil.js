@@ -46,7 +46,7 @@ try {
         BADGE_DEFAULT, BADGE_OK,
         BADGE_INFO, BADGE_WARN, BADGE_ALERT, formatBadgeCount} =
         await import('../lib/badges.js');
-    const {_} = await import('../lib/i18n.js');
+    const {_, ngettext} = await import('../lib/i18n.js');
     const {normPath: _normPath,
         assignSessionsToPaths: _assignSessionsToPaths,
         sessionMatchesFilter: _sessionMatchesFilter} =
@@ -159,7 +159,8 @@ try {
                 const awaitStop = idx?.totalAwaitStop || 0;
                 const awaitNotify = idx?.totalAwaitNotify || 0;
                 return formatBadgeTooltip([
-                    {count: dirs,        label: 'paths', alwaysShow: true},
+                    {count: dirs, label: ngettext('path', 'paths', dirs),
+                        alwaysShow: true},
                     {count: totalAlive,  label: 'active'},
                     {count: awaitStop,   label: 'awaiting'},
                     {count: awaitNotify, label: 'notify'},

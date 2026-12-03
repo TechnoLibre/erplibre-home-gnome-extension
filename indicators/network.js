@@ -14,7 +14,7 @@ import {buildBrowserArgv, buildTerminalArgv, findTerminalFor,
     spawnDetached} from '../lib/spawn.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip} from '../lib/badges.js';
-import {_} from '../lib/i18n.js';
+import {_, ngettext} from '../lib/i18n.js';
 import {DetailsDialog} from '../ui/details-dialog.js';
 import {requireProgram} from '../lib/programs.js';
 
@@ -103,8 +103,9 @@ class NetworkIndicator extends PanelMenu.Button {
         const cfg = this._countConfiguredHosts();
         const scanned = this._scanResult.hosts?.length || 0;
         return formatBadgeTooltip([
-            {count: cfg,     label: _('ssh hosts')},
-            {count: scanned, label: _('scanned')},
+            {count: cfg,     label: ngettext('ssh host', 'ssh hosts', cfg)},
+            {count: scanned,
+                label: ngettext('scanned', 'scanned', scanned)},
         ]) || _('0 hosts');
     }
 

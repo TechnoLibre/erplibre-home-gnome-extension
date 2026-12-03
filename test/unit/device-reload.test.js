@@ -10,8 +10,10 @@ import {DECK_UNIT, deckUnitPath, deckLockPath, reloadDeckArgv, deckMainArgv,
     deckJournalArgv, deckReloadOutcome, deckReloadNotice,
     DECK_RELOAD_READ_AT_MS} from '../../lib/deck-service.js';
 
+const {setNgettext} = await import('../../lib/i18n.js');
 // After gjs-fake.js: the indicator imports gi:// modules statically.
 const {DeviceIndicator} = await import('../../indicators/device.js');
+const {ControllerIndicator} = await import('../../indicators/controller.js');
 
 beforeEach(() => fake.reset());
 
@@ -243,7 +245,9 @@ test('with the unit, the opening reads its state for the entries',
         assert.equal(ind._deckReloadItem.visible, false, 'not read yet');
         ind.menu.emit('open-state-changed', true);
         await settle();
-        assert.deepEqual(spawnedArgv(), [deckMainArgv()]);
+        // The opening also reads the Versions submenu, through git.
+        const unitReads = () => spawnedArgv().filter(a => a[0] !== 'git');
+        assert.deepEqual(unitReads(), [deckMainArgv()]);
         assert.equal(ind._deckReloadItem.visible, true);
         assert.equal(program.label.text, 'Restart deck program');
         answerShow({state: 'inactive', pid: '0'});
@@ -252,9 +256,11 @@ test('with the unit, the opening reads its state for the entries',
         assert.equal(ind._deckReloadItem.visible, false);
         assert.equal(program.label.text, 'Start deck program');
         // A closing reads nothing.
+        const spawned = fake.spawned.length;
         ind.menu.emit('open-state-changed', false);
         await settle();
-        assert.equal(fake.spawned.length, 2);
+        assert.equal(unitReads().length, 2);
+        assert.equal(fake.spawned.length, spawned);
         ind.destroy();
     });
 
@@ -482,3 +488,49 @@ test('the deck program entries have their translations', () => {
     for (const po of [fr, en, pot])
         assert.ok(!po.includes('msgid "Restart deck"\n'));
 });
+
+test('the tooltip counts the devices, singular for one', () => {
+    const tip = n => {
+        const {ind} = indicator({decks: Array(n).fill(DECK)});
+        const text = ind._tooltipText();
+        ind.destroy();
+        return text;
+    };
+    assert.deepEqual([0, 1, 2].map(tip),
+        ['0 devices', '1 device', '2 devices']);
+    // The French catalogue's rule: the singular for 0 too.
+    setNgettext((s, p, n) => (n > 1 ? p : s));
+    try {
+        assert.deepEqual([0, 1, 2].map(tip),
+            ['0 device', '1 device', '2 devices']);
+    } finally {
+        setNgettext(null);
+    }
+});
+
+test('the controller tooltip counts the decks, singular for one',
+    async () => {
+        fake.settings = makeSettings();
+        const ind = new ControllerIndicator({extension:
+            {getSettings: () => fake.settings, path: fake.root}});
+        // The scan the constructor starts settles before the counts.
+        await settle();
+        const tip = n => {
+            ind._deckCount = n;
+            return ind._tooltipText();
+        };
+        try {
+            assert.deepEqual([0, 1, 2].map(tip),
+                ['0 decks', '1 deck', '2 decks']);
+            // The French catalogue's rule: the singular for 0 too.
+            setNgettext((s, p, n) => (n > 1 ? p : s));
+            try {
+                assert.deepEqual([0, 1, 2].map(tip),
+                    ['0 deck', '1 deck', '2 decks']);
+            } finally {
+                setNgettext(null);
+            }
+        } finally {
+            ind.destroy();
+        }
+    });

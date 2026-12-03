@@ -9,6 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 msgid "Open prefs"
 msgstr "Open prefs"
@@ -1345,8 +1346,10 @@ msgstr "auto_login_method: selenium | xdotool (experimental) | none"
 msgid "command"
 msgstr "command"
 
-msgid "devices"
-msgstr "devices"
+msgid "device"
+msgid_plural "devices"
+msgstr[0] "device"
+msgstr[1] "devices"
 
 msgid "down"
 msgstr "down"
@@ -1357,8 +1360,10 @@ msgstr "git commit or push failed."
 msgid "git pull failed. Manual merge required."
 msgstr "git pull failed. Manual merge required."
 
-msgid "instances"
-msgstr "instances"
+msgid "instance"
+msgid_plural "instances"
+msgstr[0] "instance"
+msgstr[1] "instances"
 
 msgid "lsusb gave no details for this device."
 msgstr "lsusb gave no details for this device."
@@ -1367,16 +1372,22 @@ msgid "lsusb is missing: install usbutils"
 msgstr "lsusb is missing: install usbutils"
 
 msgid "scanned"
-msgstr "scanned"
+msgid_plural "scanned"
+msgstr[0] "scanned"
+msgstr[1] "scanned"
 
-msgid "ssh hosts"
-msgstr "ssh hosts"
+msgid "ssh host"
+msgid_plural "ssh hosts"
+msgstr[0] "ssh host"
+msgstr[1] "ssh hosts"
 
 msgid "up"
 msgstr "up"
 
-msgid "videos"
-msgstr "videos"
+msgid "video"
+msgid_plural "videos"
+msgstr[0] "video"
+msgstr[1] "videos"
 
 msgid "xdotool is experimental: it types into whichever window has the focus."
 msgstr "xdotool is experimental: it types into whichever window has the focus."
@@ -1868,3 +1879,39 @@ msgstr "On: once the new copy runs, the earlier reload copies are removed from t
 
 msgid "Commit {sha} changes {keys} in metadata.json, which only a new login loads: log out and back in to use it."
 msgstr "Commit {sha} changes {keys} in metadata.json, which only a new login loads: log out and back in to use it."
+
+msgid "ℹ Versions"
+msgstr "ℹ Versions"
+
+msgid "Copy all"
+msgstr "Copy all"
+
+msgid "Stream Deck program"
+msgstr "Stream Deck program"
+
+msgid "Stream Deck Python"
+msgstr "Stream Deck Python"
+
+msgid "ERPLibre Home extension"
+msgstr "ERPLibre Home extension"
+
+msgid "Extension checkout"
+msgstr "Extension checkout"
+
+msgid "not loaded: hot reload or log out"
+msgstr "not loaded: hot reload or log out"
+
+msgid "deck"
+msgid_plural "decks"
+msgstr[0] "deck"
+msgstr[1] "decks"
+
+msgid "path"
+msgid_plural "paths"
+msgstr[0] "path"
+msgstr[1] "paths"
+
+msgid "terminal"
+msgid_plural "terminals"
+msgstr[0] "terminal"
+msgstr[1] "terminals"

@@ -18,7 +18,7 @@ import {COLORS_KEY, NAMES_KEY, NO_COLOR, WM_PREFS_SCHEMA, WORKSPACE_PALETTE,
 import {GRID_COLUMNS_KEY, GRID_FIXED_KEY, GRID_ROWS_KEY,
     GRID_SHOW_COLUMN_KEY, GRID_SHOW_LINE_KEY, LAYOUT_KEY, layoutVertical,
     menuCells} from '../lib/workspace-layout.js';
-import {prefixOf, withCellPrefix} from '../lib/workspace-snapshot.js';
+import {currentPrefixOf, withCellPrefix} from '../lib/workspace-snapshot.js';
 import {captureOutput} from '../lib/spawn.js';
 import {fill} from '../lib/terminal-model.js';
 
@@ -186,27 +186,15 @@ class WorkspacesIndicator extends PanelMenu.Button {
 
     /**
      * A function of a workspace index giving the prefix of its name
-     * (prefixOf), the `place` withCellPrefix takes: its row, its column or
-     * both when the layout is a grid and `workspace-grid-show-line` or
-     * `workspace-grid-show-column` is on; '' otherwise. The keys and
-     * Mutter's layout are read once, here, for the label and every tile
-     * of one refresh. Callers put the prefix before the already
-     * truncated name, so it always shows.
+     * (currentPrefixOf), the `place` withCellPrefix takes: its row, its
+     * column or both when the layout is a grid and
+     * `workspace-grid-show-line` or `workspace-grid-show-column` is on;
+     * '' otherwise. The keys and Mutter's layout are read once, here, for
+     * the label and every tile of one refresh. Callers put the prefix
+     * before the already truncated name, so it always shows.
      */
     _prefixOf() {
-        const none = () => '';
-        try {
-            const s = this._settings;
-            if (!s) return none;
-            const showRow = s.get_boolean(GRID_SHOW_LINE_KEY);
-            const showColumn = s.get_boolean(GRID_SHOW_COLUMN_KEY);
-            if (!showRow && !showColumn) return none;
-            return prefixOf({mode: s.get_string(LAYOUT_KEY),
-                fixed: s.get_string(GRID_FIXED_KEY), layout: this._layout(),
-                count: this._count(), showRow, showColumn});
-        } catch (_e) {
-            return none;
-        }
+        return currentPrefixOf(this._settings, this._wsMgr);
     }
 
     /**

@@ -23,7 +23,7 @@ import {MasterPwDialog} from '../ui/master-pw-dialog.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip, BADGE_OK, BADGE_WARN, BADGE_ALERT}
     from '../lib/badges.js';
-import {_} from '../lib/i18n.js';
+import {_, ngettext} from '../lib/i18n.js';
 
 const PROBE_TTL_MS = 30 * 1000;
 
@@ -96,7 +96,8 @@ class ErpLibreIndicator extends PanelMenu.Button {
         const up = probed.filter(s => s === 'up').length;
         const down = probed.filter(s => s === 'down').length;
         return formatBadgeTooltip([
-            {count: total, label: _('instances'), alwaysShow: true},
+            {count: total, label: ngettext('instance', 'instances', total),
+                alwaysShow: true},
             {count: up,    label: _('up')},
             {count: down,  label: _('down')},
         ]);
