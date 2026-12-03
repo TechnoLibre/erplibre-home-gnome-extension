@@ -1868,3 +1868,24 @@ msgstr "On: once the new copy runs, the earlier reload copies are removed from t
 
 msgid "Commit {sha} changes {keys} in metadata.json, which only a new login loads: log out and back in to use it."
 msgstr "Commit {sha} changes {keys} in metadata.json, which only a new login loads: log out and back in to use it."
+
+msgid "ℹ Versions"
+msgstr "ℹ Versions"
+
+msgid "Copy all"
+msgstr "Copy all"
+
+msgid "Stream Deck program"
+msgstr "Stream Deck program"
+
+msgid "Stream Deck Python"
+msgstr "Stream Deck Python"
+
+msgid "ERPLibre Home extension"
+msgstr "ERPLibre Home extension"
+
+msgid "Extension checkout"
+msgstr "Extension checkout"
+
+msgid "not loaded: hot reload or log out"
+msgstr "not loaded: hot reload or log out"

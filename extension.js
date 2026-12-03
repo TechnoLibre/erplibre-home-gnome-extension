@@ -2045,6 +2045,15 @@ export default class ERPLibreHomeExtension extends Extension {
         return null;
     }
 
+    /**
+     * The commit of its checkout the running code was loaded from, or
+     * null when it could not be read: the device indicator's Versions
+     * submenu compares it with the checkout's HEAD now.
+     */
+    loadedCommit() {
+        return this.#autoReload?.loadedSha ?? null;
+    }
+
     // ---------- Hot-reload (UUID rename trick — unchanged) ----------
 
     _extensionsDir() {

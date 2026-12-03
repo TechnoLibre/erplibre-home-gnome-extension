@@ -1872,3 +1872,24 @@ msgstr "Activé : dès que la nouvelle copie tourne, les copies de rechargement 
 
 msgid "Commit {sha} changes {keys} in metadata.json, which only a new login loads: log out and back in to use it."
 msgstr "Le commit {sha} modifie {keys} dans metadata.json, que seule une nouvelle connexion charge : fermez la session puis rouvrez-la pour l'utiliser."
+
+msgid "ℹ Versions"
+msgstr "ℹ Versions"
+
+msgid "Copy all"
+msgstr "Tout copier"
+
+msgid "Stream Deck program"
+msgstr "Programme Stream Deck"
+
+msgid "Stream Deck Python"
+msgstr "Python du Stream Deck"
+
+msgid "ERPLibre Home extension"
+msgstr "Extension ERPLibre Home"
+
+msgid "Extension checkout"
+msgstr "Dépôt de l'extension"
+
+msgid "not loaded: hot reload or log out"
+msgstr "non chargé : rechargez à chaud ou reconnectez-vous"

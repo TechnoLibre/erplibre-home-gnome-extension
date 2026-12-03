@@ -164,3 +164,107 @@ test('without lsusb, Show details asks once to install usbutils',
         assert.equal(fake.notified.length, 1);
         assert.match(fake.notified[0][1], /install usbutils/);
     });
+
+// A checkout under fake.root: the extension at its usual place, the deck
+// package, the version files; each repository top answers `head` to
+// repoHeadArgv, any other directory fails as git does outside a repo.
+function versionsCheckout({heads, loaded = null, odoo = true,
+    contract = '1.13'}) {
+    const root = fake.root;
+    const ext = join(root, 'script/gnome-extension/erplibre_home');
+    const pkg = join(root, 'script/stream_deck/deck/erplibre_streamdeck');
+    mkdirSync(ext, {recursive: true});
+    mkdirSync(pkg, {recursive: true});
+    writeFileSync(join(pkg, '__init__.py'), 'CONTRACT_VERSION = "1.9"\n');
+    writeFileSync(join(ext, 'CONTRACT.md'),
+        `# Contract\n\n**Contract version: ${contract}**\n`);
+    writeFileSync(join(root, '.erplibre-semver-version'), '1.8.0\n');
+    if (odoo) writeFileSync(join(root, '.odoo-version'), '18.0\n');
+    fake.onSpawn = argv => {
+        if (argv[0] !== 'git') return {exit: 1};
+        const sha = heads[argv[2]];
+        return sha ? {stdout: `\n${sha}\n`} : {exit: 128};
+    };
+    const settings = makeSettings();
+    fake.settings = settings;
+    return indicatorDescriptor.ctor({
+        extension: {getSettings: () => settings, path: ext,
+            loadedCommit: () => loaded},
+        openPrefs() {}, inventory: inventory()});
+}
+
+const SHA_DECK = 'd0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0';
+const SHA_EXT = 'e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1';
+const SHA_NEW = 'f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2';
+const SHA_ROOT = 'a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3';
+
+async function openVersions(ind) {
+    ind.menu.emit('open-state-changed', true);
+    await settle();
+    return item(ind.menu, 'ℹ Versions').menu;
+}
+
+test('Versions sits just before Open prefs, read at each opening', async () => {
+    const root = fake.root;
+    const ind = versionsCheckout({loaded: SHA_EXT, heads: {
+        [join(root, 'script/stream_deck/deck')]: SHA_DECK,
+        [join(root, 'script/gnome-extension/erplibre_home')]: SHA_EXT,
+        [root]: SHA_ROOT}});
+    const top = texts(ind.menu);
+    assert.equal(top.indexOf('ℹ Versions') + 1, top.indexOf('⚙ Open prefs'));
+    assert.deepEqual(fake.spawned, [], 'nothing read before an opening');
+    const sub = await openVersions(ind);
+    assert.deepEqual(texts(sub), [
+        'Stream Deck program  v1.9.d0d0d0d',
+        'ERPLibre Home extension  v1.12.e1e1e1e',
+        'ERPLibre  v1.8.0.a3a3a3a',
+        'Odoo  v18.0',
+        'GNOME Shell  v48.0',
+        'Copy all',
+    ]);
+    assert.ok(fake.spawned.every(s => s.argv[0] === 'git' &&
+        s.argv.includes('--show-prefix')), 'only git rev-parse spawned');
+    assert.deepEqual(fake.timeouts, [], 'no timer');
+});
+
+test('a Versions row copies its line, Copy all every line', async () => {
+    const root = fake.root;
+    const ind = versionsCheckout({odoo: false, loaded: SHA_EXT, heads: {
+        [join(root, 'script/gnome-extension/erplibre_home')]: SHA_EXT}});
+    const sub = await openVersions(ind);
+    assert.deepEqual(texts(sub), [
+        'Stream Deck program  v1.9',
+        'ERPLibre Home extension  v1.12.e1e1e1e',
+        'ERPLibre  v1.8.0',
+        'GNOME Shell  v48.0',
+        'Copy all',
+    ], 'no commit without a repository, no Odoo without .odoo-version');
+    item(sub, 'ERPLibre  v1.8.0').activate();
+    item(sub, 'Copy all').activate();
+    assert.deepEqual(fake.clipboard, ['ERPLibre  v1.8.0',
+        texts(sub).slice(0, -1).join('\n')]);
+});
+
+test('a checkout moved past the loaded commit is shown as not loaded',
+    async () => {
+        const root = fake.root;
+        const ind = versionsCheckout({loaded: SHA_EXT, heads: {
+            [join(root, 'script/gnome-extension/erplibre_home')]: SHA_NEW}});
+        const sub = await openVersions(ind);
+        assert.ok(texts(sub).includes(
+            'Extension checkout  v1.13.f2f2f2f — not loaded: hot reload or log out'));
+        assert.ok(texts(sub).includes(
+            'ERPLibre Home extension  v1.12.e1e1e1e'));
+    });
+
+test('a rebuild under an open menu keeps the Versions rows', async () => {
+    const inv = inventory();
+    const ind = versionsCheckout({heads: {}});
+    ind._inventory = inv;
+    await openVersions(ind);
+    const before = texts(item(ind.menu, 'ℹ Versions').menu);
+    ind._shown = null;
+    ind._refresh();
+    assert.deepEqual(texts(item(ind.menu, 'ℹ Versions').menu), before);
+    assert.equal(before.at(-1), 'Copy all');
+});

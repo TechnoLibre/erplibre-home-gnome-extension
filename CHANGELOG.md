@@ -22,6 +22,18 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- Device menu → « ℹ Versions », just before « ⚙ Open prefs »: one line
+  per component, read each time the menu opens, never on a timer — the
+  Stream Deck program (`CONTRACT_VERSION` of its package in the deck
+  clone, on disk), the Python of
+  its venv, this extension, ERPLibre (`.erplibre-semver-version`), Odoo
+  (`.odoo-version`, when present) and GNOME Shell. A version kept in a
+  git clone carries its 7-character commit (`v1.9.a1b2c3d`), `?` stands
+  for one that cannot be read. The extension's line gives the commit the
+  running code was loaded from; a checkout that has moved since adds an
+  « Extension checkout » line, not loaded yet: hot reload or log out
+  loads it. A click copies a line,
+  « Copy all » every line. No D-Bus or settings change.
 - Contract 1.12. Workspace layout → **Show the column number**, a new
   switch beside **Show the row number**, grid only, sets
   `workspace-grid-show-column` (`b`, default false, out of the git

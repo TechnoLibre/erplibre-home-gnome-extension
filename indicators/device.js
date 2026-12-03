@@ -6,8 +6,16 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 
-import {inventorySummary} from '../lib/inventory-service.js';
+import {inventorySummary, CONTRACT_VERSION}
+    from '../lib/inventory-service.js';
+import {readText} from '../lib/usb-watch.js';
+import {DECK_INIT_REL, DECK_REPO_REL, EXTENSION_REPO_REL,
+    ERPLIBRE_VERSION_REL, ODOO_VERSION_REL, parseDeckVersion,
+    parseContractVersion, parseVersionFile, parsePythonVersion,
+    repoHeadArgv, parseRepoHead, versionRows, formatRow, versionsText}
+    from '../lib/versions.js';
 import {spawnDetached, runProcess, captureOutput} from '../lib/spawn.js';
 import {requireLsusb} from '../lib/usb.js';
 import {DetailsDialog} from '../ui/details-dialog.js';
@@ -54,15 +62,22 @@ class DeviceIndicator extends PanelMenu.Button {
         this._cache = [];
         // GLib sources of the waits _driveUnit runs after a start.
         this._settleIds = new Set();
+        // The rows of the Versions submenu read at the last opening, and
+        // the number of the latest read (_syncVersions).
+        this._versionRows = null;
+        this._versionsSeq = 0;
         this._badged = makeBadgedIcon({St, Gio, Clutter, iconName});
         this.add_child(this._badged.actor);
         this._sigInventory = inventory?.connect('changed',
             () => this._refresh()) ?? 0;
         this._refresh();
-        // The unit's state changes without any signal: the deck program
-        // entries are read again each time the menu opens.
+        // The unit's state and the versions change without any signal:
+        // the deck program entries and the rows of the Versions submenu
+        // are read again each time the menu opens.
         this.menu.connect('open-state-changed', (_menu, isOpen) => {
-            if (isOpen) this._syncDeckEntries();
+            if (!isOpen) return;
+            this._syncDeckEntries();
+            this._syncVersions();
         });
         this._sigBadges = this._settings.connect(
             'changed::enable-icon-badges',
@@ -206,6 +221,7 @@ class DeviceIndicator extends PanelMenu.Button {
         const rescan = new PopupMenu.PopupMenuItem(_('🔄 Re-scan USB'));
         rescan.connect('activate', () => this._rescanThenRebuild());
         this.menu.addMenuItem(rescan);
+        this.menu.addMenuItem(this._versionsMenu());
         const prefs = new PopupMenu.PopupMenuItem(_('⚙ Open prefs'));
         prefs.connect('activate', () => this._openPrefs?.());
         this.menu.addMenuItem(prefs);
@@ -227,6 +243,94 @@ class DeviceIndicator extends PanelMenu.Button {
         ext.connect('activate', () => this._reloadExtension());
         this._applyDeckEntries(this._deckEntriesFromFiles());
         return [this._programItem, this._deckReloadItem, ext];
+    }
+
+    // The Versions submenu, with the rows read at the last opening, if
+    // any: a rebuild under an open menu keeps them.
+    _versionsMenu() {
+        this._versions = new PopupMenu.PopupSubMenuMenuItem(_('ℹ Versions'));
+        if (this._versionRows !== null)
+            this._fillVersions(this._versionRows);
+        return this._versions;
+    }
+
+    // Reads the versions and fills the submenu of the menu built last.
+    // Of two reads in flight, only the later one fills it.
+    async _syncVersions() {
+        const seq = ++this._versionsSeq;
+        let rows;
+        try {
+            rows = await this._readVersions();
+        } catch (e) {
+            console.log(`[ERPLibreHome] versions: ${e.message}`);
+            return;
+        }
+        if (this._destroyed || seq !== this._versionsSeq)
+            return;
+        this._versionRows = rows;
+        this._fillVersions(rows);
+    }
+
+    // The rows of versionRows(), each file read and each commit asked to
+    // git without blocking the shell. The extension's checkout is found
+    // under the project root, not at this._extension.path: a hot-reload
+    // copy is a directory of links without .git, and projectRootFrom
+    // follows its extension.js link back to the checkout. The running
+    // code's version is the CONTRACT_VERSION it was loaded with, and its
+    // commit the one the extension read at its start (loadedCommit);
+    // the checkout's CONTRACT.md is read only when its HEAD moved since.
+    async _readVersions() {
+        const root = this._projectRoot();
+        const at = rel => `${root}/${rel}`;
+        const head = async dir =>
+            parseRepoHead(await captureOutput(repoHeadArgv(dir)));
+        const python = streamDeckPython(root,
+            p => GLib.file_test(p, GLib.FileTest.IS_EXECUTABLE));
+        const extDir = at(EXTENSION_REPO_REL);
+        const [deckInit, deckSha, extSha, erplibreText, erplibreSha,
+            odooText, pythonOut] = await Promise.all([
+            readText(at(DECK_INIT_REL)), head(at(DECK_REPO_REL)),
+            head(extDir), readText(at(ERPLIBRE_VERSION_REL)), head(root),
+            readText(at(ODOO_VERSION_REL)),
+            python === null ? null : captureOutput([python, '--version']),
+        ]);
+        let loaded = null;
+        try {
+            loaded = this._extension.loadedCommit?.() ?? null;
+        } catch (_e) {}
+        const moved = loaded !== null && extSha !== null && loaded !== extSha;
+        const checkoutVersion = moved
+            ? parseContractVersion(await readText(`${extDir}/CONTRACT.md`))
+            : null;
+        return versionRows({
+            deck: {version: parseDeckVersion(deckInit), sha: deckSha},
+            python: parsePythonVersion(pythonOut),
+            extension: {version: CONTRACT_VERSION, sha: loaded,
+                checkoutVersion, checkoutSha: extSha},
+            erplibre: {version: parseVersionFile(erplibreText),
+                sha: erplibreSha},
+            odoo: parseVersionFile(odooText),
+            shell: Config.PACKAGE_VERSION ?? null,
+        });
+    }
+
+    // One item per row, a click copying its line, then « Copy all ».
+    _fillVersions(rows) {
+        const menu = this._versions.menu;
+        menu.removeAll();
+        for (const row of rows) {
+            const text = formatRow(row);
+            const it = new PopupMenu.PopupMenuItem(text);
+            it.connect('activate', () => this._copy(text));
+            menu.addMenuItem(it);
+        }
+        const all = new PopupMenu.PopupMenuItem(_('Copy all'));
+        all.connect('activate', () => this._copy(versionsText(rows)));
+        menu.addMenuItem(all);
+    }
+
+    _copy(text) {
+        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
     }
 
     _deckEntriesFromFiles(props = null) {

@@ -243,7 +243,9 @@ test('with the unit, the opening reads its state for the entries',
         assert.equal(ind._deckReloadItem.visible, false, 'not read yet');
         ind.menu.emit('open-state-changed', true);
         await settle();
-        assert.deepEqual(spawnedArgv(), [deckMainArgv()]);
+        // The opening also reads the Versions submenu, through git.
+        const unitReads = () => spawnedArgv().filter(a => a[0] !== 'git');
+        assert.deepEqual(unitReads(), [deckMainArgv()]);
         assert.equal(ind._deckReloadItem.visible, true);
         assert.equal(program.label.text, 'Restart deck program');
         answerShow({state: 'inactive', pid: '0'});
@@ -252,9 +254,11 @@ test('with the unit, the opening reads its state for the entries',
         assert.equal(ind._deckReloadItem.visible, false);
         assert.equal(program.label.text, 'Start deck program');
         // A closing reads nothing.
+        const spawned = fake.spawned.length;
         ind.menu.emit('open-state-changed', false);
         await settle();
-        assert.equal(fake.spawned.length, 2);
+        assert.equal(unitReads().length, 2);
+        assert.equal(fake.spawned.length, spawned);
         ind.destroy();
     });
 

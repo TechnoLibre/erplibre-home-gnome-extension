@@ -1826,3 +1826,24 @@ msgstr ""
 
 msgid "Commit {sha} changes {keys} in metadata.json, which only a new login loads: log out and back in to use it."
 msgstr ""
+
+msgid "ℹ Versions"
+msgstr ""
+
+msgid "Copy all"
+msgstr ""
+
+msgid "Stream Deck program"
+msgstr ""
+
+msgid "Stream Deck Python"
+msgstr ""
+
+msgid "ERPLibre Home extension"
+msgstr ""
+
+msgid "Extension checkout"
+msgstr ""
+
+msgid "not loaded: hot reload or log out"
+msgstr ""

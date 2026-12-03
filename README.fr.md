@@ -32,7 +32,7 @@ fonctions Stream Deck : voir [Dans ERPLibre](#dans-erplibre).
 | media       | `video-x-generic-symbolic`    | Liste vidéo / audio ouverte via navigateur, `mpv --start=<position>`, VLC ou Spotify |
 | erplibre    | `network-server-symbolic`     | Instances ERPLibre locales + distantes ; login Selenium / xdotool via KeepassXC |
 | network     | `network-wired-symbolic`      | Découverte SSH (`nmap -p22` ou `nc` en repli) + hôtes de `~/.ssh/config`      |
-| device      | `input-tablet-symbolic`       | Liste des Stream Deck USB Elgato ; démarrage / redémarrage du programme du deck, rechargement à chaud de son code et de cette extension |
+| device      | `input-tablet-symbolic`       | Liste des Stream Deck USB Elgato ; démarrage / redémarrage du programme du deck, rechargement à chaud de son code et de cette extension ; versions des composants avec leurs commits |
 | workspaces  | aucune (texte)                | Nom de l'espace de travail actif, en couleur ; les espaces en tuiles disposées comme Mutter les dispose (rangée, colonne ou grille), un clic pour changer ; renommer l'un ou tous (les noms de GNOME), couleur (automatique dans l'ordre des espaces, celle du thème, la palette ou une couleur personnalisée par un sélecteur de couleur), lien vers les préférences |
 | terminals   | `utilities-terminal-symbolic` | Fenêtres de terminal par écran (connecteur, moniteur, GPU qui le pilote), shells avec dossier, commande et mémoire ; nouveau terminal, afficher, fermer après confirmation ; enregistrer et restaurer des dispositions nommées des fenêtres de terminal |
 
@@ -42,6 +42,20 @@ qui lance les programmes d'ERPLibre : le sous-menu Games du contrôleur (la
 galerie de jeux d'ERPLibre) et le démarrage et redémarrage du programme
 Stream Deck par l'indicateur device. Ces entrées disent que le niveau
 Stream Deck n'est pas installé.
+
+Le sous-menu « ℹ Versions » du menu device, juste avant « ⚙ Ouvrir les
+préférences », donne une ligne par composant, lue à chaque ouverture du
+menu : le programme Stream Deck (`CONTRACT_VERSION` de son paquet dans
+le clone du deck, sur disque), le
+Python de son venv, cette extension, ERPLibre
+(`.erplibre-semver-version`), Odoo (`.odoo-version`, s'il existe) et
+GNOME Shell. Une version tenue dans un clone git porte son commit,
+`v1.9.a1b2c3d` ; `?` tient lieu d'une version illisible. La ligne de
+l'extension donne le commit d'où le code en cours a été chargé ; quand
+son dépôt a avancé depuis, une ligne « Dépôt de l'extension » donne la
+version et le commit du dépôt, pas encore chargés : le rechargement à
+chaud du menu device ou une nouvelle connexion les charge. Un clic sur
+une ligne la copie, « Tout copier » copie toutes les lignes.
 
 ## Installer
 
