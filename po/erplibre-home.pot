@@ -1846,6 +1846,15 @@ msgstr ""
 msgid "Stream Deck program"
 msgstr ""
 
+msgid "not running"
+msgstr ""
+
+msgid "Stream Deck clone"
+msgstr ""
+
+msgid "not loaded: reload the deck"
+msgstr ""
+
 msgid "Stream Deck Python"
 msgstr ""
 

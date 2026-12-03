@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseDeckVersion, parseContractVersion, parseVersionFile,
+import {parseDeckVersion, parseDeckRunning, parseContractVersion,
+    runsDeckProgram, DECK_PROGRAM_MARK,
+    parseVersionFile, DECK_RUNNING_REL,
     parsePythonVersion, repoHeadArgv, parseRepoHead, shortCommit,
     formatVersion, formatRow, versionRows, versionsText, UNKNOWN}
     from '../../lib/versions.js';
@@ -61,9 +63,40 @@ test('formatVersion gives vX.Y.HASH, vX.Y without a commit, ? without '
     assert.equal(formatVersion('  '), UNKNOWN);
 });
 
+test('parseDeckRunning reads the deck record of format 1', () => {
+    assert.equal(DECK_RUNNING_REL, 'erplibre-home/deck_running.json');
+    const record = obj => JSON.stringify({format: 1, contract: '1.11',
+        commit: SHA_A, pid: 4242, started_at: 1700000000.5, ...obj});
+    assert.deepEqual(parseDeckRunning(record()),
+        {version: '1.11', sha: SHA_A, pid: 4242});
+    assert.deepEqual(parseDeckRunning(record({commit: null})),
+        {version: '1.11', sha: null, pid: 4242}, 'a clone without .git');
+    assert.deepEqual(parseDeckRunning(record({commit: 'zz', contract: 3})),
+        {version: null, sha: null, pid: 4242});
+    assert.equal(parseDeckRunning(record({format: 2})), null);
+    for (const pid of [0, -1, 1.5, '4242', null])
+        assert.equal(parseDeckRunning(record({pid})), null, String(pid));
+    assert.equal(parseDeckRunning('{not json'), null);
+    assert.equal(parseDeckRunning('null'), null);
+    assert.equal(parseDeckRunning(null), null);
+});
+
+test('runsDeckProgram wants the deck package in one argument', () => {
+    assert.equal(DECK_PROGRAM_MARK, 'erplibre_streamdeck');
+    assert.equal(runsDeckProgram(
+        '/srv/.venv.streamdeck/bin/python\0/srv/deck/erplibre_streamdeck\0'),
+    true);
+    assert.equal(runsDeckProgram('python3\0-m\0erplibre_streamdeck\0'), true);
+    assert.equal(runsDeckProgram('/usr/bin/bash\0-l\0'), false,
+        'a pid reused by another program');
+    assert.equal(runsDeckProgram(''), false, 'a zombie has no cmdline');
+    assert.equal(runsDeckProgram(null), false, 'no such process');
+});
+
 test('versionRows lists each component in order', () => {
     const rows = versionRows({
-        deck: {version: '1.9', sha: SHA_A},
+        deck: {running: {version: '1.9', sha: SHA_A}, version: '1.9',
+            sha: SHA_A},
         python: '3.12.3',
         extension: {version: '1.12', sha: SHA_B, checkoutVersion: null,
             checkoutSha: SHA_B},
@@ -89,7 +122,8 @@ test('versionRows adds the checkout when its HEAD is not the loaded one',
                 checkoutSha: SHA_A},
         });
         assert.deepEqual(rows.map(formatRow), [
-            'Stream Deck program  ?',
+            'Stream Deck program  not running',
+            'Stream Deck clone  ?',
             'ERPLibre Home extension  v1.12.b0c1d2e',
             'Extension checkout  v1.13.a1b2c3d — not loaded: hot reload or log out',
             'ERPLibre  ?',
@@ -103,4 +137,33 @@ test('versionRows compares nothing when either commit is unknown', () => {
             checkoutVersion: '1.13', checkoutSha}});
         assert.ok(!rows.some(r => r.name === 'Extension checkout'));
     }
+});
+
+test('versionRows adds the deck clone when it is not what runs', () => {
+    const rows = versionRows({deck: {running: {version: '1.10', sha: SHA_B},
+        version: '1.11', sha: SHA_A}});
+    assert.deepEqual(rows.slice(0, 2).map(formatRow), [
+        'Stream Deck program  v1.10.b0c1d2e',
+        'Stream Deck clone  v1.11.a1b2c3d — not loaded: reload the deck',
+    ]);
+});
+
+test('versionRows shows one deck row when the clone runs', () => {
+    for (const [sha, cloneSha] of [[SHA_A, SHA_A], [null, SHA_A],
+        [SHA_A, null]]) {
+        const rows = versionRows({deck: {running: {version: '1.11', sha},
+            version: '1.11', sha: cloneSha}});
+        assert.equal(rows[0].name, 'Stream Deck program');
+        assert.ok(!rows.some(r => r.name === 'Stream Deck clone'),
+            `${sha} ${cloneSha}`);
+    }
+});
+
+test('versionRows says the deck is not running, with its clone', () => {
+    const rows = versionRows({deck: {running: null, version: '1.11',
+        sha: SHA_A}});
+    assert.deepEqual(rows.slice(0, 2).map(formatRow), [
+        'Stream Deck program  not running',
+        'Stream Deck clone  v1.11.a1b2c3d',
+    ]);
 });
