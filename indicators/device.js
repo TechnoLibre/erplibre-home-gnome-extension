@@ -12,8 +12,9 @@ import {inventorySummary, CONTRACT_VERSION}
     from '../lib/inventory-service.js';
 import {readText} from '../lib/usb-watch.js';
 import {DECK_INIT_REL, DECK_REPO_REL, EXTENSION_REPO_REL,
-    ERPLIBRE_VERSION_REL, ODOO_VERSION_REL, parseDeckVersion,
-    parseContractVersion, parseVersionFile, parsePythonVersion,
+    ERPLIBRE_VERSION_REL, ODOO_VERSION_REL, DECK_RUNNING_REL,
+    parseDeckVersion, parseDeckRunning, runsDeckProgram, parseContractVersion,
+    parseVersionFile, parsePythonVersion,
     repoHeadArgv, parseRepoHead, versionRows, formatRow, versionsText}
     from '../lib/versions.js';
 import {spawnDetached, runProcess, captureOutput} from '../lib/spawn.js';
@@ -281,6 +282,8 @@ class DeviceIndicator extends PanelMenu.Button {
     // code's version is the CONTRACT_VERSION it was loaded with, and its
     // commit the one the extension read at its start (loadedCommit);
     // the checkout's CONTRACT.md is read only when its HEAD moved since.
+    // The deck program's version is the one its record names
+    // (_readRunningDeck), the clone's on disk beside it.
     async _readVersions() {
         const root = this._projectRoot();
         const at = rel => `${root}/${rel}`;
@@ -289,8 +292,9 @@ class DeviceIndicator extends PanelMenu.Button {
         const python = streamDeckPython(root,
             p => GLib.file_test(p, GLib.FileTest.IS_EXECUTABLE));
         const extDir = at(EXTENSION_REPO_REL);
-        const [deckInit, deckSha, extSha, erplibreText, erplibreSha,
-            odooText, pythonOut] = await Promise.all([
+        const [running, deckInit, deckSha, extSha, erplibreText,
+            erplibreSha, odooText, pythonOut] = await Promise.all([
+            this._readRunningDeck(),
             readText(at(DECK_INIT_REL)), head(at(DECK_REPO_REL)),
             head(extDir), readText(at(ERPLIBRE_VERSION_REL)), head(root),
             readText(at(ODOO_VERSION_REL)),
@@ -305,7 +309,8 @@ class DeviceIndicator extends PanelMenu.Button {
             ? parseContractVersion(await readText(`${extDir}/CONTRACT.md`))
             : null;
         return versionRows({
-            deck: {version: parseDeckVersion(deckInit), sha: deckSha},
+            deck: {running, version: parseDeckVersion(deckInit),
+                sha: deckSha},
             python: parsePythonVersion(pythonOut),
             extension: {version: CONTRACT_VERSION, sha: loaded,
                 checkoutVersion, checkoutSha: extSha},
@@ -314,6 +319,20 @@ class DeviceIndicator extends PanelMenu.Button {
             odoo: parseVersionFile(odooText),
             shell: Config.PACKAGE_VERSION ?? null,
         });
+    }
+
+    // The running deck program's record, {version, sha, pid}, or null
+    // when it is missing, does not parse, or its pid no longer runs the
+    // deck program (runsDeckProgram of /proc/<pid>/cmdline): a deck
+    // killed without a stop leaves its record behind, and its pid may
+    // since run another program.
+    async _readRunningDeck() {
+        const record = parseDeckRunning(await readText(
+            `${GLib.get_user_state_dir()}/${DECK_RUNNING_REL}`));
+        if (record === null)
+            return null;
+        return runsDeckProgram(
+            await readText(`/proc/${record.pid}/cmdline`)) ? record : null;
     }
 
     // One item per row, a click copying its line, then « Copy all ».

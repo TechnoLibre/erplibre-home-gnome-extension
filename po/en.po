@@ -1889,6 +1889,15 @@ msgstr "Copy all"
 msgid "Stream Deck program"
 msgstr "Stream Deck program"
 
+msgid "not running"
+msgstr "not running"
+
+msgid "Stream Deck clone"
+msgstr "Stream Deck clone"
+
+msgid "not loaded: reload the deck"
+msgstr "not loaded: reload the deck"
+
 msgid "Stream Deck Python"
 msgstr "Stream Deck Python"
 

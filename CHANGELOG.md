@@ -41,8 +41,13 @@ migrations that are not auto-applied.
   extra windows.
 - Device menu → « ℹ Versions », just before « ⚙ Open prefs »: one line
   per component, read each time the menu opens, never on a timer — the
-  Stream Deck program (`CONTRACT_VERSION` of its package in the deck
-  clone, on disk), the Python of
+  Stream Deck program that runs, read from the deck's
+  `$XDG_STATE_HOME/erplibre-home/deck_running.json` (deck contract
+  1.11) and trusted only while its pid runs the deck program (its
+  `/proc/<pid>/cmdline` names `erplibre_streamdeck`), with a « Stream Deck
+  clone » line when the deck clone holds another commit, not loaded:
+  reload the deck, and « not running » with the clone's version when
+  no deck program runs (contract 1.14); the Python of
   its venv, this extension, ERPLibre (`.erplibre-semver-version`), Odoo
   (`.odoo-version`, when present) and GNOME Shell. A version kept in a
   git clone carries its 7-character commit (`v1.9.a1b2c3d`), `?` stands

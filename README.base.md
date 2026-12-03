@@ -77,12 +77,18 @@ entries say that the Stream Deck level is not installed.
 
 The device menu's « ℹ Versions » submenu, just before « ⚙ Open prefs »,
 gives one line per component, read each time the menu opens: the Stream
-Deck program (`CONTRACT_VERSION` of its package in the deck clone, on
-disk), the Python of its venv,
+Deck program, the Python of its venv,
 this extension, ERPLibre (`.erplibre-semver-version`), Odoo
 (`.odoo-version`, when present) and GNOME Shell. A version kept in a git
 clone carries its commit, `v1.9.a1b2c3d`; `?` stands for a version that
-cannot be read. The extension's line gives the commit the running code
+cannot be read. The Stream Deck program's line gives the version that
+runs, from the record the deck writes at each start and reload
+(`$XDG_STATE_HOME/erplibre-home/deck_running.json`, trusted while its
+process runs and its command line names `erplibre_streamdeck`); when the deck clone on disk holds another commit, a line
+« Stream Deck clone » gives the clone's version and commit, not loaded:
+a reload of the deck loads it. Without a deck program running, the line
+reads « not running » and « Stream Deck clone » gives the clone's
+version. The extension's line gives the commit the running code
 was loaded from; when its checkout has moved since, a line « Extension
 checkout » gives the checkout's version and commit, not loaded yet:
 the device menu's hot reload or a new login loads it. A
@@ -109,12 +115,20 @@ Stream Deck n'est pas installé.
 
 Le sous-menu « ℹ Versions » du menu device, juste avant « ⚙ Ouvrir les
 préférences », donne une ligne par composant, lue à chaque ouverture du
-menu : le programme Stream Deck (`CONTRACT_VERSION` de son paquet dans
-le clone du deck, sur disque), le
+menu : le programme Stream Deck, le
 Python de son venv, cette extension, ERPLibre
 (`.erplibre-semver-version`), Odoo (`.odoo-version`, s'il existe) et
 GNOME Shell. Une version tenue dans un clone git porte son commit,
-`v1.9.a1b2c3d` ; `?` tient lieu d'une version illisible. La ligne de
+`v1.9.a1b2c3d` ; `?` tient lieu d'une version illisible. La ligne du
+programme Stream Deck donne la version qui tourne, tirée de
+l'enregistrement que le deck écrit à chaque démarrage et rechargement
+(`$XDG_STATE_HOME/erplibre-home/deck_running.json`, cru tant que son
+processus tourne et que sa ligne de commande nomme
+`erplibre_streamdeck`) ; quand le clone du deck sur disque porte un autre
+commit, une ligne « Clone du Stream Deck » donne la version et le commit
+du clone, non chargés : un rechargement du deck les charge. Sans
+programme du deck en marche, la ligne indique « arrêté » et « Clone du
+Stream Deck » donne la version du clone. La ligne de
 l'extension donne le commit d'où le code en cours a été chargé ; quand
 son dépôt a avancé depuis, une ligne « Dépôt de l'extension » donne la
 version et le commit du dépôt, pas encore chargés : le rechargement à

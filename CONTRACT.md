@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.13**
+**Contract version: 1.14**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -451,7 +451,16 @@ check it.
      start and when the checkout's commit changes, and abandons it after
      10 s. An item of another form is left out; an output that does not
      parse, or of another `format`, is no catalog; the deck program reads
-     `keymap.json` (item 10 of What ERPLibre relies on) at its start.
+     `keymap.json` (item 10 of What ERPLibre relies on) at its start;
+   - `$XDG_STATE_HOME/erplibre-home/deck_running.json`, written by the
+     deck program at each start and reload and removed at its stop:
+     `{"format": 1, "contract": "<X.Y>", "commit": <sha or null>,
+     "pid": <integer>, "started_at": <seconds>}`, the `CONTRACT_VERSION`
+     and the clone's HEAD the running process loaded. The Versions
+     submenu reads it at each opening and trusts it only while
+     `/proc/<pid>/cmdline` has an argument holding `erplibre_streamdeck`;
+     a missing record, one of another `format`, or a pid that no longer
+     runs or now runs another program reads as no deck program running.
 3. **Games gallery:** `script/stream_deck/games/gallery_server.py`, run by
    the Stream Deck venv's python, serves `http://localhost:8042` with
    `GET /api/games` and `GET /launch/<id>` (header
@@ -712,6 +721,11 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.14:** the running deck program's version: the Versions submenu
+  reads `$XDG_STATE_HOME/erplibre-home/deck_running.json`, the deck's
+  record of the version it loaded, and shows the deck clone apart when
+  it differs.
 
 - **1.13:** the deck's window layouts keep the stacking and the
   unmaximized size: `ListWindows` and `CaptureLayout` answer each

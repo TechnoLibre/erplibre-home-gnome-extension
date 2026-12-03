@@ -45,12 +45,20 @@ Stream Deck n'est pas installé.
 
 Le sous-menu « ℹ Versions » du menu device, juste avant « ⚙ Ouvrir les
 préférences », donne une ligne par composant, lue à chaque ouverture du
-menu : le programme Stream Deck (`CONTRACT_VERSION` de son paquet dans
-le clone du deck, sur disque), le
+menu : le programme Stream Deck, le
 Python de son venv, cette extension, ERPLibre
 (`.erplibre-semver-version`), Odoo (`.odoo-version`, s'il existe) et
 GNOME Shell. Une version tenue dans un clone git porte son commit,
-`v1.9.a1b2c3d` ; `?` tient lieu d'une version illisible. La ligne de
+`v1.9.a1b2c3d` ; `?` tient lieu d'une version illisible. La ligne du
+programme Stream Deck donne la version qui tourne, tirée de
+l'enregistrement que le deck écrit à chaque démarrage et rechargement
+(`$XDG_STATE_HOME/erplibre-home/deck_running.json`, cru tant que son
+processus tourne et que sa ligne de commande nomme
+`erplibre_streamdeck`) ; quand le clone du deck sur disque porte un autre
+commit, une ligne « Clone du Stream Deck » donne la version et le commit
+du clone, non chargés : un rechargement du deck les charge. Sans
+programme du deck en marche, la ligne indique « arrêté » et « Clone du
+Stream Deck » donne la version du clone. La ligne de
 l'extension donne le commit d'où le code en cours a été chargé ; quand
 son dépôt a avancé depuis, une ligne « Dépôt de l'extension » donne la
 version et le commit du dépôt, pas encore chargés : le rechargement à

@@ -1,4 +1,5 @@
-import {test, beforeEach} from 'node:test';
+import {test, beforeEach, after} from 'node:test';
+import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -215,8 +216,9 @@ test('Versions sits just before Open prefs, read at each opening', async () => {
     assert.deepEqual(fake.spawned, [], 'nothing read before an opening');
     const sub = await openVersions(ind);
     assert.deepEqual(texts(sub), [
-        'Stream Deck program  v1.9.d0d0d0d',
-        'ERPLibre Home extension  v1.13.e1e1e1e',
+        'Stream Deck program  not running',
+        'Stream Deck clone  v1.9.d0d0d0d',
+        'ERPLibre Home extension  v1.14.e1e1e1e',
         'ERPLibre  v1.8.0.a3a3a3a',
         'Odoo  v18.0',
         'GNOME Shell  v48.0',
@@ -233,8 +235,9 @@ test('a Versions row copies its line, Copy all every line', async () => {
         [join(root, 'script/gnome-extension/erplibre_home')]: SHA_EXT}});
     const sub = await openVersions(ind);
     assert.deepEqual(texts(sub), [
-        'Stream Deck program  v1.9',
-        'ERPLibre Home extension  v1.13.e1e1e1e',
+        'Stream Deck program  not running',
+        'Stream Deck clone  v1.9',
+        'ERPLibre Home extension  v1.14.e1e1e1e',
         'ERPLibre  v1.8.0',
         'GNOME Shell  v48.0',
         'Copy all',
@@ -254,7 +257,68 @@ test('a checkout moved past the loaded commit is shown as not loaded',
         assert.ok(texts(sub).includes(
             'Extension checkout  v1.13.f2f2f2f — not loaded: hot reload or log out'));
         assert.ok(texts(sub).includes(
-            'ERPLibre Home extension  v1.13.e1e1e1e'));
+            'ERPLibre Home extension  v1.14.e1e1e1e'));
+    });
+
+// The deck program's record in the state directory, as the deck writes
+// it at its start; `pid` defaults to a live process whose command line
+// names the deck package (deckLikeProcess).
+function deckRunning(record) {
+    const dir = join(fake.env.XDG_STATE_HOME, 'erplibre-home');
+    mkdirSync(dir, {recursive: true});
+    writeFileSync(join(dir, 'deck_running.json'), JSON.stringify({
+        format: 1, contract: '1.9', commit: SHA_DECK, pid: deckProcess.pid,
+        started_at: 1700000000.5, ...record}));
+}
+
+// A live process whose /proc/<pid>/cmdline holds `erplibre_streamdeck`,
+// as a deck program's does; killed when the file's tests end.
+const deckProcess = spawn(process.execPath,
+    ['-e', 'setInterval(() => {}, 1000)', 'erplibre_streamdeck'],
+    {stdio: 'ignore'});
+after(() => deckProcess.kill());
+
+test('the deck row gives the running deck, the clone when it differs',
+    async () => {
+        const root = fake.root;
+        const heads = {[join(root, 'script/stream_deck/deck')]: SHA_DECK};
+        deckRunning({});
+        let sub = await openVersions(versionsCheckout({heads}));
+        assert.deepEqual(texts(sub).slice(0, 2), [
+            'Stream Deck program  v1.9.d0d0d0d',
+            'ERPLibre Home extension  v1.14',
+        ], 'the clone runs: one row');
+        deckRunning({contract: '1.8', commit: SHA_NEW});
+        sub = await openVersions(versionsCheckout({heads}));
+        assert.deepEqual(texts(sub).slice(0, 2), [
+            'Stream Deck program  v1.8.f2f2f2f',
+            'Stream Deck clone  v1.9.d0d0d0d — not loaded: reload the deck',
+        ]);
+    });
+
+test('a deck record whose pid is gone reads as not running', async () => {
+    const root = fake.root;
+    // Above any pid_max Linux allows: /proc has no such entry.
+    deckRunning({pid: 999999999});
+    const sub = await openVersions(versionsCheckout({heads: {
+        [join(root, 'script/stream_deck/deck')]: SHA_DECK}}));
+    assert.deepEqual(texts(sub).slice(0, 2), [
+        'Stream Deck program  not running',
+        'Stream Deck clone  v1.9.d0d0d0d',
+    ]);
+});
+
+test('a deck record whose pid runs another program reads as not running',
+    async () => {
+        const root = fake.root;
+        // The test runner itself: alive, its command line names no deck.
+        deckRunning({pid: process.pid});
+        const sub = await openVersions(versionsCheckout({heads: {
+            [join(root, 'script/stream_deck/deck')]: SHA_DECK}}));
+        assert.deepEqual(texts(sub).slice(0, 2), [
+            'Stream Deck program  not running',
+            'Stream Deck clone  v1.9.d0d0d0d',
+        ]);
     });
 
 test('a rebuild under an open menu keeps the Versions rows', async () => {
