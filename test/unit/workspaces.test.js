@@ -389,8 +389,9 @@ test('a grid can prefix the label with the row of the fixed rows', () => {
     assert.deepEqual(wsNames(ind), ['R1 · Workspace 1', 'R2 · Workspace 2',
         'R1 · Workspace 3', 'R2 · Workspace 4', 'R1 · Workspace 5',
         'R2 · Workspace 6']);
-    // On the tile, the prefix counts within MAX_TILE_LABEL.
-    assert.equal(wsTexts(ind)[3], 'R2 · Workspac…');
+    // On the tile, an unnamed workspace shows its number after the
+    // prefix rather than its default name cut to MAX_TILE_LABEL.
+    assert.equal(wsTexts(ind)[3], 'R2 · 4');
     fake.settings.set_boolean('workspace-grid-show-line', false);
     assert.equal(label.get_text(), 'Workspace 5');
     assert.equal(wsTexts(ind)[4], 'Workspace 5');
@@ -409,7 +410,7 @@ test('the tiles carry the column prefix of fixed columns, and follow the keys',
         assert.deepEqual(wsNames(ind), ['R1C1 · Workspace 1',
             'R1C2 · Workspace 2', 'R2C1 · Workspace 3',
             'R2C2 · Workspace 4']);
-        assert.equal(wsTexts(ind)[3], 'R2C2 · Worksp…');
+        assert.equal(wsTexts(ind)[3], 'R2C2 · 4');
         // Out of the grid, the tiles drop the prefix with the label.
         fake.settings.set_string('workspace-layout', 'horizontal');
         assert.deepEqual(wsTexts(ind), ['Workspace 1', 'Workspace 2',
@@ -426,6 +427,10 @@ test('a tile\'s prefix counts within its length, never cut', () => {
     assert.equal(tiles(ind)[1].label.get_text(), 'R2 · Customer…');
     assert.equal([...tiles(ind)[1].label.get_text()].length, MAX_TILE_LABEL);
     assert.equal(tiles(ind)[1].button.accessible_name, `R2 · ${long}`);
+    // The unnamed one beside it shows its number; the screen reader still
+    // hears its default name.
+    assert.equal(tiles(ind)[0].label.get_text(), 'R1 · 1');
+    assert.equal(tiles(ind)[0].button.accessible_name, 'R1 · Workspace 1');
 });
 
 test('the row and column prefixes do not depend on the fixed side', () => {

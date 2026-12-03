@@ -398,8 +398,10 @@ bas, la ligne est celle de Mutter, et non celle de la tuile dans le
 menu. Le préfixe compte dans la longueur de ce qui l'affiche,
 32 caractères sur l'étiquette de la barre supérieure et dans `label`,
 14 sur une tuile : il n'est jamais coupé, le nom est coupé à la place
-qu'il laisse, `…` en dernier (`L2 · Customer…` sur une tuile). Le
-lecteur d'écran entend le nom entier.
+qu'il laisse, `…` en dernier (`L2 · Customer…` sur une tuile). Une
+tuile dont l'espace garde son nom par défaut montre son numéro seul
+après le préfixe (`L2 · 5`), puisque le nom par défaut coupé à 14 se lit
+pareil sur chaque tuile. Le lecteur d'écran entend le nom entier.
 
 **Afficher le numéro de ligne** préfixait la colonne quand les colonnes
 étaient fixées. Au premier lancement de cette version, une machine aux

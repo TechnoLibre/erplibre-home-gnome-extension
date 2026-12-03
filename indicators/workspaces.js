@@ -10,7 +10,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {RenameDialog} from '../ui/rename-dialog.js';
 import {WorkspaceNamesDialog} from '../ui/workspace-names-dialog.js';
 import {_} from '../lib/i18n.js';
-import {COLORS_KEY, MAX_TILE_LABEL, MAX_WORKSPACE_LABEL, NAMES_KEY,
+import {COLORS_KEY, MAX_WORKSPACE_LABEL, NAMES_KEY,
     NO_COLOR, WM_PREFS_SCHEMA, WORKSPACE_PALETTE, autoColor, colorFor,
     isPaletteColor, labelStyle, nameFor, normalizeColor, storedColor,
     storedName, swatchStyle, systemSettings, tileStyle, withColor, withName}
@@ -18,7 +18,8 @@ import {COLORS_KEY, MAX_TILE_LABEL, MAX_WORKSPACE_LABEL, NAMES_KEY,
 import {GRID_COLUMNS_KEY, GRID_FIXED_KEY, GRID_ROWS_KEY,
     GRID_SHOW_COLUMN_KEY, GRID_SHOW_LINE_KEY, LAYOUT_KEY, layoutVertical,
     menuCells} from '../lib/workspace-layout.js';
-import {currentPrefixOf, withCellPrefix} from '../lib/workspace-snapshot.js';
+import {currentPrefixOf, tileText, withCellPrefix}
+    from '../lib/workspace-snapshot.js';
 import {captureOutput} from '../lib/spawn.js';
 import {fill} from '../lib/terminal-model.js';
 
@@ -275,10 +276,10 @@ class WorkspacesIndicator extends PanelMenu.Button {
      * the number of workspaces or their placement changes, and updated in
      * place otherwise: clicking a tile switches workspace, which calls
      * this while that tile is still emitting 'clicked'. Each tile shows
-     * its name preceded by its own row and column when `prefix`
-     * (_prefixOf) gives them, the whole at most MAX_TILE_LABEL characters
-     * with the name cut to the room the prefix leaves; the screen reader
-     * gets the whole name with the same prefix.
+     * tileText: its name preceded by its own row and column when
+     * `prefix` (_prefixOf) gives them, a workspace without a stored name
+     * then shown by its number; the screen reader gets the whole name,
+     * the default one included, with the same prefix.
      */
     _fillTiles(names, colors, active, prefix = () => '') {
         const item = this._tilesItem;
@@ -309,10 +310,10 @@ class WorkspacesIndicator extends PanelMenu.Button {
             this._tilesShape = shape;
         }
         for (const {index, button, label} of this._tiles) {
-            const name = nameFor(names, index);
             const place = prefix(index);
-            label.set_text(withCellPrefix(name, place, MAX_TILE_LABEL));
-            button.accessible_name = withCellPrefix(name, place);
+            label.set_text(tileText(names, index, place));
+            button.accessible_name = withCellPrefix(nameFor(names, index),
+                place);
             button.set_style(tileStyle(colorFor(colors, index),
                 index === active));
             button.opacity = this._isSpare(index, count) ? _SPARE_OPACITY

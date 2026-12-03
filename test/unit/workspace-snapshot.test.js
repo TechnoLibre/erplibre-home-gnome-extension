@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import {MAX_WORKSPACE_LABEL, NO_COLOR, autoColor}
     from '../../lib/workspaces.js';
 import {gridCell, resolveLayout} from '../../lib/workspace-layout.js';
-import {cellText, currentPrefixOf, placeText, prefixOf, withCellPrefix,
-    workspaceLabel, workspacesSnapshot} from '../../lib/workspace-snapshot.js';
+import {cellText, currentPrefixOf, placeText, prefixOf, tileText,
+    withCellPrefix, workspaceLabel, workspacesSnapshot}
+    from '../../lib/workspace-snapshot.js';
+import {setGettext} from '../../lib/i18n.js';
 
 test('cellText: the row, the column, both or neither', () => {
     const cell = {row: 2, column: 3};
@@ -41,6 +43,41 @@ test('withCellPrefix: the prefix counts within the limit, never cut', () => {
         'Customer supp…');
     // A prefix as long as the limit still shows whole, the name as '…'.
     assert.equal(withCellPrefix('Mail', 'R2C3', 7), 'R2C3 · …');
+});
+
+test('tileText: a default name after a prefix shows as its number', () => {
+    const names = ['', 'Mail'];
+    assert.equal(tileText(names, 0, 'R1'), 'R1 · 1');
+    assert.equal(tileText(names, 2, 'R1C3'), 'R1C3 · 3');
+    assert.equal(tileText(null, 9, 'R2'), 'R2 · 10');
+    // A blank stored name is no name.
+    assert.equal(tileText(['   '], 0, 'C1'), 'C1 · 1');
+    // A custom name is shown, cut to the room the prefix leaves.
+    assert.equal(tileText(names, 1, 'R1'), 'R1 · Mail');
+    assert.equal(tileText(['Customer support queue'], 0, 'R2'),
+        'R2 · Customer…');
+    // A custom name that is a number shows as it is.
+    assert.equal(tileText(['7'], 0, 'R1'), 'R1 · 7');
+});
+
+test('tileText: without a prefix, the default name, cut to 14', () => {
+    assert.equal(tileText([], 2, ''), 'Workspace 3');
+    assert.equal(tileText(['Mail'], 0, ''), 'Mail');
+    assert.equal(tileText(['Customer support queue'], 0, ''),
+        'Customer supp…');
+});
+
+test('tileText: the French default name gives way to the number', () => {
+    setGettext(s => ({'Workspace {n}': 'Espace de travail {n}',
+        'R{row}': 'L{row}'}[s] ?? s));
+    try {
+        assert.equal(tileText([], 2, cellText({row: 1}, {row: true})),
+            'L1 · 3');
+        assert.equal(tileText(['Courriel'], 0, 'L1'), 'L1 · Courriel');
+        assert.equal(tileText([], 2, ''), 'Espace de tra…');
+    } finally {
+        setGettext(null);
+    }
 });
 
 test('prefixOf: each switch on its own, whatever side is fixed', () => {
