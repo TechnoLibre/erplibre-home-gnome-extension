@@ -374,7 +374,10 @@ draws in bands of 8 stacked top to bottom, the row is Mutter's, not the
 tile's row in the menu. The prefix counts within the length of what
 shows it, 32 characters on the top-bar label and in `label`, 14 on a
 tile: it is never cut, the name is cut to the room it leaves, `…` last
-(`R2 · Customer…` on a tile). The screen reader hears the whole name.
+(`R2 · Customer…` on a tile). A tile whose workspace keeps its default
+name shows its number alone after the prefix (`R2 · 5`), since the
+default name cut to 14 reads the same on every tile. The screen reader
+hears the whole name.
 
 **Show the row number** used to prefix the column when the columns are
 fixed. At the first enable of this version, a machine with fixed

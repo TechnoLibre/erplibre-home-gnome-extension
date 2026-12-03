@@ -376,6 +376,11 @@ migrations that are not auto-applied.
   the same two commands, unchanged without the variables.
 
 ### Changed
+- Workspace tiles: with a row or column prefix, a workspace without a
+  stored name shows its number alone (`L1 · 3`) instead of its default
+  name cut to the 14 characters of a tile (`L1 · Espace d…`), which
+  read the same on every tile. A custom name, the tiles without prefix,
+  the top-bar label and `label` of `GetWorkspaces` are unchanged.
 - Workspace layout: **Show the row number** (`workspace-grid-show-line`)
   now always prefixes the row, whatever side is fixed; with fixed
   columns it used to prefix the column, which **Show the column number**
