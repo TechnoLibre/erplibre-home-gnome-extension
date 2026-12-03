@@ -180,7 +180,15 @@ Used by:
   `TilePlacement`, whose `onDone('settled')` then sets the maximized
   and fullscreen states; `CaptureLayout` and `RestoreLayout` answer
   through GJS's `<Method>Async` form, after the shells' folders are
-  probed,
+  probed. `lib/unmaximized-rects.js` follows every window from
+  `enable()` to `disable()` (lock screen included) and keeps its last
+  frame out of the maximized and fullscreen states, the `restore_rect`
+  a maximized window is placed on before it is maximized again, since
+  Mutter does not expose its own saved rectangle, moved with the window
+  when it changes monitor while maximized; the restore raises the
+  windows it placed in saved stacking order, the focused one last, then
+  the reopened terminals once open, giving the focus back only if it is
+  still on a window of the restore,
 - developers (`HotReload`, `DebugClaudeIndex`).
 
 ## Session modes

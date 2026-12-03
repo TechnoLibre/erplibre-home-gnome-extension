@@ -216,7 +216,7 @@ test('Versions sits just before Open prefs, read at each opening', async () => {
     const sub = await openVersions(ind);
     assert.deepEqual(texts(sub), [
         'Stream Deck program  v1.9.d0d0d0d',
-        'ERPLibre Home extension  v1.12.e1e1e1e',
+        'ERPLibre Home extension  v1.13.e1e1e1e',
         'ERPLibre  v1.8.0.a3a3a3a',
         'Odoo  v18.0',
         'GNOME Shell  v48.0',
@@ -234,7 +234,7 @@ test('a Versions row copies its line, Copy all every line', async () => {
     const sub = await openVersions(ind);
     assert.deepEqual(texts(sub), [
         'Stream Deck program  v1.9',
-        'ERPLibre Home extension  v1.12.e1e1e1e',
+        'ERPLibre Home extension  v1.13.e1e1e1e',
         'ERPLibre  v1.8.0',
         'GNOME Shell  v48.0',
         'Copy all',
@@ -254,7 +254,7 @@ test('a checkout moved past the loaded commit is shown as not loaded',
         assert.ok(texts(sub).includes(
             'Extension checkout  v1.13.f2f2f2f — not loaded: hot reload or log out'));
         assert.ok(texts(sub).includes(
-            'ERPLibre Home extension  v1.12.e1e1e1e'));
+            'ERPLibre Home extension  v1.13.e1e1e1e'));
     });
 
 test('a rebuild under an open menu keeps the Versions rows', async () => {

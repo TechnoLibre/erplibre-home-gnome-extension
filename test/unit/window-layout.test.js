@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {attachCwds, displayAt, entryTarget, parseOptions,
-    parseRestorePayload, planLayout, savedEntry, windowRecord}
+    parseRestorePayload, placementBox, planLayout, raiseOrder, savedEntry,
+    windowRecord}
     from '../../lib/window-layout.js';
 import {MAX_OPEN_PER_RESTORE} from '../../lib/terminal-layout.js';
 
@@ -36,7 +37,8 @@ test('a record carries its screen and its rectangle on that screen', () => {
         all_workspaces: false,
         screen: {connector: 'HDMI-1', index: 2, name: 'Demo C', w: 1920,
             h: 1080},
-        rect: {x: 100, y: 50, w: 800, h: 600}, terminal: null});
+        rect: {x: 100, y: 50, w: 800, h: 600}, restore_rect: null,
+        focused: false, terminal: null});
     // One record per screen: each relative to its own origin.
     const four = [0, 1, 2, 3].map(i => windowRecord(win({monitorIndex: i,
         rect: {x: FOUR[i].geometry.x + 10, y: FOUR[i].geometry.y + 20,
@@ -157,7 +159,8 @@ test('a legacy record keeps its absolute rectangle and its matching', () => {
     assert.deepEqual(plan.moves.map(m => m.id), [2]);
     assert.deepEqual(plan.moves[0].target, {monitorIndex: null,
         rect: {x: 4580, y: 50, w: 800, h: 600}, workspace: 1, sticky: null,
-        maximized: 3, fullscreen: false, displaced: false});
+        maximized: 3, fullscreen: false, displaced: false,
+        restoreRect: null});
     assert.deepEqual(plan.opens, []);
 });
 
@@ -250,4 +253,56 @@ test('the options and the payload read with their defaults', () => {
     assert.deepEqual(parseRestorePayload(
         '{"windows": [], "workspaces": false}'),
     {windows: [], workspaces: false, terminals: false});
+});
+
+test('a window maximized both ways carries the frame it takes back', () => {
+    const restoreRect = {x: 4600, y: 100, w: 640, h: 480};
+    const r = windowRecord(win({maximized: 3, focused: true, restoreRect,
+        rect: {x: 4480, y: 0, w: 1920, h: 1080}}), FOUR);
+    assert.deepEqual(r.restore_rect, {x: 120, y: 100, w: 640, h: 480});
+    assert.equal(r.focused, true);
+    // Maximized one way, or not at all, the frame is the window's own.
+    for (const maximized of [0, 2])
+        assert.equal(windowRecord(win({maximized, restoreRect}), FOUR)
+            .restore_rect, null, String(maximized));
+    assert.equal(windowRecord(win({maximized: 3, restoreRect: {x: 0, y: 0,
+        w: 0, h: 5}}), FOUR).restore_rect, null);
+    // Read back on a screen of half the size: scaled as the frame is.
+    const e = savedEntry(r);
+    assert.deepEqual(e.restoreRect, {x: 120, y: 100, w: 640, h: 480});
+    assert.equal(e.focused, true);
+    const half = [{...FOUR[2], index: 0,
+        geometry: {x: 0, y: 0, w: 960, h: 540},
+        workArea: {x: 0, y: 0, w: 960, h: 540}}];
+    const t = entryTarget(e, half, 0);
+    assert.deepEqual(t.restoreRect, {x: 60, y: 50, w: 320, h: 240});
+    assert.deepEqual(placementBox(t), t.restoreRect);
+});
+
+test('the box of a placement follows the maximized state', () => {
+    const rect = {x: 1, y: 2, w: 3, h: 4};
+    const restoreRect = {x: 5, y: 6, w: 7, h: 8};
+    assert.deepEqual(placementBox({rect, maximized: 0, restoreRect: null}),
+        rect);
+    // Maximized one way: the other way keeps the saved frame.
+    assert.deepEqual(placementBox({rect, maximized: 2, restoreRect}), rect);
+    assert.deepEqual(placementBox({rect, maximized: 3, restoreRect}),
+        restoreRect);
+    // No known frame: the window keeps its own.
+    assert.equal(placementBox({rect, maximized: 3, restoreRect: null}),
+        null);
+    // A legacy record never has one, nor a modern one maximized one way.
+    assert.equal(savedEntry({x: 0, y: 0, w: 5, h: 5, maximized: 3,
+        restore_rect: {x: 0, y: 0, w: 5, h: 5}}).restoreRect, null);
+    const oneWay = windowRecord(win({maximized: 1}), FOUR);
+    oneWay.restore_rect = {x: 0, y: 0, w: 5, h: 5};
+    assert.equal(savedEntry(oneWay).restoreRect, null);
+});
+
+test('windows are raised bottom first, the focused one last', () => {
+    const p = (id, stacking, focused = false) => ({win: id,
+        entry: {stacking, focused}});
+    assert.deepEqual(raiseOrder([p('a', 2), p('b', 0, true), p('c', 1),
+        p('d', 1)]).map(x => x.win), ['c', 'd', 'a', 'b']);
+    assert.deepEqual(raiseOrder([]), []);
 });

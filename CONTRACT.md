@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.12**
+**Contract version: 1.13**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -195,7 +195,8 @@ check it.
    taskbar, on every workspace and monitor, as a JSON array of
    `<window>`: `{"id", "wm_class", "title", "x", "y", "w", "h",
    "workspace", "monitor", "maximized", "stacking", "fullscreen",
-   "sticky", "all_workspaces", "screen", "rect", "terminal"}`. `x`, `y`,
+   "sticky", "all_workspaces", "screen", "rect", "restore_rect",
+   "focused", "terminal"}`. `x`, `y`,
    `w`, `h` are its frame in absolute logical pixels and `monitor` its
    monitor index, as before 1.10; `screen` is `{"connector", "index",
    "name", "w", "h"}`, the connector, index, display name and size of its
@@ -204,8 +205,13 @@ check it.
    `workspace` its index, 0 for a window on every workspace, which
    `all_workspaces` marks; `sticky` true when the window asked to be on
    every workspace; `maximized` its Meta.MaximizeFlags; `stacking` its
-   rank, bottom first; `terminal` one of `ptyxis`, `gnome-terminal`,
-   `kgx`, null for another application. `CaptureLayout(options)` answers
+   rank, bottom first; `restore_rect` `{"x", "y", "w", "h"}`, relative
+   to the monitor's origin, the frame a window maximized in both
+   directions takes back out of that state, null for another window or
+   when that frame is unknown (a window maximized since before the
+   extension started); `focused` true for the window with the focus;
+   `terminal` one of `ptyxis`, `gnome-terminal`, `kgx`, null for
+   another application. `CaptureLayout(options)` answers
    the same array, each `<window>` with `cwds`, a list of absolute
    folders: with `options` `{"terminals": true}` those of the shells of
    each terminal window, attributed as the terminals indicator's layouts
@@ -225,14 +231,23 @@ check it.
    workspace (and on every workspace when `sticky`), without it stays on
    its own. Its rectangle is applied out of the maximized state and
    applied again while that state settles, then it is maximized or made
-   fullscreen as saved. With `terminals`, the folders of the open
+   fullscreen as saved; a window saved maximized in both directions is
+   placed on its `restore_rect` instead, so it takes that frame back
+   when it leaves the maximized state, and without one keeps its own
+   frame and is maximized at once. The windows placed are then raised
+   in their saved `stacking` order, bottom first, the `focused` one
+   last, which also gets the focus when it is on the active workspace. With `terminals`, the folders of the open
    terminal windows are probed first; a saved terminal takes an open
    window of its terminal whose title matches (any when it has no
    `cwds`), else one whose folders share one of its `cwds`, else one
    whose folders are unknown, the nearest; a window whose folders share
    none stays. A saved terminal left without a window is reopened with
    that terminal in its `cwds`, 20 at most per call, one after the other
-   after the answer, and placed like the others; a later call does not
+   after the answer, and placed like the others, the extra `cwds` as
+   tabs of its window (gnome-terminal, ptyxis, kgx); once the last is
+   open, the reopened windows are raised in saved order and the saved
+   focused window takes the focus back if it is still on a window of
+   the restore, or on none; a later call does not
    reopen it again while its window may still come (10 s). `ApplyLayout(json)` takes the array of `<window>`
    alone and restores it as `RestoreLayout` with `workspaces` true and
    `terminals` false; it answers 0 for anything but an array.
@@ -697,6 +712,13 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.13:** the deck's window layouts keep the stacking and the
+  unmaximized size: `ListWindows` and `CaptureLayout` answer each
+  window's `restore_rect` and `focused`; `RestoreLayout` places a
+  maximized window on its `restore_rect`, raises the windows in saved
+  order with the focused one last, and reopens a kgx terminal's extra
+  folders as tabs.
 
 - **1.12:** the workspace's cell by name: the local key
   `workspace-grid-show-column` prefixes each name with its column, as

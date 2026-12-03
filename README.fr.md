@@ -339,8 +339,8 @@ quand les espaces ne couvrent que l'écran principal, ne l'est pas. Sur
 un écran d'une autre taille que celui enregistré, les rectangles sont
 mis à l'échelle. gnome-terminal rouvre
 les dossiers supplémentaires en onglets de la nouvelle fenêtre, ptyxis
-les ajoute en onglets une fois la fenêtre activée, kgx ouvre jusqu'à
-deux fenêtres de plus. Une fenêtre dont l'écran est absent va sur
+et kgx les ajoutent en onglets une fois la fenêtre activée ; un terminal
+sans option d'onglet (xterm) ouvre jusqu'à deux fenêtres de plus. Une fenêtre dont l'écran est absent va sur
 l'écran principal, dans ses limites, et la notification de fin la
 compte.
 
@@ -576,6 +576,38 @@ Pour les dispositions de fenêtres du Stream Deck, par écran (contrat
   espaces de travail activés et terminaux désactivés. Une fenêtre
   enregistrée avant 1.10, sans son écran, revient à ses coordonnées
   absolues.
+
+Depuis le contrat 1.13, une disposition garde aussi l'ordre des fenêtres
+et la taille des fenêtres maximisées :
+
+- chaque fenêtre porte `focused`, vrai pour celle qui avait le focus ;
+  une restauration élève les fenêtres qu'elle a placées dans leur ordre
+  d'empilement enregistré, du bas vers le haut, et celle qui avait le
+  focus en dernier, qui reçoit aussi le focus si elle est sur l'espace
+  de travail actif (une restauration ne change jamais d'espace pour le
+  lui donner). Une fois le dernier terminal rouvert ouvert, les
+  terminaux rouverts sont élevés dans cet ordre, et la fenêtre qui avait
+  le focus ne le reprend que s'il est encore sur une fenêtre de la
+  restauration : une fenêtre ramenée entre-temps le garde ;
+- une fenêtre maximisée dans les deux sens porte `restore_rect`, le
+  cadre qu'elle reprend en quittant cet état, relatif à son écran.
+  Mutter garde ce cadre sans l'exposer : l'extension suit donc chaque
+  fenêtre depuis son démarrage et garde son dernier cadre hors des états
+  maximisé, en mosaïque et plein écran. Une fenêtre déjà maximisée au
+  démarrage de l'extension, ou ouverte maximisée, n'en a pas (`null`)
+  avant d'avoir quitté cet état une fois. Une fenêtre déplacée vers un
+  autre écran pendant qu'elle est maximisée emporte son cadre, à la même
+  place sur son nouvel écran. Une restauration place la
+  fenêtre sur son `restore_rect` puis la maximise, de sorte que la
+  démaximiser rend la taille enregistrée ; celle qui n'en a pas n'est
+  pas redimensionnée, seulement remise sur son écran et maximisée, et
+  garde la taille qu'elle a ;
+- les dossiers d'un terminal se rouvrent en onglets d'une seule
+  fenêtre : gnome-terminal dans la commande qui ouvre la fenêtre, ptyxis
+  et kgx par `--tab` une fois le focus donné à la nouvelle fenêtre.
+  Quel dossier est dans quelle fenêtre d'un même processus de terminal
+  reste approximatif, comme pour les dispositions du menu des
+  terminaux.
 
 ## KeepassXC
 

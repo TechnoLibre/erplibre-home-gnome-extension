@@ -323,8 +323,8 @@ that was there only because it sat on a secondary screen, while
 workspaces span the primary screen only, is not. A screen of another
 size than the saved one gets the rectangles scaled to it.
 gnome-terminal reopens the extra folders as tabs of the new window,
-ptyxis adds them as tabs once the window is focused, kgx opens up to two
-extra windows. A window whose screen is absent goes to the primary
+ptyxis and kgx add them as tabs once the window is focused; a terminal
+without a tab option (xterm) opens up to two extra windows. A window whose screen is absent goes to the primary
 screen, inside its bounds, and the closing notification counts it.
 
 The folders are approximate: no terminal tells which tab is in which
@@ -538,6 +538,35 @@ For the Stream Deck's window layouts, per screen (contract 1.10):
 - `ApplyLayout(s json) -> i` takes the array of windows alone, the
   workspaces on and the terminals off. A window saved before 1.10,
   without its screen, goes back to its absolute coordinates.
+
+Since contract 1.13 a layout also keeps the order of the windows and the
+size of the maximized ones:
+
+- each window carries `focused`, true for the one that had the focus;
+  a restore raises the windows it placed in their saved stacking order,
+  bottom first, and the focused one last, which also gets the focus if
+  it is on the active workspace (a restore never switches workspace to
+  give it). Once the last reopened terminal is open, the reopened ones
+  are raised in that order, and the focused window takes the focus
+  back only if it is still on a window of the restore: a window brought
+  up meanwhile keeps it;
+- a window maximized in both directions carries `restore_rect`, the
+  frame it takes back when it leaves that state, relative to its
+  screen. Mutter keeps that frame but does not expose it, so the
+  extension follows every window from its start and keeps its last
+  frame out of the maximized, tiled and fullscreen states. A window
+  already maximized when the extension started, or opened maximized,
+  has none (`null`) until it leaves that state once. A window moved to
+  another screen while maximized takes its frame along, at the same
+  place on its new screen. A restore places a
+  window on its `restore_rect` and then maximizes it, so un-maximizing
+  it gives the saved size; one without it is not resized, only moved to
+  its screen and maximized, and keeps the size it has;
+- a terminal's folders reopen as tabs of one window: gnome-terminal in
+  the command that opens the window, ptyxis and kgx with `--tab` once
+  the new window has the focus. Which folder is in which window of one
+  terminal process stays approximate, as for the terminals menu's
+  layouts.
 
 ## KeepassXC
 

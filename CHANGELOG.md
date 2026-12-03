@@ -22,6 +22,23 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- Deck window layouts (contract 1.13): each window record carries
+  `focused` and, maximized in both directions, `restore_rect`, the
+  frame it takes back out of that state. `lib/unmaximized-rects.js`
+  keeps that frame, which Mutter does not expose, for every window
+  seen out of the maximized state since the extension started, moved
+  with the window when it goes maximized to another monitor.
+  `RestoreLayout` places a maximized window on it before maximizing it,
+  and keeps the own frame of one without it instead of resizing it to
+  the work area; it raises the windows it placed in saved stacking
+  order with the focused one last (focused only on the active
+  workspace); once its reopened terminals are open, it raises them in
+  that order and gives the focus back only if it is still on a window
+  of the restore.
+- kgx reopens the extra folders of a saved terminal window as tabs
+  (`kgx --tab --working-directory=…` once the window has the focus),
+  in the deck's layouts and the terminals menu's, instead of up to two
+  extra windows.
 - Device menu → « ℹ Versions », just before « ⚙ Open prefs »: one line
   per component, read each time the menu opens, never on a timer — the
   Stream Deck program (`CONTRACT_VERSION` of its package in the deck
