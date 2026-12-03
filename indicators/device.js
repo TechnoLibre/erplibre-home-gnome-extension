@@ -36,6 +36,11 @@ function _notify(title, body) {
     try { Main.notify(title, body); } catch (_e) {}
 }
 
+// The notice of a deck program not installed, translated when shown. The
+// msgid stays whole inside _(): xgettext reads it there.
+const _notInstalled = () =>
+    _('ERPLibre Home Stream Deck is not installed: make erplibre_home_streamdeck_install');
+
 // The controller's pidfile, under the cache directory of the moment.
 const pidfile = () =>
     `${GLib.get_user_cache_dir()}/erplibre-home/controller.pid`;
@@ -412,8 +417,7 @@ class DeviceIndicator extends PanelMenu.Button {
         const unitExists = this._deckUnitExists();
         const restart = restartDeckArgv({unitExists});
         if (restart === null) {
-            _notify('Stream Deck',
-                _('ERPLibre Home Stream Deck is not installed: make erplibre_home_streamdeck_install'));
+            _notify('Stream Deck', _notInstalled());
             return;
         }
         const show = await captureOutput(deckMainArgv());
@@ -553,7 +557,7 @@ class DeviceIndicator extends PanelMenu.Button {
             const missing = py === null ? null
                 : missingDeckController({unitExists, root, isFile});
             _notify('Stream Deck', missing === null
-                ? _('ERPLibre Home Stream Deck is not installed: make erplibre_home_streamdeck_install')
+                ? _notInstalled()
                 : _('The deck program is missing, no {path}: make erplibre_home_streamdeck_install')
                     .replace('{path}', missing));
             return;

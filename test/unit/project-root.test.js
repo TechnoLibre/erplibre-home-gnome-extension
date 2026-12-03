@@ -357,7 +357,8 @@ test('the deck indicator looks the venv and the deck up at each click', () => {
     const notices = [];
     const spawned = [];
     const launch = new Function('GLib', 'streamDeckPython', 'openDeckArgv',
-        'missingDeckController', '_notify', '_', 'spawnDetached', body);
+        'missingDeckController', '_notify', '_', '_notInstalled',
+        'spawnDetached', body);
     const fake = {
         _projectRoot: () => CHECKOUT,
         _deckUnitExists: () => false,
@@ -365,7 +366,7 @@ test('the deck indicator looks the venv and the deck up at each click', () => {
     };
     const click = () => launch.call(fake, fakeGLib(present), streamDeckPython,
         openDeckArgv, missingDeckController, (...a) => notices.push(a),
-        (s) => s, (argv) => spawned.push(argv));
+        (s) => s, () => NOT_INSTALLED, (argv) => spawned.push(argv));
     click();
     assert.deepEqual(notices, [['Stream Deck', NOT_INSTALLED]]);
     assert.deepEqual(spawned, []);
