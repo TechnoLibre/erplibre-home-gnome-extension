@@ -539,8 +539,9 @@ tile's row in the menu. The prefix counts within the length of what
 shows it, 32 characters on the top-bar label and in `label`, 14 on a
 tile: it is never cut, the name is cut to the room it leaves, `…` last
 (`R2 · Customer…` on a tile). A tile whose workspace keeps its default
-name shows its number alone after the prefix (`R2 · 5`), since the
-default name cut to 14 reads the same on every tile. The screen reader
+name shows its number alone, after the prefix when there is one
+(`R2 · 5`, `5`), since the default name cut to 14 reads the same on
+every tile. The screen reader
 hears the whole name.
 
 **Show the row number** used to prefix the column when the columns are
@@ -1053,9 +1054,9 @@ menu. Le préfixe compte dans la longueur de ce qui l'affiche,
 32 caractères sur l'étiquette de la barre supérieure et dans `label`,
 14 sur une tuile : il n'est jamais coupé, le nom est coupé à la place
 qu'il laisse, `…` en dernier (`L2 · Customer…` sur une tuile). Une
-tuile dont l'espace garde son nom par défaut montre son numéro seul
-après le préfixe (`L2 · 5`), puisque le nom par défaut coupé à 14 se lit
-pareil sur chaque tuile. Le lecteur d'écran entend le nom entier.
+tuile dont l'espace garde son nom par défaut montre son numéro seul,
+après le préfixe quand il y en a un (`L2 · 5`, `5`), puisque le nom par
+défaut coupé à 14 se lit pareil sur chaque tuile. Le lecteur d'écran entend le nom entier.
 
 **Afficher le numéro de ligne** préfixait la colonne quand les colonnes
 étaient fixées. Au premier lancement de cette version, une machine aux

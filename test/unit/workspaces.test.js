@@ -291,7 +291,7 @@ test('the label follows the GNOME names and our colours live', () => {
 test('the menu draws every workspace as a tile, the active one filled',
     () => {
         const {ind, wm} = mount({names: ['Mail', '', 'Docs'], active: 1});
-        assert.deepEqual(wsTexts(ind), ['Mail', 'Workspace 2', 'Docs']);
+        assert.deepEqual(wsTexts(ind), ['Mail', '2', 'Docs']);
         const a = autoColor;
         assert.deepEqual(tiles(ind).map(t => t.button.get_style()),
             [tileStyle(a(0), false), tileStyle(a(1), true),
@@ -333,7 +333,7 @@ test('the tiles follow workspaces added and removed', () => {
     wm.set_count(4);
     assert.equal(tiles(ind).length, 4);
     wm.set_count(1);
-    assert.deepEqual(wsTexts(ind), ['Workspace 1']);
+    assert.deepEqual(wsTexts(ind), ['1']);
 });
 
 test('the tiles are laid out as Mutter lays out the workspaces', () => {
@@ -394,7 +394,7 @@ test('a grid can prefix the label with the row of the fixed rows', () => {
     assert.equal(wsTexts(ind)[3], 'R2 · 4');
     fake.settings.set_boolean('workspace-grid-show-line', false);
     assert.equal(label.get_text(), 'Workspace 5');
-    assert.equal(wsTexts(ind)[4], 'Workspace 5');
+    assert.equal(wsTexts(ind)[4], '5');
 });
 
 test('the tiles carry the column prefix of fixed columns, and follow the keys',
@@ -413,8 +413,8 @@ test('the tiles carry the column prefix of fixed columns, and follow the keys',
         assert.equal(wsTexts(ind)[3], 'R2C2 · 4');
         // Out of the grid, the tiles drop the prefix with the label.
         fake.settings.set_string('workspace-layout', 'horizontal');
-        assert.deepEqual(wsTexts(ind), ['Workspace 1', 'Workspace 2',
-            'Workspace 3', 'Workspace 4']);
+        assert.deepEqual(wsTexts(ind), ['1', '2',
+            '3', '4']);
     });
 
 test('a tile\'s prefix counts within its length, never cut', () => {

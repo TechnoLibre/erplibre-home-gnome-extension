@@ -60,8 +60,9 @@ test('tileText: a default name after a prefix shows as its number', () => {
     assert.equal(tileText(['7'], 0, 'R1'), 'R1 · 7');
 });
 
-test('tileText: without a prefix, the default name, cut to 14', () => {
-    assert.equal(tileText([], 2, ''), 'Workspace 3');
+test('tileText: without a prefix, the number or the name cut to 14', () => {
+    assert.equal(tileText([], 2, ''), '3');
+    assert.equal(tileText(['  '], 9, ''), '10');
     assert.equal(tileText(['Mail'], 0, ''), 'Mail');
     assert.equal(tileText(['Customer support queue'], 0, ''),
         'Customer supp…');
@@ -74,7 +75,7 @@ test('tileText: the French default name gives way to the number', () => {
         assert.equal(tileText([], 2, cellText({row: 1}, {row: true})),
             'L1 · 3');
         assert.equal(tileText(['Courriel'], 0, 'L1'), 'L1 · Courriel');
-        assert.equal(tileText([], 2, ''), 'Espace de tra…');
+        assert.equal(tileText([], 2, ''), '3');
     } finally {
         setGettext(null);
     }

@@ -278,7 +278,7 @@ class WorkspacesIndicator extends PanelMenu.Button {
      * this while that tile is still emitting 'clicked'. Each tile shows
      * tileText: its name preceded by its own row and column when
      * `prefix` (_prefixOf) gives them, a workspace without a stored name
-     * then shown by its number; the screen reader gets the whole name,
+     * shown by its number; the screen reader gets the whole name,
      * the default one included, with the same prefix.
      */
     _fillTiles(names, colors, active, prefix = () => '') {
