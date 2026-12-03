@@ -22,6 +22,23 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- Deck window layouts (contract 1.13): each window record carries
+  `focused` and, maximized in both directions, `restore_rect`, the
+  frame it takes back out of that state. `lib/unmaximized-rects.js`
+  keeps that frame, which Mutter does not expose, for every window
+  seen out of the maximized state since the extension started, moved
+  with the window when it goes maximized to another monitor.
+  `RestoreLayout` places a maximized window on it before maximizing it,
+  and keeps the own frame of one without it instead of resizing it to
+  the work area; it raises the windows it placed in saved stacking
+  order with the focused one last (focused only on the active
+  workspace); once its reopened terminals are open, it raises them in
+  that order and gives the focus back only if it is still on a window
+  of the restore.
+- kgx reopens the extra folders of a saved terminal window as tabs
+  (`kgx --tab --working-directory=…` once the window has the focus),
+  in the deck's layouts and the terminals menu's, instead of up to two
+  extra windows.
 - Device menu → « ℹ Versions », just before « ⚙ Open prefs »: one line
   per component, read each time the menu opens, never on a timer — the
   Stream Deck program (`CONTRACT_VERSION` of its package in the deck
@@ -357,7 +374,22 @@ migrations that are not auto-applied.
 - Workspace layout: **Show the row number** (`workspace-grid-show-line`)
   now always prefixes the row, whatever side is fixed; with fixed
   columns it used to prefix the column, which **Show the column number**
-  now does.
+  now does. Enable carries the old setting over once per machine: fixed
+  columns with the row switch on and the column switch off become the
+  column switch on and the row switch off, so the labels keep their
+  column. The new local key `workspace-grid-prefix-migrated` (`b`,
+  default false, out of the git sync) records it; `schema-version` is
+  not bumped, so exports stay readable by older versions.
+- Workspaces: the row or column prefix counts within the label's length
+  instead of adding to it: 32 characters on the top-bar label and in
+  `label` of `GetWorkspaces`, 14 on a menu tile (`R2 · Customer…`). The
+  prefix is never cut, the name is cut to the room it leaves; default
+  names such as `Workspace 1` are cut on the tiles once prefixed. The
+  terminals menu still names the workspace whole.
+- English counts take the singular for 0 too, as French does: `0 deck`,
+  `0 terminal`. `en.po` has `Plural-Forms: nplurals=2; plural=(n > 1)`
+  and `ngettext` follows the same rule without a catalogue, in node as
+  in a Shell whose locale has none.
 - Network menu: opening it scans only when no scan has run since the
   extension started, the last one found no network, or it ended at
   least `network-open-scan-age-sec` ago (new key, default 3600, 0 scans

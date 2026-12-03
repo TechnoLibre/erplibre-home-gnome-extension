@@ -324,14 +324,14 @@ test('the controller menu reaches the gallery the contract states', () => {
 // lib/inventory.js; the GJS modules (keyring, state file) are read as text,
 // since importing them needs the fakes of gjs-fake.js.
 
-test('the contract is at 1.12 since GetWorkspaces names each cell', () => {
-    assert.ok(CONTRACT.includes('**Contract version: 1.12**'));
-    for (const v of ['1\\.12', '1\\.11', '1\\.10', '1\\.9', '1\\.8', '1\\.7', '1\\.6', '1\\.5', '1\\.4', '1\\.3', '1\\.2']) {
+test('the contract is at 1.13 since a window layout keeps its stacking', () => {
+    assert.ok(CONTRACT.includes('**Contract version: 1.13**'));
+    for (const v of ['1\\.13', '1\\.12', '1\\.11', '1\\.10', '1\\.9', '1\\.8', '1\\.7', '1\\.6', '1\\.5', '1\\.4', '1\\.3', '1\\.2']) {
         assert.match(section('Versioning'),
             new RegExp(`^- \\*\\*${v}:\\*\\* `, 'm'));
     }
     const service = text('lib/inventory-service.js');
-    assert.ok(service.includes("export const CONTRACT_VERSION = '1.12';"));
+    assert.ok(service.includes("export const CONTRACT_VERSION = '1.13';"));
 });
 
 test('the extension relies on the Odoo routes of the inventory section', () => {

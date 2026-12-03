@@ -31,7 +31,7 @@ import {AutoReloadController} from './lib/auto-reload-shell.js';
 import {ClaudeStateWatcher} from './lib/claude-state.js';
 import {InventoryService} from './lib/inventory-service.js';
 import {listMpvEntriesSync, sendMpvCommand} from './lib/mpv-state.js';
-import {runSchemaMigrations} from './lib/migrations.js';
+import {migrateGridPrefix, runSchemaMigrations} from './lib/migrations.js';
 import {PANEL_SPACING_KEY, applyPanelSpacing} from './lib/panel-style.js';
 import {WorkspaceLayoutController} from './lib/workspace-layout-shell.js';
 import {KEEP_WHEN_LOCKED_KEY} from './lib/workspace-layout.js';
@@ -66,7 +66,9 @@ import {describeWindow} from './lib/terminal-app.js';
 import {restoreSteps} from './lib/terminal-layout.js';
 import {makeGioIo, probeTerminals} from './lib/terminal-probe.js';
 import {attachCwds, displayAt, parseOptions, parseRestorePayload,
-    planLayout, windowRecord} from './lib/window-layout.js';
+    placementBox, planLayout, raiseOrder, windowRecord}
+    from './lib/window-layout.js';
+import {UnmaximizedRects} from './lib/unmaximized-rects.js';
 import {WINDOW_WAIT_MS, cancelRun, mutterDisplays, mutterScreens, newRun,
     openEntry, placeScreenAndWorkspace, rectOf}
     from './lib/window-restore.js';
@@ -295,6 +297,10 @@ export default class ERPLibreHomeExtension extends Extension {
     // The automatic hot reload on a new commit, from enable to disable;
     // it watches while the user part runs.
     #autoReload = null;
+    // The frame each window takes back out of the maximized state, from
+    // enable to disable, so a lock screen does not forget it
+    // (lib/unmaximized-rects.js).
+    #unmaximized = null;
 
     enable() {
         this.#settings = this.getSettings();
@@ -307,6 +313,14 @@ export default class ERPLibreHomeExtension extends Extension {
         // can stay fire-and-forget.
         runSchemaMigrations(this.#settings, m =>
             console.log(`[ERPLibreHome] schema: ${m}`));
+        // Before the layout part reads the grid switches.
+        try {
+            if (migrateGridPrefix(this.#settings))
+                console.log('[ERPLibreHome] grid prefix: the column kept');
+        } catch (e) {
+            console.log(`[ERPLibreHome] grid prefix migration failed: ${
+                e.message}`);
+        }
         runMigrationGjs(this.#settings).catch(e =>
             console.log(`[ERPLibreHome] migration failed: ${e.message}`));
 
@@ -315,6 +329,14 @@ export default class ERPLibreHomeExtension extends Extension {
         this.#sessionModeId = Main.sessionMode?.connect?.('updated',
             () => this._syncSession()) ?? 0;
         this._startAutoReload();
+        try {
+            this.#unmaximized = new UnmaximizedRects(global.display,
+                () => global.display.list_all_windows?.()
+                    ?? this._collectAllWindows());
+            this.#unmaximized.start();
+        } catch (e) {
+            console.log(`[ERPLibreHome] unmaximized frames: ${e.message}`);
+        }
         this._syncSession();
         console.log('[ERPLibreHome] enabled');
     }
@@ -582,6 +604,8 @@ export default class ERPLibreHomeExtension extends Extension {
         }
         this._stopUser();
         this._stopLayout();
+        try { this.#unmaximized?.stop(); } catch (_e) {}
+        this.#unmaximized = null;
         try { this.#autoReload?.stop(); } catch (_e) {}
         this.#autoReload = null;
         this.#settings = null;
@@ -1757,6 +1781,8 @@ export default class ERPLibreHomeExtension extends Extension {
         const windows = this._collectAllWindows();
         const stackMap = this._stackingIndexMap(windows);
         const {displays} = this._layoutDisplays();
+        let focus = null;
+        try { focus = global.display.focus_window ?? null; } catch (_e) {}
         return windows.map(w => {
             const d = describeWindow(w);
             const onAll = Boolean(w.is_on_all_workspaces?.());
@@ -1773,6 +1799,8 @@ export default class ERPLibreHomeExtension extends Extension {
                 fullscreen: Boolean(w.is_fullscreen?.()),
                 stacking: stackMap.get(w) ?? 0,
                 app: d.app,
+                focused: focus !== null && w === focus,
+                restoreRect: this.#unmaximized?.get(w) ?? null,
             }, displays);
             return {record, pid: d.pid};
         });
@@ -1902,10 +1930,13 @@ export default class ERPLibreHomeExtension extends Extension {
      * Restores the saved records `windows` (lib/window-layout.js
      * planLayout): each matched window goes to its screen, workspace
      * (with `workspaces`) and rectangle (_placeLayoutWindow), then the
-     * matched windows are raised in their saved stacking order. With
-     * `terminals`, each saved terminal without an open window is
-     * reopened in its folders, one after the other, after this returns
-     * (lib/window-restore.js openEntry). `cwds` maps String(window id)
+     * matched windows are raised in their saved stacking order
+     * (_restack). With `terminals`, each saved terminal without an open
+     * window is reopened in its folders, one after the other, after this
+     * returns (lib/window-restore.js openEntry); once they are all
+     * open, the reopened ones are raised in that order and the saved
+     * focused window takes the focus back, unless it went to a window
+     * outside the restore meanwhile. `cwds` maps String(window id)
      * to the folders of an open terminal (_liveTerminalCwds). A new
      * restore cancels the one still reopening terminals, and leaves out
      * the terminals whose spawn may still bring a window
@@ -1936,17 +1967,16 @@ export default class ERPLibreHomeExtension extends Extension {
                 const win = byId.get(step.id);
                 if (win && this._placeLayoutWindow(win, step.target, run,
                     displays))
-                    placed.push({win, stacking: step.entry.stacking});
+                    placed.push({win, entry: step.entry});
             }
-            placed.sort((a, b) => a.stacking - b.stacking);
-            for (const {win} of placed) this._raiseWindow(win);
+            this._restack(placed);
             const now = Date.now();
             for (const [key, until] of this.#pendingOpens)
                 if (until <= now) this.#pendingOpens.delete(key);
             const opens = steps.filter(s => s.kind === 'open'
                 && !this.#pendingOpens.has(_openKey(s.entry)));
             if (opens.length)
-                this._reopenTerminals(opens, run, displays);
+                this._reopenTerminals(opens, run, displays, placed);
             else if (this.#layoutRun === run)
                 this.#layoutRun = null;
             return placed.length + opens.length;
@@ -1957,13 +1987,60 @@ export default class ERPLibreHomeExtension extends Extension {
     }
 
     /**
+     * Raises the windows of `placed` ([{win, entry}], `entry` as
+     * lib/window-layout.js savedEntry) in their saved stacking order,
+     * bottom first, the window saved with the focus last
+     * (raiseOrder). A raise gives no focus; that last window gets it
+     * when it is on the active workspace, so a restore never switches
+     * the workspace to give it. A window gone meanwhile is left out.
+     * With `fresh` (some items of `placed`), only those are raised, in
+     * the same order, and the saved focused window gets the focus back
+     * only if the focus is still on a window of `placed` or on none: a
+     * pass that runs once later windows have opened leaves the windows
+     * the user brought up since where they are.
+     */
+    _restack(placed, fresh = null) {
+        const alive = placed.filter(({win}) => {
+            try {
+                return typeof win.get_compositor_private !== 'function'
+                    || win.get_compositor_private() !== null;
+            } catch (_e) { return false; }
+        });
+        const order = raiseOrder(alive);
+        for (const p of order)
+            if (!fresh || fresh.includes(p)) this._raiseWindow(p.win);
+        const top = order.at(-1);
+        if (!top?.entry.focused) return;
+        if (fresh) {
+            const focus = global.display.focus_window ?? null;
+            if (focus !== null && !alive.some(p => p.win === focus)) return;
+        }
+        try {
+            const active = global.workspace_manager
+                ?.get_active_workspace?.() ?? null;
+            const here = top.win.is_on_all_workspaces?.()
+                || top.win.get_workspace?.() === active;
+            if (here)
+                top.win.activate(global.display.get_current_time_roundtrip());
+        } catch (e) {
+            console.log(`[ERPLibreHome] layout focus: ${e.message}`);
+        }
+    }
+
+    /**
      * Reopens the terminals of `opens`, one at a time, unless cancelled.
      * Each is in #pendingOpens from its start until its window appeared
      * or its spawn failed; a cancelled run leaves it there for
-     * WINDOW_WAIT_MS, the time its spawn has to bring a window.
+     * WINDOW_WAIT_MS, the time its spawn has to bring a window. `placed`
+     * holds the windows the restore moved ([{win, entry}]); each window
+     * reopened and placed joins them, and the run, unless cancelled,
+     * ends by raising the reopened ones in their saved order (_restack
+     * with `fresh`), then giving the saved focused window the focus back
+     * unless the user moved it to a window outside the restore.
      */
-    async _reopenTerminals(opens, run, displays) {
+    async _reopenTerminals(opens, run, displays, placed = []) {
         const home = GLib.get_home_dir();
+        const fresh = [];
         for (const step of opens) {
             if (run.cancelled) break;
             const key = _openKey(step.entry);
@@ -1972,8 +2049,14 @@ export default class ERPLibreHomeExtension extends Extension {
                 await openEntry(step, run, home, {GLib,
                     knownIds: () => this._terminalWindows().map(w =>
                         describeWindow(w).id),
-                    place: (meta, target) => this._placeLayoutWindow(meta,
-                        target, run, displays),
+                    place: (meta, target) => {
+                        if (this._placeLayoutWindow(meta, target, run,
+                            displays)) {
+                            const item = {win: meta, entry: step.entry};
+                            placed.push(item);
+                            fresh.push(item);
+                        }
+                    },
                     activate: meta => this._activateWindow(meta),
                     notify: (title, body) => Main.notify(title, body),
                     title: _('Terminals')});
@@ -1982,31 +2065,45 @@ export default class ERPLibreHomeExtension extends Extension {
             }
             if (!run.cancelled) this.#pendingOpens.delete(key);
         }
+        if (!run.cancelled) this._restack(placed, fresh);
         if (this.#layoutRun === run) this.#layoutRun = null;
     }
 
     /**
      * Puts `win` at `target` (lib/window-layout.js entryTarget): its
      * workspace and monitor (lib/window-restore.js
-     * placeScreenAndWorkspace), then its rectangle through a
+     * placeScreenAndWorkspace), then the box of placementBox through a
      * TilePlacement, which takes it out of the maximized state and
      * places it again while that settles, kept inside the work area of
      * the display that holds it. Once the placement settles, the window
-     * is maximized or made fullscreen as saved; a placement cancelled,
-     * failed or of a window gone leaves it there. False when Mutter
-     * refuses a step.
+     * is maximized or made fullscreen as saved: a window maximized on
+     * its saved restore frame takes that frame back when it leaves the
+     * maximized state. A placement cancelled, failed or of a window
+     * gone leaves it there. A window saved maximized without that frame
+     * is not resized: it goes to its screen and is maximized at once,
+     * keeping the frame it has as the one to take back. False when
+     * Mutter refuses a step.
      */
     _placeLayoutWindow(win, target, run, displays) {
         try {
             placeScreenAndWorkspace(win, target, run, {Meta});
-            const {x, y, w, h} = target.rect;
-            const box = {x, y, width: w, height: h};
+            this.#tilings.get(win)?.cancel();
+            const rect = placementBox(target);
             const d = displays.find(v => v.index === target.monitorIndex)
                 ?? displayAt(target.rect, displays);
+            if (!rect) {
+                if (!Number.isInteger(target.monitorIndex) && d
+                    && win.get_monitor?.() !== d.index)
+                    win.move_to_monitor(d.index);
+                maximizeWindow(win, Meta, target.maximized);
+                if (target.fullscreen) win.make_fullscreen?.();
+                return true;
+            }
+            const box = {x: rect.x, y: rect.y, width: rect.w,
+                height: rect.h};
             const area = d?.workArea ?? d?.geometry ?? target.rect;
             const workArea = {x: area.x, y: area.y, width: area.w,
                 height: area.h};
-            this.#tilings.get(win)?.cancel();
             const placement = new TilePlacement(win, box, workArea,
                 {Meta, GLib}, reason => {
                     if (this.#tilings.get(win) === placement)

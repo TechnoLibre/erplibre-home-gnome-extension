@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {migrateFilmToMedia, runSchemaMigrations, CURRENT_VERSION}
-    from '../../lib/migrations.js';
+import {GRID_PREFIX_MIGRATED_KEY, migrateFilmToMedia, migrateGridPrefix,
+    runSchemaMigrations, CURRENT_VERSION} from '../../lib/migrations.js';
 
 function mockSettings(initial = {}) {
     const data = {
@@ -105,4 +105,56 @@ test('runSchemaMigrations: fault keeps version pinned for retry', () => {
     assert.equal(v, 1);
     assert.equal(s.get_int('schema-version'), 1);
     assert.ok(logged.some(m => m.includes('failed')));
+});
+
+// ------------------------------------------------- grid prefix
+
+/** The grid keys as a machine holds them before migrateGridPrefix. */
+function gridSettings(fixed, line, column, migrated = false) {
+    return mockSettings({'workspace-grid-fixed': fixed,
+        'workspace-grid-show-line': line,
+        'workspace-grid-show-column': column,
+        [GRID_PREFIX_MIGRATED_KEY]: migrated});
+}
+
+test('migrateGridPrefix: fixed columns with the line switch keep the column',
+    () => {
+        const s = gridSettings('columns', true, false);
+        assert.equal(migrateGridPrefix(s), true);
+        assert.equal(s.get_boolean('workspace-grid-show-column'), true);
+        assert.equal(s.get_boolean('workspace-grid-show-line'), false);
+        assert.equal(s.get_boolean(GRID_PREFIX_MIGRATED_KEY), true);
+    });
+
+test('migrateGridPrefix: every other combination is left as it is', () => {
+    const cases = [
+        ['rows', true, false], ['rows', false, false], ['rows', true, true],
+        ['rows', false, true], ['columns', false, false],
+        ['columns', false, true], ['columns', true, true],
+    ];
+    for (const [fixed, line, column] of cases) {
+        const s = gridSettings(fixed, line, column);
+        assert.equal(migrateGridPrefix(s), false, `${fixed} ${line}`);
+        assert.equal(s.get_boolean('workspace-grid-show-line'), line);
+        assert.equal(s.get_boolean('workspace-grid-show-column'), column);
+        assert.equal(s.get_boolean(GRID_PREFIX_MIGRATED_KEY), true);
+    }
+});
+
+test('migrateGridPrefix: runs once, a later choice is kept', () => {
+    const s = gridSettings('columns', true, false);
+    migrateGridPrefix(s);
+    // The user then asks for the row with fixed columns.
+    s.set_boolean('workspace-grid-show-line', true);
+    s.set_boolean('workspace-grid-show-column', false);
+    assert.equal(migrateGridPrefix(s), false);
+    assert.equal(s.get_boolean('workspace-grid-show-line'), true);
+    assert.equal(s.get_boolean('workspace-grid-show-column'), false);
+});
+
+test('migrateGridPrefix: leaves schema-version alone', () => {
+    const s = gridSettings('columns', true, false);
+    s.set_int('schema-version', CURRENT_VERSION);
+    migrateGridPrefix(s);
+    assert.equal(s.get_int('schema-version'), CURRENT_VERSION);
 });

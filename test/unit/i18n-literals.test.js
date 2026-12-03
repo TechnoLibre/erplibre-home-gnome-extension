@@ -56,7 +56,8 @@ test('every ngettext pair is a plural entry of the .pot and both .po', () => {
     const po = f => readFileSync(new URL(`../../po/${f}`, import.meta.url),
         'utf8');
     const [pot, en, fr] = ['erplibre-home.pot', 'en.po', 'fr.po'].map(po);
-    assert.match(en, /"Plural-Forms: nplurals=2; plural=\(n != 1\);\\n"/);
+    // Both languages give the singular for 0 and 1: « 0 deck ».
+    assert.match(en, /"Plural-Forms: nplurals=2; plural=\(n > 1\);\\n"/);
     assert.match(fr, /"Plural-Forms: nplurals=2; plural=\(n > 1\);\\n"/);
     const pairs = [];
     for (const [file, src] of sources())

@@ -9,7 +9,7 @@ import {MAX_TILE_LABEL, MAX_WORKSPACE_LABEL, MAX_WORKSPACES, NO_COLOR,
     nameEntrySync, nameFor, normalizeColor, prefsWorkspaceCount,
     storedColor,
     rgbaToHex, storedName, swatchStyle, systemSettings, tileStyle,
-    truncateLabel, truncateTileLabel, withColor, withName}
+    truncateTo, withColor, withName}
     from '../../lib/workspaces.js';
 import {SCHEMA_KEYS, exportSettingsAsObj} from '../../lib/settings.js';
 
@@ -131,16 +131,17 @@ test('the label style is bold, coloured only by a valid colour', () => {
     assert.equal(swatchStyle('x'), '');
 });
 
-test('a long label is cut to MAX_WORKSPACE_LABEL characters', () => {
-    const long = 'x'.repeat(MAX_WORKSPACE_LABEL + 10);
-    const shown = truncateLabel(long);
-    assert.equal([...shown].length, MAX_WORKSPACE_LABEL);
+test('truncateTo cuts to its length in code points, \'…\' last', () => {
+    const M = MAX_WORKSPACE_LABEL;
+    const shown = truncateTo('x'.repeat(M + 10), M);
+    assert.equal([...shown].length, M);
     assert.ok(shown.endsWith('…'));
-    const exact = 'é'.repeat(MAX_WORKSPACE_LABEL);
-    assert.equal(truncateLabel(exact), exact);
-    assert.equal([...truncateLabel('é'.repeat(MAX_WORKSPACE_LABEL) + '🖥')]
-        .length, MAX_WORKSPACE_LABEL);
-    assert.equal(truncateLabel(null), '');
+    const exact = 'é'.repeat(M);
+    assert.equal(truncateTo(exact, M), exact);
+    assert.equal([...truncateTo('é'.repeat(M) + '🖥', M)].length, M);
+    assert.equal(truncateTo(null, M), '');
+    // Below 1 counts as 1: a cut text keeps its '…'.
+    assert.equal(truncateTo('Mail', 0), '…');
 });
 
 test('the palette holds distinct, valid colours', () => {
@@ -246,6 +247,11 @@ function wsTexts(ind) {
     return tiles(ind).map(t => t.label.get_text());
 }
 
+/** What the screen reader hears for each tile: the prefix, the whole name. */
+function wsNames(ind) {
+    return tiles(ind).map(t => t.button.accessible_name);
+}
+
 /** The [row, col] of each tile, in workspace order. */
 function cells(ind) {
     return tiles(ind).map(t => [t.row, t.col]);
@@ -307,7 +313,7 @@ test('each tile is framed in its workspace colour', () => {
 test('a long name is cut on its tile, whole for the screen reader', () => {
     const long = 'Customer support queue';
     const {ind} = mount({names: [long]});
-    assert.equal(tiles(ind)[0].label.get_text(), truncateTileLabel(long));
+    assert.equal(tiles(ind)[0].label.get_text(), truncateTo(long, MAX_TILE_LABEL));
     assert.equal(tiles(ind)[0].button.accessible_name, long);
 });
 
@@ -380,9 +386,11 @@ test('a grid can prefix the label with the row of the fixed rows', () => {
     wm.set_active(4);
     assert.equal(label.get_text(), 'R1 · Workspace 5');
     // Each tile carries its own line under the same key.
-    assert.deepEqual(wsTexts(ind), ['R1 · Workspace 1', 'R2 · Workspace 2',
+    assert.deepEqual(wsNames(ind), ['R1 · Workspace 1', 'R2 · Workspace 2',
         'R1 · Workspace 3', 'R2 · Workspace 4', 'R1 · Workspace 5',
         'R2 · Workspace 6']);
+    // On the tile, the prefix counts within MAX_TILE_LABEL.
+    assert.equal(wsTexts(ind)[3], 'R2 · Workspac…');
     fake.settings.set_boolean('workspace-grid-show-line', false);
     assert.equal(label.get_text(), 'Workspace 5');
     assert.equal(wsTexts(ind)[4], 'Workspace 5');
@@ -394,27 +402,29 @@ test('the tiles carry the column prefix of fixed columns, and follow the keys',
             'workspace-layout': 'grid', 'workspace-grid-fixed': 'columns',
             'workspace-grid-show-column': true}});
         wm.override_workspace_layout(0, false, 2, 2);
-        assert.deepEqual(wsTexts(ind), ['C1 · Workspace 1',
+        assert.deepEqual(wsNames(ind), ['C1 · Workspace 1',
             'C2 · Workspace 2', 'C1 · Workspace 3', 'C2 · Workspace 4']);
         // Both switches: the row and the column in one prefix.
         fake.settings.set_boolean('workspace-grid-show-line', true);
-        assert.deepEqual(wsTexts(ind), ['R1C1 · Workspace 1',
+        assert.deepEqual(wsNames(ind), ['R1C1 · Workspace 1',
             'R1C2 · Workspace 2', 'R2C1 · Workspace 3',
             'R2C2 · Workspace 4']);
+        assert.equal(wsTexts(ind)[3], 'R2C2 · Worksp…');
         // Out of the grid, the tiles drop the prefix with the label.
         fake.settings.set_string('workspace-layout', 'horizontal');
         assert.deepEqual(wsTexts(ind), ['Workspace 1', 'Workspace 2',
             'Workspace 3', 'Workspace 4']);
     });
 
-test('a long tile name is cut, the line prefix kept in front of it', () => {
+test('a tile\'s prefix counts within its length, never cut', () => {
     const long = 'Customer support queue';
     const {ind, wm} = mount({count: 4, names: ['', long], settings: {
         'workspace-layout': 'grid', 'workspace-grid-fixed': 'rows',
         'workspace-grid-show-line': true}});
     wm.override_workspace_layout(0, true, 2, 2);
-    assert.equal(tiles(ind)[1].label.get_text(),
-        `R2 · ${truncateTileLabel(long)}`);
+    // The prefix counts within MAX_TILE_LABEL: 5 for it, 9 for the name.
+    assert.equal(tiles(ind)[1].label.get_text(), 'R2 · Customer…');
+    assert.equal([...tiles(ind)[1].label.get_text()].length, MAX_TILE_LABEL);
     assert.equal(tiles(ind)[1].button.accessible_name, `R2 · ${long}`);
 });
 
@@ -474,13 +484,15 @@ test('the line prefix follows the count and the size of the fixed side',
             keys.some(k => h.signal === `changed::${k}`)).length, 0);
     });
 
-test('a long name is cut, the line prefix kept in front of it', () => {
+test('the top-bar prefix counts within its length, never cut', () => {
     const long = 'x'.repeat(MAX_WORKSPACE_LABEL + 10);
     const {wm, label} = mount({count: 4, active: 1, names: ['', long],
         settings: {'workspace-layout': 'grid',
             'workspace-grid-fixed': 'rows', 'workspace-grid-show-line': true}});
     wm.override_workspace_layout(0, true, 2, 2);
-    assert.equal(label.get_text(), `R2 · ${truncateLabel(long)}`);
+    assert.equal(label.get_text(),
+        `R2 · ${'x'.repeat(MAX_WORKSPACE_LABEL - 6)}…`);
+    assert.equal([...label.get_text()].length, MAX_WORKSPACE_LABEL);
 });
 
 test('the trailing empty workspace of dynamic workspaces is dimmed', () => {
@@ -835,10 +847,10 @@ test('a tile style frames in the colour and fills the active one', () => {
 });
 
 test('a tile name is cut to MAX_TILE_LABEL characters', () => {
-    const shown = truncateTileLabel('x'.repeat(MAX_TILE_LABEL + 3));
+    const shown = truncateTo('x'.repeat(MAX_TILE_LABEL + 3), MAX_TILE_LABEL);
     assert.equal([...shown].length, MAX_TILE_LABEL);
     assert.ok(shown.endsWith('…'));
-    assert.equal(truncateTileLabel('Mail'), 'Mail');
+    assert.equal(truncateTo('Mail', MAX_TILE_LABEL), 'Mail');
 });
 
 test('the colour chooser parses, and names the id the indicator matches',

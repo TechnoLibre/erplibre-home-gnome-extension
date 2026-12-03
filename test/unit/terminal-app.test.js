@@ -119,9 +119,11 @@ test('a window on a secondary screen is not taken as sticky', () => {
     assert.equal(w.sticky, false);
 });
 
-test('only ptyxis has a tab command of its own', () => {
+test('ptyxis and kgx have a tab command of their own', () => {
     assert.deepEqual(buildTabArgv({terminal: 'ptyxis', cwd: '/srv/a b'}),
         ['ptyxis', '--tab', '--working-directory=/srv/a b']);
-    for (const t of ['gnome-terminal', 'kgx', 'xterm'])
+    assert.deepEqual(buildTabArgv({terminal: 'kgx', cwd: '/srv/a b'}),
+        ['kgx', '--tab', '--working-directory=/srv/a b']);
+    for (const t of ['gnome-terminal', 'xterm'])
         assert.equal(buildTabArgv({terminal: t, cwd: '/x'}), null, t);
 });

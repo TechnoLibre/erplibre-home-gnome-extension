@@ -132,15 +132,16 @@ test('the descriptor: id terminals, on by default', () => {
     assert.equal(indicatorDescriptor.defaultEnabled, true);
 });
 
-test('the tooltip counts the terminal windows, singular for one',
+test('the tooltip counts the terminal windows, singular for 0 and 1',
     () => {
         const tip = n => indicator({windows: Array.from({length: n},
             (_x, i) => metaWindow({id: i + 1, title: `t${i}`}))})
             .ind._tooltipText();
         assert.deepEqual([0, 1, 2, 3].map(tip),
-            ['0 terminals', '1 terminal', '2 terminals', '3 terminals']);
-        // The French catalogue's rule: the singular for 0 too.
-        setNgettext((s, p, n) => (n > 1 ? p : s));
+            ['0 terminal', '1 terminal', '2 terminals', '3 terminals']);
+        // A locale without a catalogue: gettext answers the msgids
+        // by its own rule, the plural for 0; the singular stays.
+        setNgettext((s, p, n) => (n !== 1 ? p : s));
         try {
             assert.deepEqual([0, 1, 2].map(tip),
                 ['0 terminal', '1 terminal', '2 terminals']);
@@ -888,24 +889,16 @@ test('a window that never appears is reported, not waited for forever',
             // A second restore while one runs is refused.
             assert.equal(await ind._restoreLayout('desk'), null);
             fake.timeouts.find(t => t.ms === 10000 && !t.removed).fn();
-            await settle(40);
-            fake.timeouts.filter(t => t.ms === 10000 && !t.removed)
-                .forEach(t => t.fn());
-            await settle(40);
-            fake.timeouts.filter(t => t.ms === 10000 && !t.removed)
-                .forEach(t => t.fn());
             const report = await done;
-            assert.deepEqual(fake.spawned.map(s => s.argv), [
-                ['kgx', '--working-directory=/a'],
-                ['kgx', '--working-directory=/b'],
-                ['kgx', '--working-directory=/c']]);
+            // Its tabs need the window: none is added to another one.
+            assert.deepEqual(fake.spawned.map(s => s.argv),
+                [['kgx', '--working-directory=/a']]);
             assert.equal(report.lost, 1);
-            assert.equal(report.dropped, 1);
+            assert.equal(report.dropped, 0);
             assert.deepEqual(fake.notified.at(-1), ['Terminals',
                 'Layout “desk” restored: 0 window(s) moved, 1 opened. '
                 + '1 new window(s) did not appear in time and were not '
-                + 'placed. 1 folder(s) not reopened: this terminal opens '
-                + 'no tabs.']);
+                + 'placed.']);
             assert.ok(fake.notified[0][1].includes('already being'));
         } finally {
             delete globalThis.global;

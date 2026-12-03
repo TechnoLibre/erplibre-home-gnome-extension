@@ -325,6 +325,7 @@ Schema id `org.gnome.shell.extensions.erplibre-home`. Every key:
 - `enable-icon-badges` (`b`, default `true`) — show count circles on top-bar icons; `badge-orientation` (`s`: `vertical`, `horizontal`)
 - `enable-claude-state-watch` (`b`, default `true`) — watch Claude session state files for the pencil badge; `enable-claude-desktop-notify` (`b`, default `true`) — notify when a session needs attention
 - `schema-version` (`i`), `migration-done` (`b`) — the migrations already run
+- `workspace-grid-prefix-migrated` (`b`, default `false`) — set once `workspace-grid-show-line` has been carried over to its current meaning on this machine, see [Workspace layout](#workspace-layout); stays out of the git sync
 - `inventory-destinations` (`s`, JSON array) — the Odoo instances that receive the Stream Deck inventory; no token there, the tokens live in the GNOME keyring
 - `inventory-pilot` (`s`) — the id of the destination whose Odoo configures the Stream Deck, empty for none; `inventory-apply-request` (`s`) — written by the preferences to apply a revision or keep the local values, emptied by the extension
 
@@ -426,8 +427,8 @@ Per indicator:
 - **terminals** — number of terminal windows
 
 Hovering an icon shows the same counts in words, the noun agreeing with
-the count by the language's rule: `1 deck`, `2 decks`, `3 terminals`;
-in English `0 decks`, in French `0 deck`, `0 terminal`.
+the count, singular for 0 and 1 in both languages: `0 deck`, `1 deck`,
+`2 decks`, `3 terminals` (French `0 terminal`, `3 terminaux`).
 
 The pencil dropdown also shows a per-row badge with the same colour for
 each path that has running Claude sessions.
@@ -450,8 +451,9 @@ left is dropped.
 Each window line ends with its workspace as the workspaces indicator
 names it: its GNOME name, preceded in the grid layout by its row, its
 column or both when **Show the row number** or **Show the column
-number** is on (`build · R1C2 · Code`, `L1C2` in French). The open
-menu follows those switches as they change.
+number** is on (`build · R1C2 · Code`, `L1C2` in French). The name is
+whole there, never cut: a menu line has room the top bar and the tiles
+lack. The open menu follows those switches as they change.
 
 ## Terminal layouts
 
@@ -477,8 +479,8 @@ that was there only because it sat on a secondary screen, while
 workspaces span the primary screen only, is not. A screen of another
 size than the saved one gets the rectangles scaled to it.
 gnome-terminal reopens the extra folders as tabs of the new window,
-ptyxis adds them as tabs once the window is focused, kgx opens up to two
-extra windows. A window whose screen is absent goes to the primary
+ptyxis and kgx add them as tabs once the window is focused; a terminal
+without a tab option (xterm) opens up to two extra windows. A window whose screen is absent goes to the primary
 screen, inside its bounds, and the closing notification counts it.
 
 The folders are approximate: no terminal tells which tab is in which
@@ -519,8 +521,17 @@ on each tile of its menu (that tile's own cell) and in `label` of
 keys. The numbers are the cell Mutter places the workspace in, the one
 Ctrl+Alt+arrows walks: in a grid wider than 8 columns, which the menu
 draws in bands of 8 stacked top to bottom, the row is Mutter's, not the
-tile's row in the menu. The prefix goes before the cut name, so it
-always shows.
+tile's row in the menu. The prefix counts within the length of what
+shows it, 32 characters on the top-bar label and in `label`, 14 on a
+tile: it is never cut, the name is cut to the room it leaves, `…` last
+(`R2 · Customer…` on a tile). The screen reader hears the whole name.
+
+**Show the row number** used to prefix the column when the columns are
+fixed. At the first enable of this version, a machine with fixed
+columns, the row switch on and the column switch off gets the column
+switch on and the row switch off, so its labels keep their column; any
+other setting is left as it is, and the change is made once
+(`workspace-grid-prefix-migrated`).
 
 | Layout        | Ctrl+Alt+arrows | Switch animation        | Overview, touchpad swipe |
 |---------------|-----------------|-------------------------|--------------------------|
@@ -684,6 +695,35 @@ For the Stream Deck's window layouts, per screen (contract 1.10):
   workspaces on and the terminals off. A window saved before 1.10,
   without its screen, goes back to its absolute coordinates.
 
+Since contract 1.13 a layout also keeps the order of the windows and the
+size of the maximized ones:
+
+- each window carries `focused`, true for the one that had the focus;
+  a restore raises the windows it placed in their saved stacking order,
+  bottom first, and the focused one last, which also gets the focus if
+  it is on the active workspace (a restore never switches workspace to
+  give it). Once the last reopened terminal is open, the reopened ones
+  are raised in that order, and the focused window takes the focus
+  back only if it is still on a window of the restore: a window brought
+  up meanwhile keeps it;
+- a window maximized in both directions carries `restore_rect`, the
+  frame it takes back when it leaves that state, relative to its
+  screen. Mutter keeps that frame but does not expose it, so the
+  extension follows every window from its start and keeps its last
+  frame out of the maximized, tiled and fullscreen states. A window
+  already maximized when the extension started, or opened maximized,
+  has none (`null`) until it leaves that state once. A window moved to
+  another screen while maximized takes its frame along, at the same
+  place on its new screen. A restore places a
+  window on its `restore_rect` and then maximizes it, so un-maximizing
+  it gives the saved size; one without it is not resized, only moved to
+  its screen and maximized, and keeps the size it has;
+- a terminal's folders reopen as tabs of one window: gnome-terminal in
+  the command that opens the window, ptyxis and kgx with `--tab` once
+  the new window has the focus. Which folder is in which window of one
+  terminal process stays approximate, as for the terminals menu's
+  layouts.
+
 ## KeepassXC
 
 Per ERPLibre instance: `keepass_db`, `keepass_keyfile` (optional), `keepass_yubikey_slot` / `keepass_yubikey_serial` (optional), `keepass_entry`. Master password is held in memory for 5 minutes after a successful unlock.
@@ -780,6 +820,7 @@ Schéma `org.gnome.shell.extensions.erplibre-home`. Toutes les clés :
 - `enable-icon-badges` (`b`, défaut `true`) — affiche les pastilles de comptage sur les icônes ; `badge-orientation` (`s` : `vertical`, `horizontal`)
 - `enable-claude-state-watch` (`b`, défaut `true`) — surveille les fichiers d'état Claude pour le badge du crayon ; `enable-claude-desktop-notify` (`b`, défaut `true`) — notifie quand une session demande attention
 - `schema-version` (`i`), `migration-done` (`b`) — les migrations déjà faites
+- `workspace-grid-prefix-migrated` (`b`, défaut `false`) — activée une fois `workspace-grid-show-line` reportée à son sens actuel sur cette machine, voir [Disposition des espaces de travail](#disposition-des-espaces-de-travail) ; reste hors de la synchronisation git
 - `inventory-destinations` (`s`, JSON) — les instances Odoo qui reçoivent l'inventaire des Stream Deck ; aucun jeton là, les jetons vivent dans le trousseau GNOME
 - `inventory-pilot` (`s`) — l'id de la destination dont l'Odoo configure le Stream Deck, vide pour aucune ; `inventory-apply-request` (`s`) — écrite par les préférences pour appliquer une révision ou garder les valeurs locales, vidée par l'extension
 
@@ -884,9 +925,9 @@ compte le plus urgent : un compte se lit toujours comme celui de l'icône
 - **terminals** — nombre de fenêtres de terminal
 
 Le survol d'une icône donne les mêmes comptes en toutes lettres, le nom
-accordé au compte selon la règle de la langue : `0 deck`, `1 deck`,
-`2 decks`, `0 terminal`, `1 terminal`, `3 terminaux` ; en anglais
-`0 decks`.
+accordé au compte, au singulier pour 0 et 1 dans les deux langues :
+`0 deck`, `1 deck`, `2 decks`, `0 terminal`, `1 terminal`,
+`3 terminaux`.
 
 Le menu déroulant du crayon ajoute aussi une pastille par ligne pour
 les chemins qui ont des sessions Claude actives.
@@ -911,8 +952,9 @@ Chaque ligne de fenêtre finit par son espace de travail tel que le nomme
 l'indicateur des espaces : son nom GNOME, précédé dans la disposition en
 grille de sa ligne, de sa colonne ou des deux quand **Afficher le numéro
 de ligne** ou **Afficher le numéro de colonne** est activé
-(`build · L1C2 · Code`). Le menu ouvert suit ces interrupteurs dès
-qu'ils changent.
+(`build · L1C2 · Code`). Le nom y est entier, jamais coupé : une ligne
+de menu a la place qui manque à la barre supérieure et aux tuiles. Le
+menu ouvert suit ces interrupteurs dès qu'ils changent.
 
 ## Dispositions des terminaux
 
@@ -942,8 +984,8 @@ quand les espaces ne couvrent que l'écran principal, ne l'est pas. Sur
 un écran d'une autre taille que celui enregistré, les rectangles sont
 mis à l'échelle. gnome-terminal rouvre
 les dossiers supplémentaires en onglets de la nouvelle fenêtre, ptyxis
-les ajoute en onglets une fois la fenêtre activée, kgx ouvre jusqu'à
-deux fenêtres de plus. Une fenêtre dont l'écran est absent va sur
+et kgx les ajoutent en onglets une fois la fenêtre activée ; un terminal
+sans option d'onglet (xterm) ouvre jusqu'à deux fenêtres de plus. Une fenêtre dont l'écran est absent va sur
 l'écran principal, dans ses limites, et la notification de fin la
 compte.
 
@@ -990,7 +1032,18 @@ Deck affiche sur ses touches. Les numéros sont la case où Mutter place
 l'espace, celle que parcourt Ctrl+Alt+flèches : dans une grille de plus
 de 8 colonnes, que le menu dessine en bandes de 8 empilées de haut en
 bas, la ligne est celle de Mutter, et non celle de la tuile dans le
-menu. Le préfixe précède le nom coupé, il paraît donc toujours.
+menu. Le préfixe compte dans la longueur de ce qui l'affiche,
+32 caractères sur l'étiquette de la barre supérieure et dans `label`,
+14 sur une tuile : il n'est jamais coupé, le nom est coupé à la place
+qu'il laisse, `…` en dernier (`L2 · Customer…` sur une tuile). Le
+lecteur d'écran entend le nom entier.
+
+**Afficher le numéro de ligne** préfixait la colonne quand les colonnes
+étaient fixées. Au premier lancement de cette version, une machine aux
+colonnes fixées, l'interrupteur de ligne activé et celui de colonne
+désactivé, voit celui de colonne activé et celui de ligne désactivé :
+ses étiquettes gardent leur colonne. Tout autre réglage reste tel quel,
+et le changement n'a lieu qu'une fois (`workspace-grid-prefix-migrated`).
 
 | Disposition        | Ctrl+Alt+flèches | Animation du changement   | Vue d'ensemble, balayage du pavé |
 |--------------------|------------------|---------------------------|----------------------------------|
@@ -1168,6 +1221,38 @@ Pour les dispositions de fenêtres du Stream Deck, par écran (contrat
   espaces de travail activés et terminaux désactivés. Une fenêtre
   enregistrée avant 1.10, sans son écran, revient à ses coordonnées
   absolues.
+
+Depuis le contrat 1.13, une disposition garde aussi l'ordre des fenêtres
+et la taille des fenêtres maximisées :
+
+- chaque fenêtre porte `focused`, vrai pour celle qui avait le focus ;
+  une restauration élève les fenêtres qu'elle a placées dans leur ordre
+  d'empilement enregistré, du bas vers le haut, et celle qui avait le
+  focus en dernier, qui reçoit aussi le focus si elle est sur l'espace
+  de travail actif (une restauration ne change jamais d'espace pour le
+  lui donner). Une fois le dernier terminal rouvert ouvert, les
+  terminaux rouverts sont élevés dans cet ordre, et la fenêtre qui avait
+  le focus ne le reprend que s'il est encore sur une fenêtre de la
+  restauration : une fenêtre ramenée entre-temps le garde ;
+- une fenêtre maximisée dans les deux sens porte `restore_rect`, le
+  cadre qu'elle reprend en quittant cet état, relatif à son écran.
+  Mutter garde ce cadre sans l'exposer : l'extension suit donc chaque
+  fenêtre depuis son démarrage et garde son dernier cadre hors des états
+  maximisé, en mosaïque et plein écran. Une fenêtre déjà maximisée au
+  démarrage de l'extension, ou ouverte maximisée, n'en a pas (`null`)
+  avant d'avoir quitté cet état une fois. Une fenêtre déplacée vers un
+  autre écran pendant qu'elle est maximisée emporte son cadre, à la même
+  place sur son nouvel écran. Une restauration place la
+  fenêtre sur son `restore_rect` puis la maximise, de sorte que la
+  démaximiser rend la taille enregistrée ; celle qui n'en a pas n'est
+  pas redimensionnée, seulement remise sur son écran et maximisée, et
+  garde la taille qu'elle a ;
+- les dossiers d'un terminal se rouvrent en onglets d'une seule
+  fenêtre : gnome-terminal dans la commande qui ouvre la fenêtre, ptyxis
+  et kgx par `--tab` une fois le focus donné à la nouvelle fenêtre.
+  Quel dossier est dans quelle fenêtre d'un même processus de terminal
+  reste approximatif, comme pour les dispositions du menu des
+  terminaux.
 
 ## KeepassXC
 

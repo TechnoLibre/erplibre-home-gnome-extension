@@ -452,12 +452,21 @@ test('openCommands: ptyxis adds tabs after its window', () => {
             extraWindows: [], dropped: 0});
 });
 
-test('openCommands: kgx opens a few extra windows, the rest dropped', () => {
-    const r = openCommands({terminal: 'kgx',
+test('openCommands: kgx adds tabs after its window', () => {
+    assert.deepEqual(openCommands({terminal: 'kgx', cwds: ['/a', '/b']}),
+        {window: ['kgx', '--working-directory=/a'],
+            tabs: [['kgx', '--tab', '--working-directory=/b']],
+            extraWindows: [], dropped: 0});
+});
+
+test('openCommands: a terminal without tabs opens a few extra windows, '
+    + 'the rest dropped', () => {
+    const r = openCommands({terminal: 'xterm',
         cwds: ['/a', '/b', '/c', '/d', '/e']});
-    assert.deepEqual(r.window, ['kgx', '--working-directory=/a']);
-    assert.deepEqual(r.extraWindows, [['kgx', '--working-directory=/b'],
-        ['kgx', '--working-directory=/c']]);
+    assert.equal(r.window[0], 'xterm');
+    assert.equal(r.extraWindows.length, 2);
+    assert.ok(r.extraWindows[1].at(-1).includes("cd '/c'"));
+    assert.deepEqual(r.tabs, []);
     assert.equal(r.dropped, 2);
 });
 

@@ -225,14 +225,19 @@ test('a missing screen sends its window to the primary, scaled screens scale',
             {x: 20, y: 20, width: 600, height: 400});
     });
 
-test('a maximized window is maximized once its rectangle settled',
+test('a maximized window is maximized on the frame it takes back',
     async () => {
-        const wins = [window({id: 1, title: 'big', monitor: 1, flags: 3,
-            rect: {x: 1920, y: 0, width: 2560, height: 1440}})];
+        const wins = [window({id: 1, title: 'big', monitor: 1,
+            rect: {x: 2020, y: 100, width: 800, height: 600}})];
         shell(FOUR, wins);
         await enabled();
+        // Maximized after the extension saw its frame.
+        wins[0].flags = 3;
+        wins[0].rect = {x: 1920, y: 0, width: 2560, height: 1440};
         const saved = JSON.parse(ext.ListWindows());
-        saved[0].rect = {x: 100, y: 100, w: 800, h: 600};
+        assert.deepEqual(saved[0].rect, {x: 0, y: 0, w: 2560, h: 1440});
+        assert.deepEqual(saved[0].restore_rect,
+            {x: 100, y: 100, w: 800, h: 600});
         saved[0].fullscreen = true;
         wins[0].calls.length = 0;
         ext.RestoreLayoutAsync([JSON.stringify({windows: saved})],
@@ -247,6 +252,62 @@ test('a maximized window is maximized once its rectangle settled',
         const resize = wins[0].calls.findLast(c => c[0] === 'move_resize_frame');
         assert.deepEqual(resize, ['move_resize_frame', true, 2020, 100, 800,
             600]);
+    });
+
+test('a maximized window of unknown frame keeps its own, maximized at once',
+    async () => {
+        const wins = [window({id: 1, title: 'big', monitor: 1, flags: 3,
+            rect: {x: 1920, y: 0, width: 2560, height: 1440}})];
+        shell(FOUR, wins);
+        await enabled();
+        const saved = JSON.parse(ext.ListWindows());
+        assert.equal(saved[0].restore_rect, null);
+        // Now on screen A, out of the maximized state.
+        wins[0].flags = 0;
+        wins[0].monitor = 0;
+        wins[0].calls.length = 0;
+        assert.equal(await restore({windows: saved}), 1);
+        runSources();
+        const names = wins[0].calls.map(c => c[0]);
+        assert.ok(!names.includes('move_resize_frame'));
+        assert.ok(!names.includes('unmaximize'));
+        assert.deepEqual(names.filter(n => n !== 'change_workspace_by_index'),
+            ['move_to_monitor', 'set_maximize_flags']);
+        assert.equal(wins[0].monitor, 1);
+    });
+
+/** Records each raise and activation of `wins` in `log`. */
+function watchStack(wins, log) {
+    for (const w of wins) {
+        w.raise = () => log.push(['raise', w.get_title()]);
+        w.activate = () => log.push(['activate', w.get_title()]);
+    }
+}
+
+test('RestoreLayout raises the windows in saved order, the focused last',
+    async () => {
+        const wins = [window({id: 1, title: 'low'}),
+            window({id: 2, title: 'mid'}), window({id: 3, title: 'top'})];
+        shell(FOUR, wins);
+        global.display.focus_window = wins[1];
+        await enabled();
+        const saved = JSON.parse(ext.ListWindows());
+        assert.deepEqual(saved.map(r => [r.stacking, r.focused]),
+            [[0, false], [1, true], [2, false]]);
+        // Restored with the saved stacking reversed.
+        saved[0].stacking = 2;
+        saved[2].stacking = 0;
+        const log = [];
+        watchStack(wins, log);
+        assert.equal(await restore({windows: saved}), 3);
+        assert.deepEqual(log, [['raise', 'top'], ['raise', 'low'],
+            ['raise', 'mid'], ['activate', 'mid']]);
+        // A focused window put on another workspace is raised, not
+        // focused: the restore does not switch the workspace.
+        saved[1].workspace = 2;
+        log.length = 0;
+        await restore({windows: saved});
+        assert.deepEqual(log.map(e => e[0]), ['raise', 'raise', 'raise']);
     });
 
 test('without the workspaces option no window changes workspace',
@@ -353,6 +414,65 @@ test('a reopened terminal is placed on its screen and workspace',
         assert.equal(handlers.size, 0);
     });
 
+test('the reopened terminals take their saved place in the stacking',
+    async () => {
+        fake.programs = ['ptyxis'];
+        const wins = [window({id: 1, title: 'Notes'})];
+        shell(FOUR, wins);
+        global.display.focus_window = wins[0];
+        await enabled();
+        const handlers = createdSignal();
+        // The terminal was below the focused Notes, above nothing.
+        const saved = [...JSON.parse(ext.ListWindows()),
+            savedTerminal({stacking: 0})];
+        saved[0].stacking = 1;
+        const log = [];
+        watchStack(wins, log);
+        assert.equal(await restore({windows: saved, terminals: true}), 2);
+        assert.deepEqual(log, [['raise', 'Notes'], ['activate', 'Notes']]);
+        log.length = 0;
+        const created = newTerminal(9);
+        watchStack([created], log);
+        for (const cb of [...handlers.values()]) cb(global.display, created);
+        created._shown();
+        await settle(40);
+        runSources();
+        await settle(40);
+        // Only the new window is raised; the focus, still on Notes,
+        // stays there.
+        assert.deepEqual(log, [['raise', 'new'], ['activate', 'Notes']]);
+    });
+
+test('a reopen that ends after the focus moved elsewhere leaves it there',
+    async () => {
+        fake.programs = ['ptyxis'];
+        const wins = [window({id: 1, title: 'Notes'}),
+            window({id: 2, title: 'Other'})];
+        shell(FOUR, wins);
+        global.display.focus_window = wins[0];
+        await enabled();
+        const handlers = createdSignal();
+        // Only Notes is restored; Other is a window outside the restore.
+        const saved = [JSON.parse(ext.ListWindows())[0],
+            savedTerminal({stacking: 0})];
+        saved[0].stacking = 1;
+        const log = [];
+        watchStack(wins, log);
+        assert.equal(await restore({windows: saved, terminals: true}), 2);
+        assert.deepEqual(log, [['raise', 'Notes'], ['activate', 'Notes']]);
+        log.length = 0;
+        // The user turns to Other while the terminal is still to come.
+        global.display.focus_window = wins[1];
+        const created = newTerminal(9);
+        watchStack([created], log);
+        for (const cb of [...handlers.values()]) cb(global.display, created);
+        created._shown();
+        await settle(40);
+        runSources();
+        await settle(40);
+        assert.deepEqual(log, [['raise', 'new']]);
+    });
+
 test('an open terminal whose title changed is placed, not reopened',
     async () => {
         fake.programs = ['ptyxis'];
@@ -385,7 +505,7 @@ test('disable during a reopen leaves no wait, source or placement behind',
         await enabled();
         const handlers = createdSignal();
         const saved = JSON.parse(ext.ListWindows());
-        saved[0].rect = {x: 100, y: 100, w: 800, h: 600};
+        saved[0].restore_rect = {x: 100, y: 100, w: 800, h: 600};
         wins[0].calls.length = 0;
         await restore({windows: [...saved, savedTerminal()],
             terminals: true});
