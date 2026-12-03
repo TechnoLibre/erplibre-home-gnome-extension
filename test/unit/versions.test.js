@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {parseDeckVersion, parseDeckRunning, parseContractVersion,
-    runsDeckProgram, DECK_PROGRAM_MARK,
+    runsDeckProgram, DECK_PROGRAM_MARK, deckRunningFromLock, DECK_LOCK_PROGRAM,
     parseVersionFile, DECK_RUNNING_REL,
     parsePythonVersion, repoHeadArgv, parseRepoHead, shortCommit,
     formatVersion, formatRow, versionRows, versionsText, UNKNOWN}
@@ -157,6 +157,35 @@ test('versionRows shows one deck row when the clone runs', () => {
         assert.ok(!rows.some(r => r.name === 'Stream Deck clone'),
             `${sha} ${cloneSha}`);
     }
+});
+
+test('deckRunningFromLock trusts a tiler lock whose pid runs the deck', () => {
+    const deck = `python3\0/x/deck/${DECK_PROGRAM_MARK}\0`;
+    assert.equal(DECK_LOCK_PROGRAM, 'tiler');
+    assert.deepEqual(
+        deckRunningFromLock({pid: '4242', program: 'tiler'}, deck),
+        {version: null, sha: null, pid: 4242, recorded: false});
+    // The controller, an unreadable pid, a pid that runs something else,
+    // or no lock: no deck from the lock.
+    assert.equal(
+        deckRunningFromLock({pid: '4242', program: 'controller'}, deck), null);
+    assert.equal(deckRunningFromLock({pid: '?', program: 'tiler'}, deck), null);
+    assert.equal(deckRunningFromLock({pid: '0', program: 'tiler'}, deck), null);
+    assert.equal(
+        deckRunningFromLock({pid: '4242', program: 'tiler'}, 'bash\0'), null);
+    assert.equal(
+        deckRunningFromLock({pid: '4242', program: 'tiler'}, null), null);
+    assert.equal(deckRunningFromLock(null, deck), null);
+});
+
+test('versionRows says a deck known by its lock runs, with its clone', () => {
+    const rows = versionRows({deck: {
+        running: {version: null, sha: null, pid: 7, recorded: false},
+        version: '1.10', sha: SHA_A}});
+    assert.deepEqual(rows.slice(0, 2).map(formatRow), [
+        'Stream Deck program  running, version not recorded',
+        'Stream Deck clone  v1.10.a1b2c3d',
+    ]);
 });
 
 test('versionRows says the deck is not running, with its clone', () => {

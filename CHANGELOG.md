@@ -376,6 +376,11 @@ migrations that are not auto-applied.
   the same two commands, unchanged without the variables.
 
 ### Changed
+- The Versions submenu finds a deck program that writes no running
+  record, one before deck contract 1.11, by the deck lock: when the
+  lock is held as `tiler` by a process that runs the deck program, the
+  Stream Deck program line reads « running, version not recorded » and
+  the clone line gives the clone's version, instead of « not running ».
 - Workspace tiles: a workspace without a stored name shows its number
   alone, after the row or column prefix when there is one (`L1 · 3`,
   `3`), instead of its default name cut to the 14 characters of a tile
