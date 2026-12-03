@@ -29,7 +29,7 @@ import {deckUnitPath, deckLockPath, openDeckArgv, missingDeckController,
     deckMainArgv, deckReloadPlan, deckMenuEntries, deckJournalArgv,
     deckReloadOutcome, deckReloadNotice, DECK_RELOAD_READ_AT_MS}
     from '../lib/deck-service.js';
-import {_} from '../lib/i18n.js';
+import {_, ngettext} from '../lib/i18n.js';
 
 function _notify(title, body) {
     try { Main.notify(title, body); } catch (_e) {}
@@ -106,8 +106,10 @@ class DeviceIndicator extends PanelMenu.Button {
     }
 
     _tooltipText() {
+        const n = this._cache.length;
         return formatBadgeTooltip([
-            {count: this._cache.length, label: _('devices'), alwaysShow: true},
+            {count: n, label: ngettext('device', 'devices', n),
+                alwaysShow: true},
         ]);
     }
 

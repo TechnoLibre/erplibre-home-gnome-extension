@@ -276,6 +276,12 @@ compte le plus urgent : un compte se lit toujours comme celui de l'icône
 - **erplibre** — instances locales + distantes
 - **network** — hôtes `~/.ssh/config` + résultats du dernier scan
 - **device** — nombre de Stream Decks
+- **terminals** — nombre de fenêtres de terminal
+
+Le survol d'une icône donne les mêmes comptes en toutes lettres, le nom
+accordé au compte selon la règle de la langue : `0 deck`, `1 deck`,
+`2 decks`, `0 terminal`, `1 terminal`, `3 terminaux` ; en anglais
+`0 decks`.
 
 Le menu déroulant du crayon ajoute aussi une pastille par ligne pour
 les chemins qui ont des sessions Claude actives.
@@ -295,6 +301,13 @@ terminal et son titre exact, celui qu'avait la fenêtre quand le menu ou
 le Stream Deck l'a lue pour la dernière fois, et reste sans fenêtre quand deux fenêtres
 de ce processus partagent ce titre. L'entrée d'un processus de terminal
 qui n'a plus de fenêtre est retirée.
+
+Chaque ligne de fenêtre finit par son espace de travail tel que le nomme
+l'indicateur des espaces : son nom GNOME, précédé dans la disposition en
+grille de sa ligne, de sa colonne ou des deux quand **Afficher le numéro
+de ligne** ou **Afficher le numéro de colonne** est activé
+(`build · L1C2 · Code`). Le menu ouvert suit ces interrupteurs dès
+qu'ils changent.
 
 ## Dispositions des terminaux
 

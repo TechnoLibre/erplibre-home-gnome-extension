@@ -8,10 +8,15 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {makeBadgedIcon, bindBadgeOrientation} from '../lib/badges.js';
-import {_} from '../lib/i18n.js';
+import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
+    formatBadgeTooltip} from '../lib/badges.js';
+import {_, ngettext} from '../lib/i18n.js';
 import {NAMES_KEY, WM_PREFS_SCHEMA, WORKSPACE_PALETTE, swatchStyle,
     systemSettings} from '../lib/workspaces.js';
+import {GRID_COLUMNS_KEY, GRID_FIXED_KEY, GRID_ROWS_KEY,
+    GRID_SHOW_COLUMN_KEY, GRID_SHOW_LINE_KEY, LAYOUT_KEY}
+    from '../lib/workspace-layout.js';
+import {currentPrefixOf} from '../lib/workspace-snapshot.js';
 import {TERMINAL_LABELS_KEY} from '../lib/terminal-labels.js';
 import {parseList} from '../lib/settings.js';
 import {findTerminalFor, runProcess, spawnDetached}
@@ -42,6 +47,11 @@ const RECENT_CAP = 5;
 
 // Delay that gathers the window signals of one burst into one badge count.
 const BADGE_DEBOUNCE_MS = 300;
+
+// Workspace manager signals that move a workspace in Mutter's grid or
+// change their count: each one can change a window line's place.
+const _WS_SIGNALS = ['notify::layout-rows', 'notify::layout-columns',
+    'notify::n-workspaces'];
 
 // pci.ids names, kept across menu openings: 'vvvv:dddd' → names.
 const _pciNames = new Map();
@@ -181,12 +191,15 @@ function _notify(title, body) {
 
 /**
  * Terminal windows and their shells. The icon's badge counts the terminal
- * windows (ptyxis, gnome-terminal, kgx). The menu opens new terminal
- * windows, and lists:
+ * windows (ptyxis, gnome-terminal, kgx), and its hover tooltip says that
+ * count in words (« 2 terminals »). The menu opens new terminal windows,
+ * and lists:
  *  - the windows by screen, with each screen's connector, monitor name
  *    and the GPU driving it; each window can be focused, named,
  *    coloured or closed, and shows its name and colour (the extension's
- *    `terminal-labels`, which the Stream Deck shares);
+ *    `terminal-labels`, which the Stream Deck shares), then its
+ *    workspace as the workspaces indicator names it, row and column
+ *    first under the grid switches (windowLabel);
  *  - the shells (tabs) by terminal process, or by memory, with their
  *    folder, foreground command and memory; each can be focused (its
  *    terminal's last window) or closed (SIGHUP);
@@ -254,8 +267,12 @@ class TerminalsIndicator extends PanelMenu.Button {
             this._sigs.push(this._settings.connect(
                 'changed::terminal-layout-autorestore',
                 () => this._fillLayouts()));
-            this._sigs.push(this._settings.connect(
-                `changed::${TERMINAL_LABELS_KEY}`, () => this._onLabels()));
+            for (const key of [TERMINAL_LABELS_KEY, LAYOUT_KEY,
+                GRID_FIXED_KEY, GRID_ROWS_KEY, GRID_COLUMNS_KEY,
+                GRID_SHOW_LINE_KEY, GRID_SHOW_COLUMN_KEY]) {
+                this._sigs.push(this._settings.connect(`changed::${key}`,
+                    () => this._onLabels()));
+            }
             this._sigOrient = bindBadgeOrientation(this._badged,
                 this._settings);
         }
@@ -269,6 +286,12 @@ class TerminalsIndicator extends PanelMenu.Button {
             else this._onClose();
         });
         this._refreshBadge();
+        this._tip = attachHoverTooltip({
+            St, Clutter,
+            uiGroup: Main.layoutManager.uiGroup,
+            target: this,
+            getText: () => this._tooltipText(),
+        });
         this._startAutoRestore();
     }
 
@@ -293,6 +316,8 @@ class TerminalsIndicator extends PanelMenu.Button {
         if (this._sigOrient) this._settings?.disconnect(this._sigOrient);
         this._sigs = null;
         this._sigOrient = 0;
+        this._tip?.detach();
+        this._tip = null;
         this._section = null;
         super.destroy();
     }
@@ -321,15 +346,19 @@ class TerminalsIndicator extends PanelMenu.Button {
      * only runs for a window on screen, so a minimized window, or one on
      * another workspace, ends without it. 'destroy' stays as an extra
      * trigger. Every window is watched, since a window's class may not be
-     * known yet when it is created.
+     * known yet when it is created. The workspace manager's grid and
+     * count signals (_WS_SIGNALS) redraw an open menu, whose window
+     * lines carry their workspace's place.
      */
     _connectWindowSignals() {
         const display = globalThis.global?.display;
         const wm = globalThis.global?.window_manager;
+        const wsMgr = globalThis.global?.workspace_manager;
         const sigs = [[display, 'window-created', (_d, win) => {
             this._watchWindow(win);
             this._scheduleBadge();
-        }], [wm, 'destroy', () => this._scheduleBadge()]];
+        }], [wm, 'destroy', () => this._scheduleBadge()],
+        ..._WS_SIGNALS.map(s => [wsMgr, s, () => this._onLabels()])];
         for (const [obj, signal, cb] of sigs) {
             if (typeof obj?.connect !== 'function') continue;
             try {
@@ -385,6 +414,13 @@ class TerminalsIndicator extends PanelMenu.Button {
         this._badged.setBadges(n ? [{count: n}] : []);
     }
 
+    /** « N terminals »: the terminal windows the badge counts. */
+    _tooltipText() {
+        const n = this._windows().length;
+        return formatBadgeTooltip([{count: n,
+            label: ngettext('terminal', 'terminals', n), alwaysShow: true}]);
+    }
+
     _mutterScreens() {
         return mutterScreens({Meta, layoutManager: Main.layoutManager});
     }
@@ -430,7 +466,8 @@ class TerminalsIndicator extends PanelMenu.Button {
 
     /**
      * A name or colour changed (from this menu, the Stream Deck or a
-     * re-match): the open menu shows it at once.
+     * re-match), or a key of the workspace place each window shows: the
+     * open menu shows it at once.
      */
     _onLabels() {
         if (this._last) this._render();
@@ -647,6 +684,16 @@ class TerminalsIndicator extends PanelMenu.Button {
     }
 
     /**
+     * The prefix the workspaces indicator writes before the name of a
+     * workspace index (currentPrefixOf), from this extension's keys and
+     * the Shell's workspace manager.
+     */
+    _placeOf() {
+        return currentPrefixOf(this._settings,
+            globalThis.global?.workspace_manager);
+    }
+
+    /**
      * The sub-menu of window `w`: its user name in place of its title
      * and a dot of its colour when it has them (`label`, {name, color}),
      * then Focus, Rename…, the colours and Close window…. Rename and the
@@ -656,7 +703,7 @@ class TerminalsIndicator extends PanelMenu.Button {
     _windowItem(w, label = null) {
         const shown = label?.name ? {...w, title: label.name} : w;
         const sub = new PopupMenu.PopupSubMenuMenuItem(
-            windowLabel(shown, this._workspaceNames()));
+            windowLabel(shown, this._workspaceNames(), this._placeOf()));
         if (label?.color) _addSwatch(sub, label.color);
         const focus = new PopupMenu.PopupMenuItem(_('Focus'));
         focus.connect('activate', () => this._focus(this._liveWindow(w.id)));
@@ -730,7 +777,8 @@ class TerminalsIndicator extends PanelMenu.Button {
             title: _('Close this terminal window?'),
             body: fill(_('“{title}” closes with all its tabs and what runs '
                 + 'in them.'),
-            {title: windowLabel(w, this._workspaceNames())}),
+            {title: windowLabel(w, this._workspaceNames(),
+                this._placeOf())}),
             confirmLabel: _('Close window'),
             onConfirm: () => {
                 const meta = this._liveWindow(w.id);

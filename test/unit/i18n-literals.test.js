@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 
 // Product names stay as they are in every language.
 const NAMES = new Set(['ERPLibre', 'Stream Deck', 'ERPLibre Home']);
@@ -36,4 +36,40 @@ test('the indicators wrap every user-facing string in _()', () => {
         }
     }
     assert.deepEqual(bare, []);
+});
+
+// ngettext('singular', 'plural', …) in the indicators and the libraries.
+const PLURAL = /\bngettext\(\s*'([^'\\]*)',\s*'([^'\\]*)'/g;
+
+function sources() {
+    const out = [];
+    for (const dir of ['indicators', 'lib']) {
+        const url = new URL(`../../${dir}/`, import.meta.url);
+        for (const name of readdirSync(url).filter(n => n.endsWith('.js')))
+            out.push([`${dir}/${name}`,
+                readFileSync(new URL(name, url), 'utf8')]);
+    }
+    return out;
+}
+
+test('every ngettext pair is a plural entry of the .pot and both .po', () => {
+    const po = f => readFileSync(new URL(`../../po/${f}`, import.meta.url),
+        'utf8');
+    const [pot, en, fr] = ['erplibre-home.pot', 'en.po', 'fr.po'].map(po);
+    assert.match(en, /"Plural-Forms: nplurals=2; plural=\(n != 1\);\\n"/);
+    assert.match(fr, /"Plural-Forms: nplurals=2; plural=\(n > 1\);\\n"/);
+    const pairs = [];
+    for (const [file, src] of sources())
+        for (const m of src.matchAll(PLURAL)) pairs.push([file, m[1], m[2]]);
+    assert.ok(pairs.length >= 8, `${pairs.length} pairs found`);
+    const missing = [];
+    for (const [file, one, many] of pairs) {
+        const head = `msgid "${one}"\nmsgid_plural "${many}"\n`;
+        if (!pot.includes(`${head}msgstr[0] ""\nmsgstr[1] ""`)
+            || !en.includes(`${head}msgstr[0] "${one}"\nmsgstr[1] "${many}"`)
+            || !new RegExp(`${head}msgstr\\[0\\] "[^"]+"\\n`
+                + 'msgstr\\[1\\] "[^"]+"').test(fr))
+            missing.push(`${file} ${one}/${many}`);
+    }
+    assert.deepEqual(missing, []);
 });

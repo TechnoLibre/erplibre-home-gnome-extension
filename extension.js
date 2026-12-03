@@ -24,7 +24,7 @@ import {parseObject} from './lib/settings.js';
 import {exportSettingsAsObj, SCHEMA_KEYS} from './lib/settings.js';
 import {Debouncer, gitPull, gitAbortRebase, gitCommitPush, readSyncFile,
     writeSyncFile} from './lib/git-sync.js';
-import {setGettext, _} from './lib/i18n.js';
+import {setGettext, setNgettext, _} from './lib/i18n.js';
 import {resolveLinks, makeGioReadLink} from './lib/project-root.js';
 import {withUuid} from './lib/auto-reload.js';
 import {AutoReloadController} from './lib/auto-reload-shell.js';
@@ -299,6 +299,8 @@ export default class ERPLibreHomeExtension extends Extension {
     enable() {
         this.#settings = this.getSettings();
         setGettext((s) => this.gettext ? this.gettext(s) : s);
+        setNgettext(this.ngettext
+            ? (s, p, n) => this.ngettext(s, p, n) : null);
         // Sync schema migrations must run BEFORE indicators load
         // (they read enable-${id} keys that the migrations may
         // have just populated). The async legacy-JSON migration

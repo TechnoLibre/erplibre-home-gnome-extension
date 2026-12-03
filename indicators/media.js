@@ -18,7 +18,7 @@ import {MediaDialog} from '../ui/media-dialog.js';
 import {MediaLibraryDialog} from '../ui/media-library-dialog.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip} from '../lib/badges.js';
-import {_} from '../lib/i18n.js';
+import {_, ngettext} from '../lib/i18n.js';
 import {requireProgram} from '../lib/programs.js';
 import {logInfo, logWarn} from '../lib/log.js';
 import {writeMpvEntry, deleteMpvEntry, listMpvEntriesSync}
@@ -81,7 +81,7 @@ class MediaIndicator extends PanelMenu.Button {
         const audio = films.filter(
             f => normaliseKind(f.kind) === 'audio').length;
         return formatBadgeTooltip([
-            {count: videos, label: _('videos')},
+            {count: videos, label: ngettext('video', 'videos', videos)},
             {count: audio,  label: _('audio')},
         ]) || _('0 media');
     }

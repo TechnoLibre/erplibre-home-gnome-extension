@@ -7,6 +7,7 @@ import {existsSync, mkdirSync, readdirSync} from 'node:fs';
 import {fake, makeSettings, placeable, settle} from './gjs-fake.js';
 import {memoryIo, stat, terminalFiles} from './terminal-fixtures.js';
 
+const {setNgettext} = await import('../../lib/i18n.js');
 // After gjs-fake.js: the indicator imports gi:// modules statically.
 const {indicatorDescriptor, claimSessionStart, forgetLoginClaim,
     shellStartKey} = await import('../../indicators/terminals.js');
@@ -130,6 +131,88 @@ test('the descriptor: id terminals, on by default', () => {
     assert.equal(indicatorDescriptor.id, 'terminals');
     assert.equal(indicatorDescriptor.defaultEnabled, true);
 });
+
+test('the tooltip counts the terminal windows, singular for one',
+    () => {
+        const tip = n => indicator({windows: Array.from({length: n},
+            (_x, i) => metaWindow({id: i + 1, title: `t${i}`}))})
+            .ind._tooltipText();
+        assert.deepEqual([0, 1, 2, 3].map(tip),
+            ['0 terminals', '1 terminal', '2 terminals', '3 terminals']);
+        // The French catalogue's rule: the singular for 0 too.
+        setNgettext((s, p, n) => (n > 1 ? p : s));
+        try {
+            assert.deepEqual([0, 1, 2].map(tip),
+                ['0 terminal', '1 terminal', '2 terminals']);
+        } finally {
+            setNgettext(null);
+        }
+    });
+
+test('each window names its workspace place under the grid switches',
+    async () => {
+        // 2 x 2 grid filled row by row (columns fixed): workspace 2
+        // (index 1) in row 1, column 2.
+        globalThis.global = {workspace_manager: {layout_rows: 2,
+            layout_columns: 2, get_n_workspaces: () => 4}};
+        try {
+            const {ind} = await opened({settings: {
+                'workspace-layout': 'grid',
+                'workspace-grid-fixed': 'columns',
+                'workspace-grid-show-line': true,
+                'workspace-grid-show-column': true}});
+            assert.ok(texts(ind.menu).includes('two · R1C2 · Workspace 2'),
+                texts(ind.menu));
+            assert.ok(texts(ind.menu).includes('one · R1C1 · Workspace 1'));
+            // A switch turned off while the menu is open: shown at once.
+            fake.settings.set_boolean('workspace-grid-show-line', false);
+            assert.ok(texts(ind.menu).includes('two · C2 · Workspace 2'),
+                texts(ind.menu));
+            fake.settings.set_string('workspace-layout', 'horizontal');
+            assert.ok(texts(ind.menu).includes('two · Workspace 2'));
+        } finally {
+            delete globalThis.global;
+        }
+    });
+
+test('the open menu follows Mutter\'s grid; destroy lets go of it',
+    async () => {
+        const handlers = new Map();
+        let next = 0;
+        const wm = {layout_rows: 2, layout_columns: 2,
+            get_n_workspaces: () => 4,
+            connect: (signal, cb) => {
+                handlers.set(++next, {signal, cb});
+                return next;
+            },
+            disconnect: id => handlers.delete(id),
+            emit: signal => {
+                for (const h of [...handlers.values()])
+                    if (h.signal === signal) h.cb(wm);
+            }};
+        globalThis.global = {workspace_manager: wm};
+        try {
+            const {ind} = await opened({settings: {
+                'workspace-layout': 'grid',
+                'workspace-grid-fixed': 'columns',
+                'workspace-grid-show-line': true,
+                'workspace-grid-show-column': true}});
+            assert.deepEqual([...handlers.values()].map(h => h.signal)
+                .sort(), ['notify::layout-columns', 'notify::layout-rows',
+                'notify::n-workspaces']);
+            assert.ok(texts(ind.menu).includes('two · R1C2 · Workspace 2'));
+            // One column of four: workspace 2 drops to row 2.
+            wm.layout_rows = 4;
+            wm.layout_columns = 1;
+            wm.emit('notify::layout-columns');
+            assert.ok(texts(ind.menu).includes('two · R2C1 · Workspace 2'),
+                texts(ind.menu));
+            ind.destroy();
+            assert.equal(handlers.size, 0);
+        } finally {
+            delete globalThis.global;
+        }
+    });
 
 test('nothing is read while the menu stays closed', async () => {
     const {ios} = indicator();

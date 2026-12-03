@@ -423,6 +423,11 @@ Per indicator:
 - **erplibre** — local + remote instance count
 - **network** — `~/.ssh/config` hosts + last network scan host count
 - **device** — number of Stream Deck devices
+- **terminals** — number of terminal windows
+
+Hovering an icon shows the same counts in words, the noun agreeing with
+the count by the language's rule: `1 deck`, `2 decks`, `3 terminals`;
+in English `0 decks`, in French `0 deck`, `0 terminal`.
 
 The pencil dropdown also shows a per-row badge with the same colour for
 each path that has running Claude sessions.
@@ -441,6 +446,12 @@ and its exact title, the one the window had when the menu or the Stream
 Deck last read it, and stays unnamed when two windows of that process
 share that title. The entry of a terminal process that has no window
 left is dropped.
+
+Each window line ends with its workspace as the workspaces indicator
+names it: its GNOME name, preceded in the grid layout by its row, its
+column or both when **Show the row number** or **Show the column
+number** is on (`build · R1C2 · Code`, `L1C2` in French). The open
+menu follows those switches as they change.
 
 ## Terminal layouts
 
@@ -870,6 +881,12 @@ compte le plus urgent : un compte se lit toujours comme celui de l'icône
 - **erplibre** — instances locales + distantes
 - **network** — hôtes `~/.ssh/config` + résultats du dernier scan
 - **device** — nombre de Stream Decks
+- **terminals** — nombre de fenêtres de terminal
+
+Le survol d'une icône donne les mêmes comptes en toutes lettres, le nom
+accordé au compte selon la règle de la langue : `0 deck`, `1 deck`,
+`2 decks`, `0 terminal`, `1 terminal`, `3 terminaux` ; en anglais
+`0 decks`.
 
 Le menu déroulant du crayon ajoute aussi une pastille par ligne pour
 les chemins qui ont des sessions Claude actives.
@@ -889,6 +906,13 @@ terminal et son titre exact, celui qu'avait la fenêtre quand le menu ou
 le Stream Deck l'a lue pour la dernière fois, et reste sans fenêtre quand deux fenêtres
 de ce processus partagent ce titre. L'entrée d'un processus de terminal
 qui n'a plus de fenêtre est retirée.
+
+Chaque ligne de fenêtre finit par son espace de travail tel que le nomme
+l'indicateur des espaces : son nom GNOME, précédé dans la disposition en
+grille de sa ligne, de sa colonne ou des deux quand **Afficher le numéro
+de ligne** ou **Afficher le numéro de colonne** est activé
+(`build · L1C2 · Code`). Le menu ouvert suit ces interrupteurs dès
+qu'ils changent.
 
 ## Dispositions des terminaux
 

@@ -34,6 +34,13 @@ migrations that are not auto-applied.
   « Extension checkout » line, not loaded yet: hot reload or log out
   loads it. A click copies a line,
   « Copy all » every line. No D-Bus or settings change.
+- Terminals indicator: hovering its icon shows the number of terminal
+  windows (`3 terminals`, French `3 terminaux`), as the other
+  indicators show theirs. Each window line of its menu names the
+  workspace as the workspaces indicator does, row and column first when
+  **Show the row number** or **Show the column number** is on in the
+  grid layout (`build · R1C2 · Code`, `L1C2` in French); the open menu
+  follows those switches and the layout keys as they change.
 - Contract 1.12. Workspace layout → **Show the column number**, a new
   switch beside **Show the row number**, grid only, sets
   `workspace-grid-show-column` (`b`, default false, out of the git
@@ -490,6 +497,12 @@ migrations that are not auto-applied.
   `make erplibre_home_install_extension`.
 
 ### Fixed
+- The hover tooltips agree their noun with the count through gettext
+  plural forms (`ngettext`, `Plural-Forms` in `en.po` and `fr.po`):
+  `1 deck`, `2 decks`, and in French the singular for 0 and 1
+  (`0 deck`, `1 appareil`). The controller's `decks` was also
+  untranslated; the device, instance, ssh host, scanned, video and path
+  counts follow the same rule.
 - Resolving the extension's links (« Reload GNOME extension (hot
   reload) », the project root lookup) no longer logs a GLib critical for
   each path component that is not a link: `makeGioReadLink` checks

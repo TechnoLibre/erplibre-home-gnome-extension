@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import {MAX_WORKSPACE_LABEL, NO_COLOR, autoColor, truncateLabel}
     from '../../lib/workspaces.js';
 import {gridCell, resolveLayout} from '../../lib/workspace-layout.js';
-import {cellText, placeText, prefixOf, withCellPrefix, workspaceLabel,
-    workspacesSnapshot} from '../../lib/workspace-snapshot.js';
+import {cellText, currentPrefixOf, placeText, prefixOf, withCellPrefix,
+    workspaceLabel, workspacesSnapshot} from '../../lib/workspace-snapshot.js';
 
 test('cellText: the row, the column, both or neither', () => {
     const cell = {row: 2, column: 3};
@@ -157,4 +157,26 @@ test('the snapshot reads unknown values as GNOME\'s defaults', () => {
         place: 'C1'}]);
     // The answer is JSON as it is.
     assert.deepEqual(JSON.parse(JSON.stringify(snap)), snap);
+});
+
+test('currentPrefixOf: the keys and the workspace manager, read as is', () => {
+    const settings = values => ({
+        get_boolean: k => values[k] ?? false,
+        get_string: k => values[k] ?? '',
+    });
+    const wsMgr = {layout_rows: 2, layout_columns: 3,
+        get_n_workspaces: () => 6};
+    const grid = {'workspace-layout': 'grid', 'workspace-grid-fixed': 'columns',
+        'workspace-grid-show-line': true, 'workspace-grid-show-column': true};
+    assert.equal(currentPrefixOf(settings(grid), wsMgr)(4), 'R2C2');
+    assert.equal(currentPrefixOf(settings({...grid,
+        'workspace-grid-show-column': false}), wsMgr)(4), 'R2');
+    assert.equal(currentPrefixOf(settings({...grid,
+        'workspace-layout': 'horizontal'}), wsMgr)(4), '');
+    assert.equal(currentPrefixOf(settings({}), wsMgr)(4), '');
+    assert.equal(currentPrefixOf(null, wsMgr)(4), '');
+    // A read that throws gives no prefix rather than an error.
+    assert.equal(currentPrefixOf({get_boolean: () => {
+        throw new Error('no key');
+    }}, wsMgr)(4), '');
 });

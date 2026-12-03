@@ -11,7 +11,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {detectStreamDecksGjs} from '../lib/usb.js';
 import {makeBadgedIcon, bindBadgeOrientation, attachHoverTooltip,
     formatBadgeTooltip} from '../lib/badges.js';
-import {_} from '../lib/i18n.js';
+import {_, ngettext} from '../lib/i18n.js';
 import {parseList} from '../lib/settings.js';
 import {buildTerminalArgv, findTerminalFor, spawnDetached}
     from '../lib/spawn.js';
@@ -88,8 +88,10 @@ class ControllerIndicator extends PanelMenu.Button {
     }
 
     _tooltipText() {
+        const n = this._deckCount || 0;
         return formatBadgeTooltip([
-            {count: this._deckCount || 0, label: 'decks', alwaysShow: true},
+            {count: n, label: ngettext('deck', 'decks', n),
+                alwaysShow: true},
         ]);
     }
 

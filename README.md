@@ -267,6 +267,11 @@ Per indicator:
 - **erplibre** — local + remote instance count
 - **network** — `~/.ssh/config` hosts + last network scan host count
 - **device** — number of Stream Deck devices
+- **terminals** — number of terminal windows
+
+Hovering an icon shows the same counts in words, the noun agreeing with
+the count by the language's rule: `1 deck`, `2 decks`, `3 terminals`;
+in English `0 decks`, in French `0 deck`, `0 terminal`.
 
 The pencil dropdown also shows a per-row badge with the same colour for
 each path that has running Claude sessions.
@@ -285,6 +290,12 @@ and its exact title, the one the window had when the menu or the Stream
 Deck last read it, and stays unnamed when two windows of that process
 share that title. The entry of a terminal process that has no window
 left is dropped.
+
+Each window line ends with its workspace as the workspaces indicator
+names it: its GNOME name, preceded in the grid layout by its row, its
+column or both when **Show the row number** or **Show the column
+number** is on (`build · R1C2 · Code`, `L1C2` in French). The open
+menu follows those switches as they change.
 
 ## Terminal layouts
 
