@@ -545,6 +545,11 @@ migrations that are not auto-applied.
   `make erplibre_home_install_extension`.
 
 ### Fixed
+- The extension creates `$XDG_RUNTIME_DIR/erplibre-home/` closed to
+  other accounts (0700), and narrows one it finds open to the group: the
+  deck program keeps its lock there and refuses a directory other
+  accounts could write to, so the deck service stopped at once whenever
+  the extension made the directory first, at login.
 - The hover tooltips agree their noun with the count through gettext
   plural forms (`ngettext`, `Plural-Forms` in `en.po` and `fr.po`):
   `1 deck`, `2 decks`, and in French the singular for 0 and 1

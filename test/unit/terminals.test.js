@@ -3,7 +3,8 @@
 import {test, beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {existsSync, mkdirSync, readdirSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync}
+    from 'node:fs';
 import {fake, makeSettings, placeable, settle} from './gjs-fake.js';
 import {memoryIo, stat, terminalFiles} from './terminal-fixtures.js';
 
@@ -961,6 +962,24 @@ test('a marker left by another Shell process does not block the claim',
         assert.equal(await claimSessionStart(run, '222'), false);
         assert.equal(await claimSessionStart(run, null), false);
         assert.equal(await claimSessionStart('', '333'), false);
+    });
+
+test('the session claim makes erplibre-home private, as the deck needs',
+    async () => {
+        const run = fake.env.XDG_RUNTIME_DIR;
+        rmSync(`${run}/erplibre-home`, {recursive: true, force: true});
+        assert.equal(await claimSessionStart(run, '444'), true);
+        assert.equal(statSync(`${run}/erplibre-home`).mode & 0o777, 0o700);
+    });
+
+test('the session claim closes an erplibre-home left open to the group',
+    async () => {
+        const run = fake.env.XDG_RUNTIME_DIR;
+        rmSync(`${run}/erplibre-home`, {recursive: true, force: true});
+        mkdirSync(`${run}/erplibre-home`);
+        chmodSync(`${run}/erplibre-home`, 0o775);
+        assert.equal(await claimSessionStart(run, '555'), true);
+        assert.equal(statSync(`${run}/erplibre-home`).mode & 0o777, 0o700);
     });
 
 test('the login restore runs once per session, after a delay', async () => {

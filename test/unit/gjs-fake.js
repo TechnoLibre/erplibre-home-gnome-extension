@@ -482,7 +482,10 @@ const GLib = looseObject({
     file_set_contents: (p, s) => { fs.writeFileSync(p, s); return true; },
     rename: (a, b) => { fs.renameSync(a, b); return 0; },
     unlink: p => { fs.unlinkSync(p); return 0; },
-    mkdir_with_parents: p => { fs.mkdirSync(p, {recursive: true}); return 0; },
+    mkdir_with_parents: (p, mode) => {
+        fs.mkdirSync(p, {recursive: true, mode});
+        return 0;
+    },
     build_filenamev: parts => path.join(...parts),
     get_home_dir: () => fake.env.HOME,
     get_user_config_dir: () => fake.env.XDG_CONFIG_HOME,

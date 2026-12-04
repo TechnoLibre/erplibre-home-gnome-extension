@@ -99,6 +99,54 @@ function _readText(path) {
     });
 }
 
+/** A Gio async call as a promise: `start`, then `finish` on its result. */
+function _gio(file, start, finish, ...args) {
+    return new Promise((resolve, reject) => {
+        file[start](...args, (f, res) => {
+            try {
+                resolve(f[finish](res));
+            } catch (e) {
+                reject(e);
+            }
+        });
+    });
+}
+
+/**
+ * Makes `path` a directory closed to other accounts: created 0700, and,
+ * when it exists already with group or other bits, narrowed to its owner
+ * if it has the owner of `parent`. The deck program refuses to keep its
+ * lock in an `erplibre-home` other accounts could write to, and the
+ * directory exists from the first writer on. A symbolic link is left as
+ * it is. True once `path` is a private directory.
+ */
+async function _privateDir(path, parent) {
+    if (GLib.mkdir_with_parents(path, 0o700) !== 0) return false;
+    const flags = Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS;
+    const attrs = 'standard::is-symlink,unix::mode,unix::uid';
+    try {
+        const file = Gio.File.new_for_path(path);
+        const info = await _gio(file, 'query_info_async',
+            'query_info_finish', attrs, flags, GLib.PRIORITY_DEFAULT, null);
+        if (info.get_is_symlink()) return false;
+        const mode = info.get_attribute_uint32('unix::mode');
+        if ((mode & 0o077) === 0) return true;
+        const owner = await _gio(Gio.File.new_for_path(parent),
+            'query_info_async', 'query_info_finish', attrs, flags,
+            GLib.PRIORITY_DEFAULT, null);
+        if (info.get_attribute_uint32('unix::uid') !==
+            owner.get_attribute_uint32('unix::uid'))
+            return false;
+        const narrowed = new Gio.FileInfo();
+        narrowed.set_attribute_uint32('unix::mode', mode & 0o7700);
+        await _gio(file, 'set_attributes_async', 'set_attributes_finish',
+            narrowed, flags, GLib.PRIORITY_DEFAULT, null);
+        return true;
+    } catch (_e) {
+        return false;
+    }
+}
+
 /**
  * The start time of the Shell process, field 22 of `/proc/self/stat`, as
  * a string of digits; null when it cannot be read. It differs from one
@@ -125,12 +173,13 @@ export async function shellStartKey(read = _readText) {
  * session (lingering, another open session, a quick new login): the key
  * keeps a new Shell process from finding the directory of the previous
  * one. A null key, or a runtime directory that cannot be written,
- * returns false.
+ * returns false. `erplibre-home` is made private first (_privateDir): the
+ * deck program keeps its lock there.
  */
 export async function claimSessionStart(runtimeDir, key) {
     if (!runtimeDir || !key) return false;
     const base = `${runtimeDir}/erplibre-home`;
-    await _makeDir(base);
+    await _privateDir(base, runtimeDir);
     return _makeDir(`${base}/terminal-layout-session-${key}`);
 }
 
