@@ -550,6 +550,11 @@ migrations that are not auto-applied.
   deck program keeps its lock there and refuses a directory other
   accounts could write to, so the deck service stopped at once whenever
   the extension made the directory first, at login.
+- The Film page's Firefox import finds the open YouTube tabs of a snap
+  or flatpak Firefox, and of a profile in `$XDG_CONFIG_HOME`, not only
+  those under `~/.mozilla/firefox`: with Ubuntu's snap Firefox, the
+  import said no YouTube tab was open. The usual install is read first;
+  snap, then flatpak, only when it holds no session.
 - The hover tooltips agree their noun with the count through gettext
   plural forms (`ngettext`, `Plural-Forms` in `en.po` and `fr.po`):
   `1 deck`, `2 decks`, and in French the singular for 0 and 1

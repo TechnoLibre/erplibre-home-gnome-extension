@@ -2,7 +2,9 @@
 """Extract YouTube URLs from every open tab of every running Firefox
 profile.
 
-Reads `sessionstore-backups/recovery.jsonlz4` under each profile and
+Reads `sessionstore-backups/recovery.jsonlz4` under each profile of
+the first install that has a session, tried in the order of
+PROFILE_BASES (usual install, XDG, snap, flatpak), and
 prints a JSON array of `{"url": str, "title": str}` to stdout. Used
 by the ERPLibre Home GNOME extension's prefs Film page to bulk
 import the user's currently-open YouTube videos.
@@ -26,20 +28,61 @@ YT_RE = re.compile(
 )
 
 
-def _find_recovery_files() -> list[str]:
-    base = os.path.expanduser("~/.mozilla/firefox")
+# The directories that hold Firefox profiles, one per way Firefox is
+# installed, in the order they are tried: a profile directory sits
+# under one of them, `<base>/<profile>/`.
+PROFILE_BASES = (
+    # The usual install (distribution package or Mozilla's tarball).
+    ".mozilla/firefox",
+    # The same, at the XDG location ($XDG_CONFIG_HOME/mozilla/firefox).
+    None,
+    # Snap, Ubuntu's default Firefox: the snap's own home.
+    "snap/firefox/common/.mozilla/firefox",
+    # Flatpak, legacy then XDG layout of the sandbox.
+    ".var/app/org.mozilla.firefox/.mozilla/firefox",
+    ".var/app/org.mozilla.firefox/config/mozilla/firefox",
+)
+
+
+def _profile_bases() -> list[str]:
+    """The PROFILE_BASES under the user's home, in order, None standing
+    for $XDG_CONFIG_HOME/mozilla/firefox (~/.config when unset); each
+    path once, whether or not it exists."""
+    home = os.path.expanduser("~")
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
+        home, ".config")
+    bases = []
+    for rel in PROFILE_BASES:
+        path = (os.path.join(config, "mozilla", "firefox") if rel is None
+                else os.path.join(home, rel))
+        if path not in bases:
+            bases.append(path)
+    return bases
+
+
+def _session_files(base: str) -> list[str]:
+    """The session files of every profile under `base`: the running
+    session (`recovery.jsonlz4`), its backup, then `sessionstore.jsonlz4`,
+    written only at a clean shutdown."""
     paths = []
-    paths += glob.glob(
-        os.path.join(base, "*", "sessionstore-backups",
-                     "recovery.jsonlz4"))
-    paths += glob.glob(
-        os.path.join(base, "*", "sessionstore-backups",
-                     "recovery.baklz4"))
-    # Fallback: live `sessionstore.jsonlz4` (only present after a
-    # clean shutdown but worth checking).
-    paths += glob.glob(
-        os.path.join(base, "*", "sessionstore.jsonlz4"))
+    for rel in (
+        ("sessionstore-backups", "recovery.jsonlz4"),
+        ("sessionstore-backups", "recovery.baklz4"),
+        ("sessionstore.jsonlz4",),
+    ):
+        paths += glob.glob(os.path.join(base, "*", *rel))
     return paths
+
+
+def _find_recovery_files() -> list[str]:
+    """The session files of the first base of _profile_bases that has
+    any: the usual install first, snap or flatpak only when it has none.
+    [] when no base has a session."""
+    for base in _profile_bases():
+        paths = _session_files(base)
+        if paths:
+            return paths
+    return []
 
 
 def _decompress_mozlz4(path: str) -> bytes:
