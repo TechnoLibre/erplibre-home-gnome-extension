@@ -1,6 +1,6 @@
 # Contract between the extension and ERPLibre
 
-**Contract version: 1.14**
+**Contract version: 1.15**
 
 The extension runs on its own (see `README.md`). ERPLibre also clones this
 repository at `script/gnome-extension/erplibre_home/`, by Google Repo or by
@@ -97,6 +97,8 @@ check it.
    | `ListTerminals` | | `s` |
    | `RenameTerminal` | `s` | `b` |
    | `SetTerminalColor` | `ss` | `b` |
+   | `ListInstances` | | `s` |
+   | `OpenInstance` | `ss` | `b` |
 
    The interface's other methods serve the extension's own menus and
    tests and may change freely.
@@ -277,6 +279,23 @@ check it.
    workstation only: they find their window again after a Shell restart
    by its terminal process and its exact title, the one the window had
    when `ListTerminals` or the terminals menu last read it.
+   `ListInstances()` answers the Odoo instances as the ERPLibre
+   indicator shows them: a JSON array, the remote instances of the
+   `instances` setting first, then the local ones the indicator detected
+   (none while the indicator is off). An `<instance>` is an object with
+   at least `id`, `name`, `type` (`local` or `remote`) and `url`; a
+   local one also has `local_path`, the checkout, and `port`, the port
+   the indicator read for it; any instance may carry `username`,
+   `keepass_db`, `keepass_entry` and `auto_login_method`. A local `id`
+   stays the same across scans. `OpenInstance(id, action)` acts on the
+   instance of that `id`: `url` opens it in the browser, `login` logs in
+   with its saved method, `copy_user` and `copy_pass` copy its user name
+   or password to the clipboard, `open_keepass` opens its KeePassXC
+   entry, `start_server` starts a local one. It answers false, and does
+   nothing, for an unknown `id` or `action`, `start_server` on a remote
+   instance, or while the indicator is off; it answers once the action
+   is launched, not when it ends. Neither method ever puts a password in
+   its answer.
 4. **Hot reload.** The copies `HotReload` and the automatic hot reload
    load are named `erplibre-home-reload-*@technolibre.ca` in the user's
    extensions directory; ERPLibre's clean-up removes that prefix. The
@@ -721,6 +740,10 @@ tool, `test/python/test_migrate_legacy.py`, its call in ERPLibre's
 The wire of the Odoo inventory is versioned by its `protocol` the same
 way, MAJOR for what Odoo can see, MINOR for an optional addition; this
 file's version moves with it.
+
+- **1.15:** the deck's Odoo page: `ListInstances` and
+  `OpenInstance` join the table, as the ERPLibre indicator already
+  answered them.
 
 - **1.14:** the running deck program's version: the Versions submenu
   reads `$XDG_STATE_HOME/erplibre-home/deck_running.json`, the deck's

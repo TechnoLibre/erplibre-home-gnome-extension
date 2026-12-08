@@ -22,6 +22,9 @@ migrations that are not auto-applied.
   older settings file still imports.
 
 ### Added
+- Contract 1.15: `ListInstances` and `OpenInstance` are part of the
+  contract, so the deck's Odoo page can rely on them; their records and
+  actions are stated in CONTRACT.md (What ERPLibre relies on, item 3).
 - Deck window layouts (contract 1.13): each window record carries
   `focused` and, maximized in both directions, `restore_rect`, the
   frame it takes back out of that state. `lib/unmaximized-rects.js`

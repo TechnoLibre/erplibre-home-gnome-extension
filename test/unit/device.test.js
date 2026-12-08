@@ -218,7 +218,7 @@ test('Versions sits just before Open prefs, read at each opening', async () => {
     assert.deepEqual(texts(sub), [
         'Stream Deck program  not running',
         'Stream Deck clone  v1.9.d0d0d0d',
-        'ERPLibre Home extension  v1.14.e1e1e1e',
+        'ERPLibre Home extension  v1.15.e1e1e1e',
         'ERPLibre  v1.8.0.a3a3a3a',
         'Odoo  v18.0',
         'GNOME Shell  v48.0',
@@ -237,7 +237,7 @@ test('a Versions row copies its line, Copy all every line', async () => {
     assert.deepEqual(texts(sub), [
         'Stream Deck program  not running',
         'Stream Deck clone  v1.9',
-        'ERPLibre Home extension  v1.14.e1e1e1e',
+        'ERPLibre Home extension  v1.15.e1e1e1e',
         'ERPLibre  v1.8.0',
         'GNOME Shell  v48.0',
         'Copy all',
@@ -257,7 +257,7 @@ test('a checkout moved past the loaded commit is shown as not loaded',
         assert.ok(texts(sub).includes(
             'Extension checkout  v1.13.f2f2f2f — not loaded: hot reload or log out'));
         assert.ok(texts(sub).includes(
-            'ERPLibre Home extension  v1.14.e1e1e1e'));
+            'ERPLibre Home extension  v1.15.e1e1e1e'));
     });
 
 // The deck program's record in the state directory, as the deck writes
@@ -286,7 +286,7 @@ test('the deck row gives the running deck, the clone when it differs',
         let sub = await openVersions(versionsCheckout({heads}));
         assert.deepEqual(texts(sub).slice(0, 2), [
             'Stream Deck program  v1.9.d0d0d0d',
-            'ERPLibre Home extension  v1.14',
+            'ERPLibre Home extension  v1.15',
         ], 'the clone runs: one row');
         deckRunning({contract: '1.8', commit: SHA_NEW});
         sub = await openVersions(versionsCheckout({heads}));
